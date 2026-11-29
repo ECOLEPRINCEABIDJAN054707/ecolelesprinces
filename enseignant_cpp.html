@@ -5025,7 +5025,7 @@ function _carDessiner() {
   let conflits = 0, vides = [0, 0, 0, 0, 0, 0], aRanger = 0, autres = 0;
   CARNET.eleves.forEach(e => {
     e.cases.forEach((c, q) => { if (c.conflit) conflits++; if (_carVide(c.v) && CARNET.actives[q]) vides[q]++; });
-    if (e.aRanger.some(l => l.notes.some(v => !_carVide(v)))) aRanger++;
+    if (e.aRanger.some(l => _carEstMoi(l.enseignant) && l.notes.some(v => !_carVide(v)))) aRanger++;   // 29/11/2026 — seulement MES notes « FRANCAIS »
     if (Object.keys(e.autres).length) autres++;
   });
   const faitsD = [0, 1, 2].filter(q => CARNET.actives[q]).length, faitsI = [3, 4, 5].filter(q => CARNET.actives[q]).length;
@@ -5034,7 +5034,7 @@ function _carDessiner() {
     + '<b>📊 ' + esc(CARNET.matiere) + ' · ' + esc(CARNET.classe) + '</b> — ' + CARNET.eleves.length + ' élève(s)<br>'
     + 'Devoirs faits : <b>' + faitsD + '/3</b> · Interrogations faites : <b>' + faitsI + '/3</b>'
     + (vides.some(Boolean) ? '<br>⬜ Cases vides : ' + vides.map((n, q) => n ? _carLib(q) + ' ' + n : '').filter(Boolean).join(' · ') : '')
-    + (conflits ? '<br>🟠 <b>' + conflits + ' case(s) en conflit</b> (deux notes différentes) : à trancher pendant la période de calcul' : '')
+    + (conflits ? '<br>🟠 <b>' + conflits + ' case(s) en conflit</b> (deux notes différentes) : touchez une case orange pour choisir la bonne note' : '')
     + (aRanger ? '<br>🟣 ' + aRanger + ' élève(s) avec des notes « FRANCAIS » à ranger dans une sous-matière' : '')
     + (autres ? '<br>👤 ' + autres + ' élève(s) avec des notes d\'un autre enseignant (affichées à part, non comptées)' : '')
     + '</div>';
@@ -5049,7 +5049,7 @@ function _carDessiner() {
     h += '<tr><td style="padding:4px;font-size:11px;border-bottom:1px solid #ECEFF1;max-width:130px">' + esc(e.nom)
       + (e.ailleurs.length ? ' <span title="notes saisies en ' + esc(e.ailleurs.join(', ')) + '" style="font-size:9px;background:#FFF8E1;color:#E65100;border-radius:4px;padding:0 3px">saisie en ' + esc(e.ailleurs.join(', ')) + '</span>' : '') + '</td>';
     e.cases.forEach((c, q) => {
-      if (c.conflit) h += '<td style="' + td + ';background:#FFE0B2;color:#E65100;font-weight:700" title="Deux notes différentes : à trancher pendant la période de calcul">' + c.conflit.map(esc).join(' | ') + '</td>';
+      if (c.conflit) h += '<td onclick="_carTrancher(' + i + ',' + q + ')" style="' + td + ';background:#FFE0B2;color:#E65100;font-weight:700;cursor:pointer;text-decoration:underline dotted" title="Touchez pour choisir la bonne note">' + c.conflit.map(esc).join(' | ') + '</td>';
       else if (!_carVide(c.v)) h += '<td style="' + td + ';font-weight:600">' + esc(c.v) + '</td>';
       else if (saisiePossible) h += '<td style="' + td + ';background:' + (CARNET.actives[q] ? '#FFEBEE' : '#FAFAFA') + '"><input type="number" min="0" max="20" step="0.25" inputmode="decimal" value="' + esc(c.saisie) + '" oninput="_carSaisie(' + i + ',' + q + ',this.value)" style="width:38px;padding:3px 1px;border:1px solid #CFD8DC;border-radius:4px;font-size:11px;text-align:center"></td>';
       else h += '<td style="' + td + ';background:#FFEBEE">—</td>';
@@ -5061,7 +5061,7 @@ function _carDessiner() {
           + l.notes.map(v => '<td style="' + td + ';font-size:10px">' + (_carVide(v) ? '' : esc(v)) + '</td>').join('') + '<td></td></tr>';
       });
     });
-    e.aRanger.filter(l => l.notes.some(v => !_carVide(v))).forEach(l => {
+    e.aRanger.filter(l => _carEstMoi(l.enseignant) && l.notes.some(v => !_carVide(v))).forEach(l => {
       h += '<tr style="background:#F3E5F5;color:#6A1B9A"><td style="padding:2px 4px 2px 14px;font-size:10px">↳ « ' + esc(l.matiere) + ' » à ranger</td>'
         + l.notes.map(v => '<td style="' + td + ';font-size:10px">' + (_carVide(v) ? '' : esc(v)) + '</td>').join('') + '<td></td></tr>';
     });
@@ -5072,6 +5072,41 @@ function _carDessiner() {
   if (saisiePossible) h += '<button class="btn btn-primary" id="btnCarnetEnregistrer" style="margin:14px 0" onclick="enregistrerCarnet()">💾 Enregistrer les notes ajoutées</button>';
   h += '<button class="btn" style="margin:0 0 20px;width:100%" onclick="document.getElementById(\'carnetZone\').style.display=\'none\'">Fermer le carnet</button>';
   zone.innerHTML = h;
+}
+
+// 29/11/2026 — trancher un conflit : l'enseignant choisit la bonne note + un motif ; l'autre part en archive (serveur)
+function _carTrancher(i, q) {
+  const e = CARNET && CARNET.eleves[i]; if (!e) return;
+  const c = e.cases[q]; if (!c || !c.conflit) return;
+  const per = CARNET.periode || {}, etat = per.etat || 'LIBRE';
+  if (etat === 'VERROUILLE') { showToast('Période verrouillée : seul le Directeur peut corriger.', 'error'); return; }
+  const ancien = document.getElementById('carConflitFen'); if (ancien) ancien.remove();
+  const f = document.createElement('div');
+  f.id = 'carConflitFen';
+  f.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  f.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:360px;width:100%;padding:18px;font-size:13px">'
+    + '<div style="font-weight:700;color:#E65100;margin-bottom:6px">🟠 ' + esc(e.nom) + ' — ' + _carLib(q) + ' : deux notes</div>'
+    + '<div style="color:#455A64;margin-bottom:10px">Choisissez la bonne note. L\'autre sera gardée dans l\'archive.</div>'
+    + c.conflit.map((v, k) => '<label style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #CFD8DC;border-radius:8px;margin-bottom:6px;font-size:15px;font-weight:700"><input type="radio" name="carGarder" value="' + esc(v) + '"' + (k === 0 ? '' : '') + '> ' + esc(v) + '</label>').join('')
+    + '<input id="carMotif" type="text" placeholder="Motif (ex. erreur de saisie)" style="width:100%;padding:8px;border:1.5px solid #CFD8DC;border-radius:8px;margin:6px 0 12px;font-size:13px;box-sizing:border-box">'
+    + '<div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="document.getElementById(\'carConflitFen\').remove()">Annuler</button>'
+    + '<button class="btn btn-primary" style="flex:1" onclick="_carTrancherValider(' + i + ',' + q + ')">Valider</button></div></div>';
+  document.body.appendChild(f);
+}
+
+async function _carTrancherValider(i, q) {
+  const e = CARNET.eleves[i], choix = document.querySelector('input[name="carGarder"]:checked'), motif = (document.getElementById('carMotif').value || '').trim();
+  if (!choix) { showToast('Choisissez la bonne note', 'error'); return; }
+  if (motif.length < 3) { showToast('Écrivez un motif (ex. erreur de saisie)', 'error'); return; }
+  showLoader('Enregistrement...');
+  let r = null;
+  try {
+    r = await envoyerDonnees('CONFLIT', { ecole: user.ecole, enseignant: user.nom, code: user.code, classe: CARNET.classe, matiere: CARNET.matiere,
+      trimestre: CARNET.trimestre, matricule: e.matricule, case_: q, garder: choix.value, motif: motif });
+  } catch (err) { r = { ok: false, message: 'Réseau indisponible, réessayez' }; }
+  hideLoader();
+  if (r && r.ok) { const fen = document.getElementById('carConflitFen'); if (fen) fen.remove(); showToast(r.message || '✅ Conflit réglé', 'success'); ouvrirCarnet(); }
+  else showToast((r && (r.message || r.error)) || 'Refusé', 'error');
 }
 
 function _carSaisie(i, q, val) {
