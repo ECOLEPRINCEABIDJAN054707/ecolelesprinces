@@ -2682,9 +2682,11 @@ let matieres = (data && data.ok && data.matieres) ? data.matieres.slice() : [];
 
 // 29/11/2026 — LA matière des notes : celle choisie dans la liste ; jamais une matière double (« Français / EDHC »).
 // Liste pas encore chargée → matière du compte nettoyée (lycée : sans EDHC) ; si ce n'est pas UNE matière → '' (il faut choisir).
-function _matiereChoisieNotes(classe) {
-  const sel = document.getElementById('notesMatiereSelect');
-  let m = String(matiereActiveNotes || (sel && sel.value) || '').trim();
+function _matiereChoisieNotes(classe) { return _matiereChoisie(classe, matiereActiveNotes, 'notesMatiereSelect'); }
+function _matiereChoisieMoy(classe) { return _matiereChoisie(classe, matiereActiveMoyennes, 'moyennesMatiereSelect'); }
+function _matiereChoisie(classe, active, selId) {
+  const sel = document.getElementById(selId);
+  let m = String(active || (sel && sel.value) || '').trim();
   if (!m) {
     let parts = String((user && user.matiere) || '').split('/').map(x => x.trim()).filter(Boolean);
     if (/^(2NDE|1ERE|TLE)/i.test(String(classe || '').trim())) parts = parts.filter(x => !/^EDHC$/i.test(x));
@@ -3182,7 +3184,7 @@ async function chargerMoyennes(garderMatiere) {
     const onglets = getOnglets(user?.ecole||'');
     trimestreActif = onglets[0].id;
   }
-  document.getElementById('moyennesSousTitre').textContent = classe + ' · ' + (matiereActiveMoyennes || user.matiere || '');
+  document.getElementById('moyennesSousTitre').textContent = classe + ' · ' + (_matiereChoisieMoy(classe) || '⚠️ choisissez la matière');
   document.getElementById('btnPublierMoyennes').style.display = 'none';
   document.getElementById('resumeClasse').style.display = 'none';
   document.getElementById('moyennesListe').innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px">⏳ Chargement...</p>';
@@ -3190,7 +3192,7 @@ async function chargerMoyennes(garderMatiere) {
     showLoader('Chargement...');
     const [resEl, resN] = await Promise.all([
       lireBase('ELEVES', { classe: classe }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${classe}!B3:C300`)}?key=${API_KEY}`, 'eleves_' + classe, 20),
-      lireBase('MOYENNES', { trimestre: trimestreActif, classe: classe, matiere: matiereActiveMoyennes || user.matiere || '' }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${trimestreActif}_MOYENNES!A2:G40000`)}?key=${API_KEY}&valueRenderOption=UNFORMATTED_VALUE`)
+      lireBase('MOYENNES', { trimestre: trimestreActif, classe: classe, matiere: _matiereChoisieMoy(classe) }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${trimestreActif}_MOYENNES!A2:G40000`)}?key=${API_KEY}&valueRenderOption=UNFORMATTED_VALUE`)
     ]);
     let elevesListe = [];
     if (resEl.values) elevesListe = resEl.values.filter(r=>r[0]&&r[0].toString().trim()).map(r=>({matricule:(r[0]||'').toString().trim(),nom:(r[1]||'').toString().trim(),moyenne:''}));
@@ -3202,7 +3204,7 @@ async function chargerMoyennes(garderMatiere) {
         const ens = (row[4]||'').toString().trim().toUpperCase();
         const moy = row[3];
         if (cls !== classe.toUpperCase() || ens !== user.nom.toUpperCase()) return;
-        if (row[6] && _cleMatiere(row[6]) !== _cleMatiere(matiereActiveMoyennes || user.matiere || '')) return;   // 29/11/2026 — moyennes de la matière choisie seulement
+        if (row[6] && _cleMatiere(row[6]) !== _cleMatiere(_matiereChoisieMoy(classe))) return;   // 29/11/2026 — moyennes de la matière choisie seulement
         const eleve = elevesListe.find(e=>e.matricule.toUpperCase()===mat);
         if (eleve && moy !== '' && moy !== null && moy !== undefined) {
           eleve.moyenne = safeFloat(moy, '') !== '' ? safeFloat(moy) : '';
@@ -3261,10 +3263,11 @@ async function publierMoyennes() {
   if (!classe || !moyennesData[classe]) return;
   const vides = moyennesData[classe].filter(e => e.moyenne === '' || isNaN(parseFloat(e.moyenne)));   // 29/11/2026 — une case vide n'est plus publiée « ABS »
   if (vides.length && !confirm(vides.length + ' élève(s) sans moyenne (' + vides.slice(0, 5).map(e => e.nom).join(', ') + (vides.length > 5 ? '…' : '') + ').\nPublier quand même ? Leur moyenne restera vide.')) return;
+  if (!_matiereChoisieMoy(classe)) { showToast('Choisissez d\'abord la matière dans la liste', 'error'); return; }
   showLoader('Publication des moyennes...');
   try {
 await envoyerDonnees('MOYENNES', {
-      date:formatDate(new Date()), classe, matiere:matiereActiveMoyennes || user.matiere,
+      date:formatDate(new Date()), classe, matiere:_matiereChoisieMoy(classe),
       enseignant:user.nom, ecole:user.ecole, trimestre:trimestreActif,
       moyennes:moyennesData[classe].map(e=>({matricule:e.matricule,nom:e.nom,moyenne:e.moyenne!==''?e.moyenne:''}))
     });
@@ -3300,11 +3303,12 @@ function _cfgBulletin(niveau, mois) {
 function recalculerMoyennes() {
   const classe = document.getElementById('moyennesClasse').value;
   if (!classe || !trimestreActif) { showToast('Sélectionnez une classe', 'error'); return; }
+  if (!_matiereChoisieMoy(classe)) { showToast('Choisissez d\'abord la matière dans la liste', 'error'); return; }
   showLoader('Recalcul en cours...');
 const url = APPS_SCRIPT_URL + '?type=RECALCULER_MOYENNES'
     + '&ecole=' + encodeURIComponent(user.ecole)
     + '&classe=' + encodeURIComponent(classe)
-    + '&matiere=' + encodeURIComponent(matiereActiveMoyennes || user.matiere)   // 29/11/2026 — la matière choisie (ex. Orth Grammaire)
+    + '&matiere=' + encodeURIComponent(_matiereChoisieMoy(classe))   // 29/11/2026 — la matière choisie (ex. Orth Grammaire)
     + '&trimestre=' + encodeURIComponent(trimestreActif)
     + '&enseignant=' + encodeURIComponent(user.nom);
   const cbName = 'recalc_' + Date.now();
@@ -4993,8 +4997,16 @@ function _carPreparer() {
 }
 
 function _carMoyenne(e) {
-  const n = e.cases.map(c => !_carVide(c.saisie) ? parseFloat(c.saisie) : (!_carVide(c.v) ? parseFloat(c.v) : NaN)).filter(x => !isNaN(x));
-  return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length * 100) / 100 : '';
+  // 29/11/2026 — même règle que le serveur (décision du Fondateur) : seules les cases faites par la classe comptent ;
+  // une case vide dans une case faite → pas de moyenne, « en attente » (rattrapage ou note à compléter).
+  let somme = 0, nb = 0, manque = false;
+  e.cases.forEach((c, q) => {
+    if (!CARNET.actives[q]) return;
+    const x = !_carVide(c.saisie) ? parseFloat(c.saisie) : (!_carVide(c.v) ? parseFloat(c.v) : NaN);
+    if (isNaN(x)) manque = true; else { somme += x; nb++; }
+  });
+  if (manque) return 'en attente';
+  return nb ? Math.round(somme / nb * 100) / 100 : '';
 }
 
 function _carDessiner() {
