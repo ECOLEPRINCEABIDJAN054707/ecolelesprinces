@@ -2894,7 +2894,7 @@ async function majSelecteurDevoirs(classe, matiere, trimestre) {
     const devoirsFaits = new Set();
     // 06/11/2026 — comparaison souple ; si le serveur a répondu, sa sélection (matière rangée sous le nom de l'emploi du temps) fait foi
     const _nz = x => String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-    const _garde = r => _nz(r[2]) === _nz(classe) && (data._serveur || _nz(r[3]) === _nz(matiere));
+    const _garde = r => _nz(r[2]) === _nz(classe) && (data._serveur || _cleMatiere(r[3]) === _cleMatiere(matiere));   // 29/11/2026 — ANG = ANGLAIS
     window._notesLuesSel = { cle: trimestre + '|' + classe + '|' + matiere, lignes: data.values.filter(_garde) };
     data.values.forEach(row => {
       if (!_garde(row)) return;
@@ -3142,14 +3142,24 @@ function afficherBandeauManquants(noms) {
 // MOYENNES
 // ══════════════════════════════════════════════
 let matiereActiveMoyennes = '';
+// 29/11/2026 — nom officiel des matières (même table que le serveur) : ANG → ANGLAIS, MATHS → MATHEMATIQUES…
+const _MAT_OFF = {'ANGLAIS':['ANG','ANGLAIS'],'MATHEMATIQUES':['MATHS','MATH','MATHEMATIQUES','MATHEMATIQUE'],'PHYSIQUE-CHIMIE':['PC','PHYSIQUE CHIMIE','PHYSIQUE-CHIMIE','SCIENCES PHYSIQUES'],
+  'HISTOIRE-GEOGRAPHIE':['HG','HIST GEO','HISTOIRE GEOGRAPHIE','HISTOIRE-GEOGRAPHIE','ENSEIGNANT HISTOIRE-GEOGRAPHIE'],'PHILOSOPHIE':['PHILO','PHILOSOPHIE','ENSEIGNANT -PHILOSOPHIE'],
+  'FRANCAIS':['FRS','FR','FRAN','FRANCAIS'],'ESPAGNOL':['ESP','ESPAGNOL'],'ALLEMAND':['ALL','ALLEMAND'],'SVT':['SVT','SCIENCES DE LA VIE ET DE LA TERRE'],'EPS':['EPS','E.P.S.','E.P.S']};
+const _matNz = x => String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+function _cleMatiere(m) { const n = _matNz(m); for (const o in _MAT_OFF) if (_MAT_OFF[o].some(v => _matNz(v) === n)) return _matNz(o); return n; }
 function changerMatiereMoyennes() {
   matiereActiveMoyennes = document.getElementById('moyennesMatiereSelect').value;
+  chargerMoyennes(true);   // 29/11/2026 — la liste suit la matière choisie
 }
 
-async function chargerMoyennes() {
+async function chargerMoyennes(garderMatiere) {
   const classe = document.getElementById('moyennesClasse').value;
   if (!classe) return;
+  const matAvant = matiereActiveMoyennes;
   await verifierMatieresClasse(classe, 'moyennes');
+  const selM = document.getElementById('moyennesMatiereSelect');
+  if (garderMatiere === true && matAvant && selM && Array.from(selM.options).some(o => o.value === matAvant)) { selM.value = matAvant; matiereActiveMoyennes = matAvant; }
   if (!trimestreActif) {
     const onglets = getOnglets(user?.ecole||'');
     trimestreActif = onglets[0].id;
@@ -3162,7 +3172,7 @@ async function chargerMoyennes() {
     showLoader('Chargement...');
     const [resEl, resN] = await Promise.all([
       lireBase('ELEVES', { classe: classe }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${classe}!B3:C300`)}?key=${API_KEY}`, 'eleves_' + classe, 20),
-      lireBase('MOYENNES', { trimestre: trimestreActif, classe: classe }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${trimestreActif}_MOYENNES!A2:F40000`)}?key=${API_KEY}&valueRenderOption=UNFORMATTED_VALUE`)
+      lireBase('MOYENNES', { trimestre: trimestreActif, classe: classe, matiere: matiereActiveMoyennes || user.matiere || '' }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${trimestreActif}_MOYENNES!A2:G40000`)}?key=${API_KEY}&valueRenderOption=UNFORMATTED_VALUE`)
     ]);
     let elevesListe = [];
     if (resEl.values) elevesListe = resEl.values.filter(r=>r[0]&&r[0].toString().trim()).map(r=>({matricule:(r[0]||'').toString().trim(),nom:(r[1]||'').toString().trim(),moyenne:''}));
@@ -3174,6 +3184,7 @@ async function chargerMoyennes() {
         const ens = (row[4]||'').toString().trim().toUpperCase();
         const moy = row[3];
         if (cls !== classe.toUpperCase() || ens !== user.nom.toUpperCase()) return;
+        if (row[6] && _cleMatiere(row[6]) !== _cleMatiere(matiereActiveMoyennes || user.matiere || '')) return;   // 29/11/2026 — moyennes de la matière choisie seulement
         const eleve = elevesListe.find(e=>e.matricule.toUpperCase()===mat);
         if (eleve && moy !== '' && moy !== null && moy !== undefined) {
           eleve.moyenne = safeFloat(moy, '') !== '' ? safeFloat(moy) : '';
@@ -3205,7 +3216,7 @@ function afficherMoyennes(elevesListe, classe) {
       <div class="eleve-avatar" style="width:36px;height:36px;font-size:13px">${esc(el.nom.charAt(0))}</div>
       <div class="eleve-info"><div class="eleve-nom">${esc(el.nom)}</div><div class="eleve-mat">${esc(el.matricule)}</div></div>
       <div style="display:flex;align-items:center;gap:4px">
-        <input type="number" min="0" max="20" step="0.5" value="${v!==null?v:''}" placeholder="—" onchange="majMoyenne(${i},this.value)" style="width:58px;padding:8px;border:1.5px solid ${bc};border-radius:var(--radius-sm);font-size:13px;font-weight:700;text-align:center;background:${bg};font-family:inherit">
+        <input type="number" min="0" max="20" step="0.01" value="${v!==null?v:''}" placeholder="—" onchange="majMoyenne(${i},this.value)" style="width:58px;padding:8px;border:1.5px solid ${bc};border-radius:var(--radius-sm);font-size:13px;font-weight:700;text-align:center;background:${bg};font-family:inherit">
         <span style="font-size:11px;color:var(--text2)">/20</span>
       </div></div>`;
   }).join('');
@@ -3230,12 +3241,14 @@ function majMoyenne(idx, val) {
 async function publierMoyennes() {
   const classe = document.getElementById('moyennesClasse').value;
   if (!classe || !moyennesData[classe]) return;
+  const vides = moyennesData[classe].filter(e => e.moyenne === '' || isNaN(parseFloat(e.moyenne)));   // 29/11/2026 — une case vide n'est plus publiée « ABS »
+  if (vides.length && !confirm(vides.length + ' élève(s) sans moyenne (' + vides.slice(0, 5).map(e => e.nom).join(', ') + (vides.length > 5 ? '…' : '') + ').\nPublier quand même ? Leur moyenne restera vide.')) return;
   showLoader('Publication des moyennes...');
   try {
 await envoyerDonnees('MOYENNES', {
       date:formatDate(new Date()), classe, matiere:matiereActiveMoyennes || user.matiere,
       enseignant:user.nom, ecole:user.ecole, trimestre:trimestreActif,
-      moyennes:moyennesData[classe].map(e=>({matricule:e.matricule,nom:e.nom,moyenne:e.moyenne!==''?e.moyenne:'ABS'}))
+      moyennes:moyennesData[classe].map(e=>({matricule:e.matricule,nom:e.nom,moyenne:e.moyenne!==''?e.moyenne:''}))
     });
     hideLoader(); showToast('✅ Moyennes publiées','success');
   } catch(e) {
@@ -3273,7 +3286,7 @@ function recalculerMoyennes() {
 const url = APPS_SCRIPT_URL + '?type=RECALCULER_MOYENNES'
     + '&ecole=' + encodeURIComponent(user.ecole)
     + '&classe=' + encodeURIComponent(classe)
-    + '&matiere=' + encodeURIComponent(user.matiere)
+    + '&matiere=' + encodeURIComponent(matiereActiveMoyennes || user.matiere)   // 29/11/2026 — la matière choisie (ex. Orth Grammaire)
     + '&trimestre=' + encodeURIComponent(trimestreActif)
     + '&enseignant=' + encodeURIComponent(user.nom);
   const cbName = 'recalc_' + Date.now();
