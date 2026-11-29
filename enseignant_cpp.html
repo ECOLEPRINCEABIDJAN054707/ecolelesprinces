@@ -786,6 +786,7 @@ const ONGLETS_SYSTEME = [
 // ══════════════════════════════════════════════
 // ÉTAT GLOBAL
 // ══════════════════════════════════════════════
+let CLE_SESSION = 'pss_ens_v3';
 let user = null;
 let coursActuel = null;
 // ── Cours en cours : survit à la fermeture / au rechargement de l'app ──
@@ -892,20 +893,26 @@ window.onload = function() {
     return;
   }
 
-  // Reconnexion auto
+  // Reconnexion auto — 29/11/2026 : une session PAR ESPACE (pss_ens_v3_<code>), pour que deux espaces ouverts
+  // dans le même navigateur (deux écoles, deux comptes) ne s'effacent plus l'un l'autre ; l'ancienne session est reprise.
+  CLE_SESSION = 'pss_ens_v3_' + code;
+  let su = null;
   try {
-    const saved = localStorage.getItem('pss_ens_v3');
-    if (saved) {
-      const su = JSON.parse(saved);
-      const memeEspace = window._groupeMulti ? (su && su.multi === window._groupeMulti) : (su && !su.multi && su.ecole === ecoleURL);
-      if (memeEspace && su.code && su.code.length >= 3) {
-        user = su;
-        demarrerSession();
-        return;
-      }
+    const memeEspace = x => x && (window._groupeMulti ? x.multi === window._groupeMulti : (!x.multi && x.ecole === ecoleURL)) && x.code && String(x.code).length >= 3;
+    const a = JSON.parse(localStorage.getItem(CLE_SESSION) || 'null');
+    const b = JSON.parse(localStorage.getItem('pss_ens_v3') || 'null');            // ancienne clé commune
+    su = memeEspace(a) ? a : (memeEspace(b) ? b : null);
+    if (su && su === b) { localStorage.setItem(CLE_SESSION, JSON.stringify(su)); }
+  } catch (e) { su = null; }
+  if (su) {
+    user = su;
+    try { demarrerSession(); }
+    catch (e) {   // une erreur au démarrage ne déconnecte plus : la session est gardée, un rechargement suffit
+      console.error('Démarrage de session :', e);
+      showToast('Erreur au chargement — rechargez la page (vous restez connecté)', 'error');
     }
-  } catch(e) {}
-  localStorage.removeItem('pss_ens_v3');
+    return;
+  }
   initSignature();
 };
 
@@ -957,7 +964,7 @@ function seConnecter() {
         classeDefaut: classePrimaire, type: c0.type || 'VACATAIRE',
         multi: window._groupeMulti, nomSaisi: nom, comptes: data.comptes
       };
-      localStorage.setItem('pss_ens_v3', JSON.stringify(user));
+      localStorage.setItem(CLE_SESSION, JSON.stringify(user));
       demarrerSession();
     } else if (data && data.ok) {
       // 20/11/2026 — on garde le NOM OFFICIEL du compte renvoyé par le serveur (pas le nom tapé)
@@ -967,7 +974,7 @@ function seConnecter() {
         classeDefaut: classePrimaire, type: data.type || 'VACATAIRE',
         nomSaisi: nom
       };
-      localStorage.setItem('pss_ens_v3', JSON.stringify(user));
+      localStorage.setItem(CLE_SESSION, JSON.stringify(user));
       demarrerSession();
     } else {
       showToast('Code incorrect ou enseignant non autorisé', 'error');
@@ -988,7 +995,8 @@ function seConnecter() {
 
 function deconnecter() {
   if (!confirm('Se déconnecter ?')) return;
-  localStorage.removeItem('pss_ens_v3');
+  localStorage.removeItem(CLE_SESSION);
+  try { localStorage.removeItem('pss_ens_v3'); } catch (e) {}   // 29/11/2026 — ancienne clé commune
   user = null; coursActuel = null; bulletinInite = false;
   goToScreen('login');
 }
@@ -1109,7 +1117,7 @@ function _corrigerClasseDefaut_(toutesLesClasses, mesClasses) {
   if (!bonne) return false;                                           // aucune certitude : on ne devine pas
   console.log('Classe du maître corrigée : « ' + user.classeDefaut + ' » → « ' + bonne + ' »');
   user.classeDefaut = bonne;
-  try { localStorage.setItem('pss_ens_v3', JSON.stringify(user)); } catch (e) {}
+  try { localStorage.setItem(CLE_SESSION, JSON.stringify(user)); } catch (e) {}
   try { localStorage.removeItem('pss_edt_semaine'); } catch (e) {}   // l'emploi du temps gardé était celui de l'ancienne classe
   window._edtMemoire = null;
   return true;
@@ -1137,7 +1145,7 @@ function _activerEcole(ecole, rechargerListes) {
   user.matiere = c.matiere || user.matiere;
   user.type = c.type || user.type;
   user.sheetsId = SHEETS_IDS_2026_2027[c.ecole];
-  try { localStorage.setItem('pss_ens_v3', JSON.stringify(user)); } catch (e) {}
+  try { localStorage.setItem(CLE_SESSION, JSON.stringify(user)); } catch (e) {}
   try { localStorage.removeItem('pss_edt_semaine'); } catch (e) {}
   window._edtMemoire = null;
   const h = document.getElementById('heroEcole');
@@ -1351,7 +1359,7 @@ async function chargerMesCoursDuJour() {
     window._mesCoursJourDate = formatDate(new Date());
     if (user.multi && Array.isArray(data.comptes) && data.comptes.length) {   // 21/10/2026 — comptes tenus à jour
       user.comptes = data.comptes;
-      try { localStorage.setItem('pss_ens_v3', JSON.stringify(user)); } catch (e) {}
+      try { localStorage.setItem(CLE_SESSION, JSON.stringify(user)); } catch (e) {}
       _majSelecteurEcole();
     }
     _dessinerMesCoursDuJour();
