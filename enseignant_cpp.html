@@ -1181,7 +1181,25 @@ function _majSelecteurEcole() {
   if (h) h.style.display = 'none';
 }
 
-async function chargerClasses() {
+// 29/11/2026 — classes de la semaine du professeur (EDT_PAR_PROF), avec plusieurs essais
+async function _mesClassesSemaine_(ecole, nom, delais) {
+  for (let k = 0; k < delais.length; k++) {
+    const d = await new Promise(resolve => {
+      const cb = 'mcs_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+      const sc = document.createElement('script');
+      let fini = false;
+      const fin = x => { if (fini) return; fini = true; clearTimeout(t); window[cb] = function () { try { delete window[cb]; } catch (e) {} }; if (sc.parentNode) sc.parentNode.removeChild(sc); resolve(x); };
+      const t = setTimeout(() => fin(null), delais[k]);
+      window[cb] = x => fin(x);
+      sc.onerror = () => fin(null);
+      sc.src = APPS_SCRIPT_URL + '?type=MES_CLASSES_SEMAINE&ecole=' + encodeURIComponent(ecole) + '&enseignant=' + encodeURIComponent(nom) + '&callback=' + cb;
+      document.body.appendChild(sc);
+    });
+    if (d && d.ok) return d;
+  }
+  return null;
+}
+async function chargerClasses(opts) {
   if (!user) return;
   const sels = ['modalClasse','notesClasse','moyennesClasse'];
   try {
@@ -1193,40 +1211,45 @@ async function chargerClasses() {
       .filter(t => !estOngletSysteme(t) && t.length > 1);
     const toutesLesClasses = classes.slice();   // 08/10/2026 : toutes les classes de l'école, avant restriction
     let mesClassesServeur = null;
-
-    // ⚠️ NOUVEAU — restreindre aux seules classes de ce prof (toute la semaine)
-    try {
-      const urlMC = APPS_SCRIPT_URL + '?type=MES_CLASSES_SEMAINE&ecole=' + encodeURIComponent(user.ecole) + '&enseignant=' + encodeURIComponent(user.nom);
-      const cbName2 = 'mcs_' + Date.now();
-      const script2 = document.createElement('script');
-      const promise2 = new Promise((resolve) => {
-        window[cbName2] = (data2) => { resolve(data2); delete window[cbName2]; document.body.removeChild(script2); };
-        script2.onerror = () => { resolve({ ok: false }); delete window[cbName2]; };
-      });
-      script2.src = urlMC + '&callback=' + cbName2;
-      document.body.appendChild(script2);
-      const dataMC = await Promise.race([promise2, new Promise(r => setTimeout(() => r({ok:false}), 15000))]);
-function normaliser(s) {
-        return String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(\dEME)(\d)/, '$1 $2').replace(/\s+/g, ' ').trim().replace(/\b([CD])1\b/g, '$1');
-      }
-      if (dataMC && dataMC.ok && dataMC.classes && dataMC.classes.length) {
-        mesClassesServeur = dataMC.classes;
-        // 08/10/2026 — primaire : si la classe choisie à la connexion n'existe pas dans l'école, on prend la vraie classe du maître
-        if (_corrigerClasseDefaut_(toutesLesClasses, mesClassesServeur)) chargerMesCoursDuJour();
-        const mesClassesNorm = dataMC.classes.map(normaliser);
-        classes = classes.filter(c => mesClassesNorm.includes(normaliser(c)));
-      } else if (user.niveau === 'primaire' && user.classeDefaut) {
-        // Repli de sécurité — EDT vide ou indisponible : on restreint
-        // à la classe déclarée au login, plutôt que d'afficher tout.
-        if (_corrigerClasseDefaut_(toutesLesClasses, null)) chargerMesCoursDuJour();   // 08/10/2026
-        classes = classes.filter(c => normaliser(c) === normaliser(user.classeDefaut));
-      }
-    } catch(e2) {
-      console.warn('filtre classes prof:', e2);
-      if (user.niveau === 'primaire' && user.classeDefaut) {
-        classes = classes.filter(c => normaliser(c) === normaliser(user.classeDefaut));
+    function normaliser(s) {
+      return String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(\dEME)(\d)/, '$1 $2').replace(/\s+/g, ' ').trim().replace(/\b([CD])1\b/g, '$1');
+    }
+    // 29/11/2026 — « Mes classes » : réponse du serveur (2 essais), gardée en mémoire sur le téléphone.
+    // Au démarrage, la dernière liste connue s'affiche tout de suite ; si le serveur ne répond pas,
+    // on ne montre JAMAIS toutes les classes de l'école (on garde la liste connue et on réessaie).
+    const cleMC = 'pss_mcs_' + user.ecole + '|' + user.nom;
+    let dataMC = null, depuisMemoire = false;
+    if (!(opts && opts.frais)) {   // 1. dernière liste connue sur ce téléphone : affichée tout de suite
+      try { const m = JSON.parse(localStorage.getItem(cleMC) || 'null'); if (m && Array.isArray(m.classes) && m.classes.length) { dataMC = { ok: true, classes: m.classes }; depuisMemoire = true; } } catch (e) {}
+    }
+    if (!dataMC) {                 // 2. sinon (ou mise à jour) : le serveur, 2 essais
+      dataMC = await _mesClassesSemaine_(user.ecole, user.nom, [20000, 25000]);
+      if (dataMC && dataMC.ok && Array.isArray(dataMC.classes)) {
+        try { localStorage.setItem(cleMC, JSON.stringify({ ts: Date.now(), classes: dataMC.classes })); } catch (e) {}
+        window._mcsEssais = 0;
+      } else if (opts && opts.frais) {
+        return;                    // mise à jour en arrière-plan ratée : on garde la liste déjà affichée
       }
     }
+    if (dataMC && dataMC.ok && dataMC.classes && dataMC.classes.length) {
+      mesClassesServeur = dataMC.classes;
+      // 08/10/2026 — primaire : si la classe choisie à la connexion n'existe pas dans l'école, on prend la vraie classe du maître
+      if (_corrigerClasseDefaut_(toutesLesClasses, mesClassesServeur)) chargerMesCoursDuJour();
+      const mesClassesNorm = dataMC.classes.map(normaliser);
+      classes = classes.filter(c => mesClassesNorm.includes(normaliser(c)));
+    } else if (user.niveau === 'primaire' && user.classeDefaut) {
+      // Repli de sécurité — EDT vide ou indisponible : on restreint à la classe déclarée au login
+      if (_corrigerClasseDefaut_(toutesLesClasses, null)) chargerMesCoursDuJour();   // 08/10/2026
+      classes = classes.filter(c => normaliser(c) === normaliser(user.classeDefaut));
+    } else if (!(dataMC && dataMC.ok)) {
+      // Serveur muet et rien en mémoire : on n'affiche PAS toutes les classes de l'école ; nouvel essai dans 20 s
+      classes = [];
+      window._mcsEssais = (window._mcsEssais || 0) + 1;
+      if (window._mcsEssais <= 4) { setTimeout(() => chargerClasses(), 20000); showToast('⏳ Vos classes se chargent… nouvel essai automatique', 'warn'); }
+      else showToast('Vos classes ne se chargent pas — vérifiez la connexion puis actualisez', 'error');
+    }
+    // (serveur OK mais emploi du temps vide : comme avant, toutes les classes de l'école restent proposées)
+    if (depuisMemoire) setTimeout(() => chargerClasses({ frais: true }), 50);   // 3. mise à jour silencieuse depuis le serveur
 classes.sort((a, b) => a.localeCompare(b, 'fr'));
     sels.forEach(id => {
       const sel = document.getElementById(id);
