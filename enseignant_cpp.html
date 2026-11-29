@@ -2642,16 +2642,30 @@ async function verifierMatieresClasse(classe, contexte) {
   select.innerHTML = '';
 
   try {
-    const cbName = 'mmc_' + Date.now();
-    const script = document.createElement('script');
-    const params = new URLSearchParams({ callback: cbName, type: 'MES_MATIERES_CLASSE', ecole: user.ecole, enseignant: user.nom, classe });
-    const data = await new Promise((resolve) => {
-      window[cbName] = (d) => { resolve(d); delete window[cbName]; try{document.body.removeChild(script);}catch(e){} };
-      script.onerror = () => { resolve({ ok: false }); delete window[cbName]; };
+    // 29/11/2026 — la liste vient du serveur (emploi du temps + notes du professeur). Si le serveur ne répond pas,
+    // on réessaie une fois ; s'il ne répond toujours pas, AUCUNE matière n'est choisie à sa place (avant : la matière
+    // du compte était prise d'office → des notes enregistrées sous la mauvaise matière).
+    const demander = (delai) => new Promise((resolve) => {
+      const cbName = 'mmc_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      const script = document.createElement('script');
+      const params = new URLSearchParams({ callback: cbName, type: 'MES_MATIERES_CLASSE', ecole: user.ecole, enseignant: user.nom, classe });
+      let fini = false;
+      const fin = (d) => { if (fini) return; fini = true; window[cbName] = function () {}; try { document.body.removeChild(script); } catch (e) {} resolve(d); };
+      window[cbName] = (d) => fin(d);
+      script.onerror = () => fin({ ok: false });
       script.src = APPS_SCRIPT_URL + '?' + params.toString();
       document.body.appendChild(script);
-      setTimeout(() => { if (window[cbName]) { delete window[cbName]; resolve({ ok: false }); } }, 10000);
+      setTimeout(() => fin({ ok: false }), delai);
     });
+    let data = await demander(15000);
+    if (!data || !data.ok) data = await demander(25000);
+    if (!data || !data.ok) {
+      const o = document.createElement('option'); o.value = ''; o.textContent = '⚠️ Liste des matières non chargée — changez de classe ou rechargez la page';
+      select.appendChild(o); select.value = ''; groupe.style.display = 'block';
+      if (contexte === 'notes') matiereActiveNotes = ''; else matiereActiveMoyennes = '';
+      showToast('Le serveur n\'a pas répondu : la liste des matières n\'est pas chargée. Réessayez.', 'error');
+      return;
+    }
 
 let matieres = (data && data.ok && data.matieres) ? data.matieres.slice() : [];
     // ⚠️ 24/11/2026 — règle du Fondateur : un professeur qui enseigne deux matières saisit des notes À PART pour chacune.
@@ -2686,12 +2700,7 @@ function _matiereChoisieNotes(classe) { return _matiereChoisie(classe, matiereAc
 function _matiereChoisieMoy(classe) { return _matiereChoisie(classe, matiereActiveMoyennes, 'moyennesMatiereSelect'); }
 function _matiereChoisie(classe, active, selId) {
   const sel = document.getElementById(selId);
-  let m = String(active || (sel && sel.value) || '').trim();
-  if (!m) {
-    let parts = String((user && user.matiere) || '').split('/').map(x => x.trim()).filter(Boolean);
-    if (/^(2NDE|1ERE|TLE)/i.test(String(classe || '').trim())) parts = parts.filter(x => !/^EDHC$/i.test(x));
-    m = parts.length === 1 ? parts[0] : '';
-  }
+  let m = String(active || (sel && sel.value) || '').trim();   // 29/11/2026 — plus jamais la matière du compte à la place de la liste
   if (m.indexOf('/') >= 0) return '';
   const fr = /^(FRANCAIS|FRANCAI|FRAN|FRS|FR)$/.test(m.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   if (fr && /^(6EME|5EME|4EME|3EME)/i.test(String(classe || '').trim())) return '';   // collège : sous-matière obligatoire
