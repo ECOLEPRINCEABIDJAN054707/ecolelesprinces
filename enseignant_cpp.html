@@ -2745,6 +2745,7 @@ async function chargerElevesNotes() {
   const ancienAvert = document.getElementById('notesAvertHeures');
   if (ancienAvert) ancienAvert.remove();
   document.getElementById('notesListe').innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px">⏳ Chargement...</p>';
+  window._classeListeNotes = ''; elevesNotes = [];   // 29/11/2026 — plus aucune ancienne liste pendant le chargement
   try {
     showLoader('Chargement des élèves...');
     const range = encodeURIComponent(`${classe}!B3:C300`);
@@ -2755,6 +2756,8 @@ async function chargerElevesNotes() {
       document.getElementById('notesListe').innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px">Aucun élève dans cette classe</p>';
       return;
     }
+    if (document.getElementById('notesClasse').value !== classe) { hideLoader(); return; }   // 29/11/2026 — la classe a changé pendant le chargement : on ignore cette liste
+    window._classeListeNotes = classe;                                       // 29/11/2026 — classe de la liste affichée
     elevesNotes = data.values.filter(r=>r[0]&&r[0].toString().trim()).map(r=>({
       matricule:(r[0]||'').toString().trim(), nom:(r[1]||'').toString().trim(),
      note:'', statutAbsence:'', commentaire:''
@@ -3117,6 +3120,10 @@ async function publierNotes() {
   const trimestre = document.getElementById('notesTrimestre').value;
   const dateRemise = document.getElementById('notesDate').value;
   if (!classe || !dateRemise) { showToast('Classe et date requis','error'); return; }
+  if (window._classeListeNotes !== classe || !elevesNotes.length) {   // 29/11/2026 — jamais les notes d'une liste sous le nom d'une autre classe
+    showToast('La liste affichée n\'est pas celle de ' + classe + '. Attendez la fin du chargement ou rechoisissez la classe.', 'error');
+    chargerElevesNotes(); return;
+  }
 
   const manquants = elevesNotes.filter(e => {
     const aNote = e.note !== '' && !isNaN(parseFloat(e.note));
