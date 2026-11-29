@@ -288,18 +288,13 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
     </div>
   </div>
 <div id="alerteRisqueParentZone"></div>
-<div id="circulaireExamenZone"></div>
 <div id="droniqueZone"></div>
  <div class="section" id="sectionExamenBlanc" style="display:none">
   <div class="sec-header" style="background:#B71C1C" onclick="toggleSec(this)">&#128221; EXAMENS BLANCS &mdash; R&Eacute;SULTATS <span>v</span></div>
   <div class="sec-body open" id="examenBlancBody"></div>
 </div>
- <div class="section" id="sectionEboProgramme" style="display:none">
-  <div class="sec-header" style="background:#4A148C" onclick="toggleSec(this)">&#128197; EXAMEN BLANC N&deg;1 &mdash; PROGRAMME, N&deg; DE TABLE ET SALLE <span>v</span></div>
-  <div class="sec-body open" id="eboProgrammeBody"></div>
-</div>
   <div class="section" id="sectionResultats" style="display:none">
-    <div class="sec-header" style="background:linear-gradient(135deg,#D4AF37,#B8860B);color:#fff" onclick="toggleSec(this)" id="titreResultats">&#127942; RESULTATS DE FIN D'ANNEE <span>v</span></div>
+    <div class="sec-header" style="background:linear-gradient(135deg,#D4AF37,#B8860B);color:#fff" onclick="toggleSec(this)" id="titreResultats">&#128196; MES BULLETINS ET SUIVI <span>v</span></div>
     <div class="sec-body open" id="resultatsBody"></div>
   </div>
  <div class="section" id="sectionCarnetNotes" style="display:none">
@@ -307,7 +302,7 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
   <div class="sec-body open" id="carnetNotesBody"></div>
 </div>
   <div class="section" id="sectionInscription2026" style="display:none;">
-    <div class="sec-header" style="background:linear-gradient(135deg,#1A3A5C,#1565C0);color:#D4AF37;" onclick="toggleSection('inscription2026Body','arInscription2026')">
+    <div class="sec-header" style="background:linear-gradient(135deg,#1A3A5C,#1565C0);color:#D4AF37;display:none;">
       <span>🏫 INSCRIPTION ANNÉE SCOLAIRE 2026-2027</span>
       <span id="arInscription2026">&#9660;</span>
     </div>
@@ -360,7 +355,7 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
           <a href="https://pay.wave.com/m/M_nIgf2a67TXMn/c/ci/" target="_blank" rel="noopener" style="display:block;margin-top:12px;padding:13px;background:#1DC8FF;color:#fff;font-weight:800;font-size:0.95em;border-radius:24px;text-align:center;text-decoration:none;">💙 Payer maintenant avec Wave</a>
           <p style="font-size:0.74em;color:#555;text-align:center;margin-top:6px;">Choisissez l'école, puis indiquez le <strong>matricule</strong> et le <strong>nom de l'élève</strong>.</p>
         </div>
-        <div id="sectionOrangeMoney" style="background:#FFF3E0;border-radius:10px;padding:14px;margin-bottom:12px;border-left:4px solid #FF6600;display:none;">
+        <div id="sectionOrangeMoney" style="background:#FFF3E0;border-radius:10px;padding:14px;margin-bottom:12px;border-left:4px solid #FF6600;">
           <p style="font-weight:bold;color:#FF6600;font-size:0.9em;margin-bottom:12px;">&#127820; PAYER VIA ORANGE MONEY (Max It)</p>
           <div id="orangeMoneyContent"></div>
           <p style="font-size:0.78em;color:#888;margin-top:10px;">Pas encore Max It ? <a href="https://play.google.com/store/apps/details?id=com.orange.myorange.oci&hl=fr" target="_blank" style="color:#FF6600;">Android</a> · <a href="https://apps.apple.com/ci/app/orange-max-it-c%C3%B4te-divoire/id1061120855" target="_blank" style="color:#FF6600;">iPhone</a></p>
@@ -384,14 +379,6 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
     </div>
   </div>
 
-  <div class="section">
-    <div class="sec-header violet" onclick="toggleSec(this)">&#128227; ANNONCES <span>v</span></div>
-    <div class="sec-body open">
-      <div class="annonce info"><h4>&#128075; Bienvenue sur votre Espace Parents !</h4><p>Suivez la scolarite de votre enfant : notes, paiements, emploi du temps et annonces importantes.</p><div class="adate">Septembre 2026</div></div>
-      <div class="annonce urgent"><h4>&#9888; Rappel scolarite</h4><p>Merci de regulariser les soldes restants. En cas de difficultes, contactez la direction.</p><div class="adate">Permanent</div></div>
-      <div class="annonce"><h4>&#128197; Reunion parents-professeurs</h4><p>Date a definir. Vous serez informes par WhatsApp une semaine a l'avance.</p><div class="adate">A venir</div></div>
-    </div>
-  </div>
   <div class="section">
     <div class="sec-header" style="background:#4A148C" onclick="toggleSec(this)">&#128198; CALENDRIER SCOLAIRE 2026-2027 <span>v</span></div>
     <div class="sec-body">
@@ -528,21 +515,6 @@ function chargerConfigEcolesParent() {
   });
 }
 
-function getIdEcoleCentralParent(ecoleId, annee) {
-  const entreeLocale = SHEETS_IDS_COMPLET[ecoleId];
-  if (!entreeLocale) return null;
-  if (window._configEcolesParent) {
-    for (const code in window._configEcolesParent) {
-      const entree = window._configEcolesParent[code];
-      if (entree.id2025 === ecoleId) {
-        const id = (annee === '2025-2026') ? entree.id2025 : entree.id2026;
-        if (id) return id;
-      }
-    }
-  }
-  // Repli — dictionnaire local existant
-  return (annee === '2026-2027') ? (entreeLocale.base2026 || ecoleId) : ecoleId;
-}
 
 // Charge la config dès l'ouverture de la page, en arrière-plan
 chargerConfigEcolesParent();
@@ -1211,171 +1183,9 @@ async function chercherDansEcoleDirecte(matricule, codeEcole, sheetsIdDirect) {
       };
     }
   } catch(e) { console.warn("Sheets inaccessible:", codeEcole, e.message); }
-  // Chercher dans CEPE_2026 (prospects courtisation)
-  try {
-    const rangeCepe = encodeURIComponent("CEPE_2026!A2:J500");
-    const urlCepe = "https://sheets.googleapis.com/v4/spreadsheets/" + sheetsIdDirect + "/values/" + rangeCepe + "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
-    const resCepe = await fetch(urlCepe);
-    if (resCepe.ok) {
-      const dataCepe = await resCepe.json();
-      if (dataCepe.values) {
-        for (let i = 0; i < dataCepe.values.length; i++) {
-          const row = dataCepe.values[i];
-          // Structure CEPE_2026 : col0=CLASSE, col1=N°ouMAT, col2=MATRICULE, col3=NOM, col4=SCORE, col7=TEL
-          // Chercher le matricule en col1 ou col2
-          // Structure CEPE_2026 :
-          // Anciens élèves : col0=N°, col1=CLASSE, col2=MATRICULE, col3=NOM, col4=SCORE, col8=TEL
-          // Prospects      : col0=N°, col1=MATRICULE, col2=NOM, col3=SCORE, col7=TEL
-          const matClean = matricule.replace(/[^A-Z0-9]/g,"");
-          const matColB = String(row[1]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
-          const matColC = String(row[2]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
-          let nom, score, tel, classe;
-          if (matColC === matClean) {
-            // Ancien élève — matricule en col C
-            nom = String(row[3]||"").trim();
-            score = parseFloat(row[4])||0;
-            tel = String(row[8]||row[7]||"").trim();
-            classe = String(row[1]||"CM2A").trim();
-          } else if (matColB === matClean) {
-            // Prospect — matricule en col B
-            nom = String(row[2]||"").trim();
-            score = parseFloat(row[3])||0;
-            tel = String(row[7]||row[8]||"").trim();
-            classe = "CM2A";
-          } else { continue; }
-          return {
-            classe: classe, matricule: matClean, nom: nom,
-            du: 0, verse: 0, solde: 0,
-            tel1: tel, tel2: "", tel3: "",
-            statut: "PROSPECT", club1: "", club2: "",
-            ecoleCode: codeEcole, sheetsId: sheetsIdDirect,
-            decision: "RNO", moy: 0,
-            scoreCepe: score, estProspect: true
-          };
-        }
-      }
-    }
-  } catch(eCepe) { console.warn("CEPE_2026 inaccessible:", eCepe.message); }
   return null;
 }
 
-function afficherEspaceProspect(eleve) {
-  const nomEcole = (eleve.ecole && eleve.ecole.nom) ? eleve.ecole.nom : "Groupe Scolaire Rita Rosane Abobo";
-  const couleur = "#1F4E79";
-  // Masquer login, afficher contenu
-  const loginWrap = document.getElementById("loginWrapper");
-  const mainDiv = document.getElementById("parentSpace");
-  const eleveCardEl = document.getElementById("eleveCard");
-  const mainHdr = document.getElementById("mainHeader");
-  const hdrTitle = document.getElementById("headerTitle");
-  const hdrSub = document.getElementById("headerSub");
-  if (loginWrap) loginWrap.style.display = "none";
-  if (mainDiv) mainDiv.style.display = "block";
-  if (mainHdr) mainHdr.style.background = "linear-gradient(135deg,#1F4E79,#1565C0)";
-  if (hdrTitle) hdrTitle.textContent = nomEcole;
-  if (hdrSub) hdrSub.textContent = "Espace Parents - Suivi Scolaire";
-  const nomEncode = encodeURIComponent(eleve.nom);
-  const photoFallback = "https://ui-avatars.com/api/?name=" + nomEncode + "&background=1F4E79&color=fff&size=200&bold=true";
-  const isElite = eleve.scoreCepe >= 130;
-  const scoreText = eleve.scoreCepe > 0 ?
-    '<div style="font-size:1.1em;font-weight:bold;color:#D4AF37;margin:4px 0;">' +
-    (isElite ? '🌟 Score CEPE : ' + eleve.scoreCepe + ' / 200 — ELITE' : 'Score CEPE : ' + eleve.scoreCepe + ' / 200') +
-    '</div>' : '';
-  const telEcole = '0704225915';
-  const waveEcole = nomEcole;
-  if (eleveCardEl) eleveCardEl.innerHTML =
-    "<div class='eleve-header' style='background:linear-gradient(135deg," + couleur + "," + couleur + "BB)'>" +
-    "<div style='display:flex;align-items:center;gap:12px;padding:8px 12px;'>" +
-    "<div style='width:70px;height:70px;border-radius:50%;border:3px solid white;overflow:hidden;flex-shrink:0;background:#fff;'>" +
-    "<img src='" + photoFallback + "' style='width:100%;height:100%;object-fit:cover;'>" +
-    "</div><div style='flex:1;'>" +
-    "<div style='font-size:0.75em;color:rgba(255,255,255,0.8);'>Matricule CEPE</div>" +
-    "<div style='font-size:0.85em;color:rgba(255,255,255,0.9);background:rgba(0,0,0,0.2);padding:2px 8px;border-radius:10px;display:inline-block;margin-bottom:4px;'>" + eleve.matricule + "</div>" +
-    "<div style='font-size:1em;font-weight:bold;color:#fff;'>" + eleve.nom + "</div>" +
-    "<div style='font-size:0.8em;color:rgba(255,255,255,0.85);'>CM2 | " + nomEcole + "</div>" +
-    "<div style='font-size:0.75em;color:rgba(255,255,255,0.7);margin-top:2px;'>📅 Année scolaire 2025-2026</div>" +
-    "</div></div></div>";
-  const inscDiv = document.getElementById("sectionInscription2026");
-  if (inscDiv) inscDiv.style.display = "none";
-  const prospectDiv = document.getElementById("parentSpace");
-  if (!prospectDiv) return;
-  prospectDiv.innerHTML =
-    '<div style="background:linear-gradient(135deg,#2E7D32,#1B5E20);color:#fff;border-radius:12px;padding:20px;margin:12px 0;text-align:center;">' +
-    '<div style="font-size:1.5em;margin-bottom:8px;">🎉</div>' +
-    '<div style="font-weight:bold;font-size:1.1em;margin-bottom:6px;">Admis(e) au CEPE 2026 !</div>' +
-    scoreText +
-    '<div style="font-size:0.85em;opacity:0.9;margin-top:6px;">Félicitations ' + eleve.nom.split(" ")[0] + ' !</div>' +
-    '</div>' +
-    '<div style="background:#fff;border-radius:12px;padding:20px;margin:12px 0;box-shadow:0 2px 8px rgba(0,0,0,0.1);text-align:center;">' +
-    (isElite ?
-      '<div style="background:linear-gradient(135deg,#D4AF37,#B8860B);color:#1A3A5C;border-radius:10px;padding:14px;margin-bottom:12px;text-align:center;">' +
-      '<div style="font-size:1.2em;font-weight:bold;margin-bottom:6px;">🌟 L&#39;ELITE DES PRINCES</div>' +
-      '<div style="font-size:0.9em;font-weight:bold;">Classe Excellence — Reservee aux meilleurs</div>' +
-      '<div style="font-size:0.8em;margin-top:6px;opacity:0.8;">Votre enfant fait partie des élèves d exception du réseau CPP</div>' +
-      '</div>' :
-      '<div style="font-size:1.1em;font-weight:bold;color:#1F4E79;margin-bottom:12px;">🏫 Rejoignez ' + nomEcole + ' en 2026-2027 !</div>'
-    ) +
-    '<div style="font-size:0.9em;color:#444;margin-bottom:16px;line-height:1.6;">' +
-    (isElite ?
-      '✅ Classe Excellence reservee aux scores >= 130/200<br>' +
-      '✅ Encadrement renforcé et personnalisé<br>' +
-      '✅ Suivi scolaire numérique pour les parents<br>' +
-      '✅ Places limitées — Inscrivez-vous vite !' :
-      '✅ Classes modernes et bien équipées<br>' +
-      '✅ Suivi scolaire numérique pour les parents<br>' +
-      '✅ Encadrement de qualité<br>' +
-      '✅ Inscription ouverte dès maintenant'
-    ) +
-    '</div>' +
-    '<div style="background:#F8F9FA;border-radius:12px;padding:16px;margin:12px 0;border:2px solid #D4AF37;">' +
-    '<div style="font-size:1em;font-weight:bold;color:#1F4E79;margin-bottom:12px;text-align:center;">📱 CE QUE VOUS AUREZ SUR LESPACE PARENTS RITA</div>' +
-    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-    '<div style="background:#E3F2FD;border-radius:8px;padding:10px;text-align:center;">' +
-    '<div style="font-size:1.4em;">💰</div>' +
-    '<div style="font-size:0.8em;font-weight:bold;color:#1F4E79;margin-top:4px;">Paiements</div>' +
-    '<div style="font-size:0.75em;color:#555;margin-top:2px;">Suivez vos versements en temps réel</div>' +
-    '</div>' +
-    '<div style="background:#E8F5E9;border-radius:8px;padding:10px;text-align:center;">' +
-    '<div style="font-size:1.4em;">📊</div>' +
-    '<div style="font-size:0.8em;font-weight:bold;color:#2E7D32;margin-top:4px;">Notes & Bulletins</div>' +
-    '<div style="font-size:0.75em;color:#555;margin-top:2px;">Consultez les résultats chaque trimestre</div>' +
-    '</div>' +
-    '<div style="background:#FFF8E1;border-radius:8px;padding:10px;text-align:center;">' +
-    '<div style="font-size:1.4em;">📅</div>' +
-    '<div style="font-size:0.8em;font-weight:bold;color:#F57F17;margin-top:4px;">Absences</div>' +
-    '<div style="font-size:0.75em;color:#555;margin-top:2px;">Soyez alerté si votre enfant est absent</div>' +
-    '</div>' +
-    '<div style="background:#FCE4EC;border-radius:8px;padding:10px;text-align:center;">' +
-    '<div style="font-size:1.4em;">📢</div>' +
-    '<div style="font-size:0.8em;font-weight:bold;color:#C62828;margin-top:4px;">Annonces</div>' +
-    '<div style="font-size:0.75em;color:#555;margin-top:2px;">Recevez les messages de l école</div>' +
-    '</div>' +
-    '<div style="background:#EDE7F6;border-radius:8px;padding:10px;text-align:center;">' +
-    '<div style="font-size:1.4em;">📚</div>' +
-    '<div style="font-size:0.8em;font-weight:bold;color:#4527A0;margin-top:4px;">Cahier de textes</div>' +
-    '<div style="font-size:0.75em;color:#555;margin-top:2px;">Devoirs et leçons à la maison</div>' +
-    '</div>' +
-    '<div style="background:#E0F7FA;border-radius:8px;padding:10px;text-align:center;">' +
-    '<div style="font-size:1.4em;">💬</div>' +
-    '<div style="font-size:0.8em;font-weight:bold;color:#006064;margin-top:4px;">Messagerie</div>' +
-    '<div style="font-size:0.75em;color:#555;margin-top:2px;">Contactez directement l école</div>' +
-    '</div>' +
-    '</div>' +
-    '<div style="text-align:center;margin-top:10px;font-size:0.8em;color:#1F4E79;font-style:italic;">Tout cela disponible sur votre téléphone, 24h/24</div>' +
-    '</div>' +
-    '<div style="background:linear-gradient(135deg,#0D47A1,#1565C0);color:#fff;border-radius:10px;padding:16px;margin:12px 0;">' +
-    '<div style="font-size:0.85em;margin-bottom:8px;opacity:0.9;">ANNÉE SCOLAIRE 2026-2027</div>' +
-    '<div style="font-size:1.1em;font-weight:bold;margin-bottom:12px;">💙 INSCRIVEZ VOTRE ENFANT ICI</div>' +
-    '<div style="font-size:0.85em;margin-bottom:8px;">PAYER VIA WAVE</div>' +
-    '<a href="https://pay.wave.com/m/M_nIgf2a67TXMn/c/ci/" target="_blank" style="display:block;font-size:1em;font-weight:bold;background:rgba(255,255,255,0.2);padding:8px;border-radius:8px;color:#fff;text-decoration:none;cursor:pointer;">' + waveEcole + '</a>' +
-    '</div>' +
-    '<div style="background:#1F4E79;color:#fff;border-radius:10px;padding:12px;margin-top:12px;">' +
-    '<div style="font-size:0.85em;color:#D4AF37;font-weight:bold;margin-bottom:4px;">📞 Contact & Inscription</div>' +
-    '<div style="font-size:1.1em;font-weight:bold;">' + telEcole + '</div>' +
-    '<div style="font-size:0.75em;opacity:0.8;margin-top:4px;">Lundi au Samedi - 7h30 à 17h30</div>' +
-    '</div>' +
-    '</div>';
-}
 async function chargerAlerteRisqueParent(eleve) {
   const conteneur = document.getElementById('alerteRisqueParentZone');
   if (!conteneur || !eleve || !eleve.sheetsId) return;
@@ -1431,8 +1241,10 @@ async function chargerAlerteRisqueParent(eleve) {
 }
 async function afficherEspaceParent(eleve) {
   // Cas prospect : élève CEPE d'une autre école courtisé
-  if (eleve.estProspect) {
-    afficherEspaceProspect(eleve);
+  if (eleve.estProspect) {   // 29/11/2026 — page de recrutement CEPE 2026 retirée
+    try { sessionStorage.removeItem('eleveConnecte'); localStorage.removeItem('pss_session_parent'); } catch (e) {}
+    var lw = document.getElementById('loginWrapper'); if (lw) lw.style.display = 'block';
+    afficherErreur("Matricule introuvable. Si votre enfant vient d'etre inscrit, adressez-vous a l'ecole.");
     return;
   }
 
@@ -1577,7 +1389,7 @@ var soldeAccesParsed = _pm(eleve.solde);
     document.getElementById("sectionBulletinsMensuels").style.display = "none";
     afficherSectionBloquee(eleve, soldeAccesParsed, verseParsed);
   }
-  chargerEDT(eleve); chargerFicheRenseignement(eleve); chargerInscription2026(eleve);chargerStatutMenaParent(eleve);chargerAlerteRisqueParent(eleve);chargerProgrammeTrimestrielParent(eleve);chargerCirculaireExamen(eleve);chargerCarnetNotes(eleve);chargerExamenBlancParent(eleve);chargerDronique(eleve);
+  chargerEDT(eleve); chargerFicheRenseignement(eleve); chargerInscription2026(eleve);chargerStatutMenaParent(eleve);chargerAlerteRisqueParent(eleve);chargerProgrammeTrimestrielParent(eleve);chargerCarnetNotes(eleve);chargerExamenBlancParent(eleve);chargerDronique(eleve);
   window._eleveActuel = eleve;
   var calP = document.getElementById('calPrimaire'); if (calP) calP.style.display = estPrimaire(window._classe2026 || eleve.classe) ? 'block' : 'none';
   if (typeof afficherCompositionsParent === 'function') afficherCompositionsParent(window._classe2026 || eleve.classe);
@@ -1592,71 +1404,21 @@ var rs = document.getElementById('secReglementInterieur'); if (rs) rs.style.disp
   window.scrollTo(0, 0);
 }
 
-function _blocContact(tel){return '<div class="cpp-contact-block"><p style="color:#D4AF37;font-weight:bold;font-size:0.88em;margin-bottom:6px;">&#128222; Contact - Inscription & Renseignements</p><p style="color:#fff;font-size:1em;font-weight:bold;">'+tel+'</p><p style="color:rgba(255,255,255,0.65);font-size:0.75em;margin-top:4px;">Lundi au Samedi - 7h30 a 17h30</p></div>';}
-function _blocInscription(tel,ecoleCode){var isCPP=(ecoleCode==='CPP');var lignes=isCPP?'&#10003; Choisir votre classe (Excellence, Privilege, Standard)<br>&#10003; Beneficier du tarif preferentiel a l\'inscription<br>&#10003; Assurer votre place avant la limite de capacite':'&#10003; Beneficier du tarif preferentiel a l\'inscription<br>&#10003; Assurer votre place avant la rentree du 1er Septembre<br>&#10003; Confirmer votre inscription rapidement';return '<div class="cpp-insc-block"><p style="font-weight:bold;color:#2E7D32;font-size:0.88em;margin-bottom:8px;">&#128204; Inscrivez-vous tot pour 2026-2027 :</p><div style="font-size:0.82em;color:#444;line-height:2">'+lignes+'</div></div>';}
-function _lancerConfettis(cardId,emojis){const card=document.getElementById(cardId);if(!card)return;let count=0;const interval=setInterval(()=>{if(count++>24){clearInterval(interval);return;}const el=document.createElement('div');el.className='cpp-confetti-item';el.textContent=emojis[Math.floor(Math.random()*emojis.length)];el.style.left=Math.random()*90+'%';el.style.top='-20px';el.style.animationDuration=(1+Math.random()*1.5)+'s';card.appendChild(el);setTimeout(()=>el.remove(),2500);},120);}
 function _estNouveauEX(classeActuelle,classeSuivante){var cA=(classeActuelle||'').toUpperCase();var cS=(classeSuivante||'').toUpperCase();return !/EX/.test(cA)&&/EX/.test(cS);}
-function _cardNouveauEX(prenom,nom,classe,moy,nc,tel){var moyStr=moy>0?moy.toFixed(2).replace('.',',')+'/20':'';return '<div class="cpp-decision-card cpp-slide" id="cardDecision" style="background:linear-gradient(135deg,#1A237E,#1565C0);border:3px solid #D4AF37;"><span style="font-size:40px;display:block;margin-bottom:6px;">⭐</span><span class="cpp-emoji-big cpp-bounce" style="font-size:56px;">🏆</span><div style="font-size:1.2em;font-weight:bold;color:#D4AF37;margin-bottom:6px;">FÉLICITATIONS !</div><div style="font-size:1em;font-weight:bold;color:#fff;margin-bottom:8px;">Votre enfant rejoint l\'ELITE des Princes !</div><div style="font-size:0.85em;color:rgba(255,255,255,0.92);margin-bottom:10px;">'+nom+(moyStr?' ayant obtenu <strong>'+moyStr+'</strong>':'')+' intègre la classe d\'Excellence</div>'+(nc?'<div style="background:#D4AF37;border-radius:8px;padding:10px;margin-bottom:12px;"><div style="font-size:11px;color:#1A237E;font-weight:bold;margin-bottom:4px;">PROCHAINE CLASSE 2026-2027</div><div style="font-size:18px;font-weight:bold;color:#1A237E;">'+nc+'</div></div>':'')+'<div style="background:rgba(212,175,55,0.15);border:2px solid #D4AF37;border-radius:10px;padding:12px;margin-bottom:12px;text-align:left;"><div style="font-size:0.88em;font-weight:bold;color:#D4AF37;margin-bottom:8px;">🎯 Inscrivez-vous dès maintenant pour conserver votre place !</div><div style="font-size:0.82em;color:rgba(255,255,255,0.9);line-height:1.8;">✓ Places limitées en classe Excellence<br>✓ Tarif préférentiel à l\'inscription anticipée<br>✓ Votre place n\'est pas garantie sans inscription</div></div><div class="cpp-contact-block"><p style="color:#D4AF37;font-weight:bold;font-size:0.88em;margin-bottom:6px;">📞 Contact - Inscription & Renseignements</p><p style="color:#fff;font-size:1.1em;font-weight:bold;">'+tel+'</p><p style="color:rgba(255,255,255,0.65);font-size:0.75em;margin-top:4px;">Lundi au Samedi - 7h30 a 17h30</p></div></div>';}
-  function _cardAdmisStandard(prenom,classe,moy,nc,tel,ecoleCode){return '<div class="cpp-decision-card cpp-slide" style="background:#1A3A5C" id="cardDecision"><span class="cpp-emoji-big cpp-float-soft">&#10003;</span><div class="cpp-titre">Admis(e) en classe superieure !</div><div class="cpp-sous">Bien joue '+prenom+' - Moyenne : <strong>'+moy.toFixed(2)+'/20</strong></div>'+(nc?'<div class="cpp-next-class" style="background:rgba(255,255,255,0.2)"><div class="cpp-nc-label" style="color:rgba(255,255,255,0.8)">PROCHAINE CLASSE 2026-2027</div><div class="cpp-nc-value" style="color:#fff">'+nc+'</div></div>':'')+'</div>'+_blocContact(tel);}
-function _cardRedoublant(prenom,classe,moy,tel){return '<div class="cpp-decision-card cpp-slide" style="background:#B8860B" id="cardDecision"><span class="cpp-emoji-big cpp-pulse">&#128170;</span><div class="cpp-titre">Redoublant(e)</div><div class="cpp-sous">'+prenom+', vous restez en <strong>'+classe+'</strong><br>Moyenne : <strong>'+moy.toFixed(2)+'/20</strong></div></div>'+_blocContact(tel);}
-function _cardExclu(prenom,classe,tel){return '<div class="cpp-decision-card cpp-slide" style="background:#C62828" id="cardDecision"><span class="cpp-emoji-big cpp-pulse">&#128222;</span><div class="cpp-titre">Contactez la direction</div><div class="cpp-sous">Cher(e) parent, nous vous invitons a prendre contact avec la direction.</div></div>'+_blocContact(tel);}
-function estPrimaire(classe){var c=(classe||"").trim().toUpperCase();return ['MATERNELLE','CP1','CP2','CE1','CE2','CM1','CM2'].some(function(n){return c.indexOf(n)>=0;});}
-function estTerminale(classe){var c=(classe||"").trim().toUpperCase();return /^TLE|^TLED|^TLEA|^TLE\s|TERMINALE/.test(c);}
+  function estPrimaire(classe){var c=(classe||"").trim().toUpperCase();return ['MATERNELLE','CP1','CP2','CE1','CE2','CM1','CM2'].some(function(n){return c.indexOf(n)>=0;});}
 function estCM2(classe){var c=(classe||"").trim().toUpperCase().replace(/[ÈÉÊË]/g,"E").replace(/[ÀÂÄ]/g,"A").replace(/[ÎÏ]/g,"I").replace(/[ÔÖ]/g,"O").replace(/[ÛÙÜ]/g,"U").replace(/Ç/g,"C");return c==="CM2"||c==="CM 2"||/^CM2[A-Z0-9]/.test(c)||/^CM\s*2/.test(c);}
 
 
 
 
-async function chargerResultatExamen(eleve){var onglet=estCM2(eleve.classe)?"CEPE_2026":estTerminale(eleve.classe)?"BAC_2026":"BEPC_2026";try{var mat=eleve.matricule.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");var url="https://sheets.googleapis.com/v4/spreadsheets/"+eleve.sheetsId+"/values/"+encodeURIComponent(onglet+"!A2:H500")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(!res.ok)return null;var data=await res.json();if(!data.values)return null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var colMat=estCM2(eleve.classe)?2:2;var colScore=estCM2(eleve.classe)?4:4;var colStatut=estCM2(eleve.classe)?5:5;var colMoy=estCM2(eleve.classe)?6:6;var colDec=estCM2(eleve.classe)?7:7;var m=String(row[colMat]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==mat)continue;return{score:(row[colScore]!==undefined&&row[colScore]!=="")? parseFloat(String(row[colScore]).replace(",",".")):null,statut:String(row[colStatut]||"").trim().toUpperCase(),dec:String(row[colDec]||"").trim().toUpperCase(),type:estCM2(eleve.classe)?"CEPE":estTerminale(eleve.classe)?"BAC":"BEPC"};}}catch(e){console.warn("Examen:",e.message);}return null;}
-function _cardRNO_Attente(prenom,moy,tel,typeExamen,ecoleCode,classeReelle){var isBac=typeExamen==="BAC";var examLabel=isBac?"BAC":"BEPC";var destBepc=DESTINATIONS_BEPC[ecoleCode]||"College Les Princes d\u0027Abidjan";var prochaineInfo=isBac?"Vous serez informe(e) de votre orientation apres les resultats":"Votre enfant sera oriente(e) en 2NDE au "+destBepc;return "<div class=\"cpp-decision-card cpp-slide\" style=\"background:linear-gradient(135deg,#1565C0,#1976D2)\" id=\"cardDecision\"><span class=\"cpp-emoji-big cpp-float-soft\">&#9203;</span><div class=\"cpp-titre\">Resultats "+examLabel+" en attente</div><div class=\"cpp-sous\">"+prenom+(moy>0?", Moyenne annuelle : <strong>"+moy.toFixed(2)+"/20</strong>":"")+"</div><div class=\"cpp-msg-box\">Vos resultats du "+examLabel+" seront publies ici des qu\u0027ils seront disponibles.</div><div class=\"cpp-next-class\" style=\"background:rgba(255,255,255,0.2)\"><div class=\"cpp-nc-label\" style=\"color:rgba(255,255,255,0.8)\">"+(isBac?"APRES LES RESULTATS":"EN CAS DE REUSSITE AU "+examLabel)+"</div><div class=\"cpp-nc-value\" style=\"color:#fff\">"+prochaineInfo+"</div></div></div>"+_blocContact(tel);}
-function _cardRNO_Admis_BEPC(prenom,moy,score,tel,typeExamen,ecoleCode){var isBac=typeExamen==="BAC";var examLabel=isBac?"BAC":"BEPC";var scoreLabel=score!==null?"Score "+examLabel+" : "+score+" points":"ADMIS(E) AU "+examLabel;return "<div class=\"cpp-decision-card cpp-slide\" style=\"background:linear-gradient(135deg,#2E7D32,#388E3C)\" id=\"cardDecision\"><span class=\"cpp-emoji-big cpp-bounce\">&#127881;</span><div class=\"cpp-titre\">Felicitations ! Admis(e) au "+examLabel+" !</div><div style=\"display:inline-block;background:#D4AF37;color:#1A3A5C;font-weight:bold;font-size:1em;padding:6px 20px;border-radius:20px;margin-bottom:10px;\">"+scoreLabel+"</div><div class=\"cpp-sous\">"+prenom+(moy>0?", Moyenne annuelle : <strong>"+moy.toFixed(2)+"/20</strong>":"")+"</div></div>"+_blocInscription(tel,ecoleCode)+_blocContact(tel);}
-function _cardRNO_Refuse_BEPC(prenom,moy,score,tel,typeExamen,nomEcole,classe){var isBac=typeExamen==="BAC";var examLabel=isBac?"BAC":"BEPC";var scoreLabel=score!==null?"Score "+examLabel+" : "+score+" points":"Non admis(e) cette annee";return "<div class=\"cpp-decision-card cpp-slide\" style=\"background:linear-gradient(135deg,#E65100,#F57C00)\" id=\"cardDecision\"><span class=\"cpp-emoji-big cpp-pulse\">&#128170;</span><div class=\"cpp-titre\">Courage "+prenom+" !</div><div style=\"display:inline-block;background:rgba(255,255,255,0.2);color:#fff;font-weight:bold;font-size:0.95em;padding:5px 16px;border-radius:20px;margin-bottom:10px;\">"+scoreLabel+"</div><div class=\"cpp-msg-box\">Avec du travail et de la methode, vous reussirez a la prochaine session !</div></div>"+_blocContact(tel);}
-function _cardCEPE_Attente(prenom,moy,tel,ecoleCode,classe){var destCepe=DESTINATIONS_CEPE[ecoleCode]||"College Prive Les Princes d\u0027Abidjan";return "<div class=\"cpp-decision-card cpp-slide\" style=\"background:linear-gradient(135deg,#4A148C,#6A1B9A)\" id=\"cardDecision\"><span class=\"cpp-emoji-big cpp-float-soft\">&#9203;</span><div class=\"cpp-titre\">Resultats CEPE en attente</div><div class=\"cpp-sous\">"+prenom+(moy>0?", Moyenne annuelle : <strong>"+moy.toFixed(2)+"/20</strong>":"")+"</div><div class=\"cpp-next-class\" style=\"background:rgba(255,255,255,0.2)\"><div class=\"cpp-nc-label\" style=\"color:rgba(255,255,255,0.8)\">EN CAS DE REUSSITE AU CEPE</div><div class=\"cpp-nc-value\" style=\"color:#fff\">Votre enfant sera affecte(e) en 6EME au "+destCepe+"</div></div></div>"+_blocContact(tel);}
-function _cardCEPE_Admis(prenom,moy,score,tel,ecoleCode){
-  var destCepe = DESTINATIONS_CEPE[ecoleCode] || "College Prive Les Princes d'Abidjan";
-  var prochaineClasse = (score !== null && score >= 130) ? "6EME EX" : "6EME";
-  var badgeEX = (score !== null && score >= 130) ? '<div style="background:rgba(212,175,55,0.3);border-radius:8px;padding:6px;margin-bottom:8px;font-size:12px;color:#D4AF37;font-weight:bold;">🏆 Score Excellence — Classe d\'Excellence</div>' : "";
-  var scoreHtml = (score !== null && score !== undefined) ? '<div style="background:rgba(212,175,55,0.2);border:1px solid #D4AF37;border-radius:8px;padding:8px;margin:8px 0;"><div style="font-size:11px;color:#D4AF37;font-weight:bold;">SCORE OBTENU</div><div style="font-size:1.5em;font-weight:bold;color:#fff;">' + score + ' points</div></div>' : "";
-  return '<div class="cpp-decision-card cpp-slide" style="background:linear-gradient(135deg,#4A148C,#6A1B9A)" id="cardDecision">'
-    + '<span class="cpp-emoji-big cpp-bounce">&#127881;</span>'
-    + '<div class="cpp-titre">Felicitations ! Admis(e) au CEPE !</div>'
-    + scoreHtml
-    + badgeEX
-    + '<div class="cpp-next-class" style="background:#D4AF37"><div class="cpp-nc-label" style="color:#5a3a00">PROCHAINE CLASSE</div>'
-    + '<div class="cpp-nc-value" style="color:#1A3A5C">' + prochaineClasse + ' — ' + destCepe + '</div></div></div>'
-    + _blocInscription(tel,ecoleCode) + _blocContact(tel);
-}
-function _cardCEPE_Refuse(prenom,moy,score,tel,ecoleCode){return "<div class=\"cpp-decision-card cpp-slide\" style=\"background:linear-gradient(135deg,#E65100,#F57C00)\" id=\"cardDecision\"><span class=\"cpp-emoji-big cpp-pulse\">&#128170;</span><div class=\"cpp-titre\">Courage "+prenom+" !</div><div class=\"cpp-msg-box\">Le redoublement en CM2 est une nouvelle chance. Avec du travail, vous reussirez l\u0027annee prochaine !</div></div>"+_blocContact(tel);}
 
 async function afficherSectionResultats(eleve) {
-  var section=document.getElementById("sectionResultats");var div=document.getElementById("resultatsBody");if(!section||!div)return;section.style.display="block";var titreRes=document.getElementById("titreResultats");if(titreRes)titreRes.innerHTML="&#127942; RESULTATS DE FIN D'ANNEE "+(window._anneeEleve||ANNEE_SCOLAIRE_ACTIVE)+" <span>v</span>";var decision=(eleve.decision||"").trim().toUpperCase().replace(/[^A-Z]/g," ").trim().split(" ")[0];
+  var section=document.getElementById("sectionResultats");var div=document.getElementById("resultatsBody");if(!section||!div)return;section.style.display="block";var titreRes=document.getElementById("titreResultats");if(titreRes)titreRes.innerHTML="&#128196; MES BULLETINS ET SUIVI <span>v</span>";var decision=(eleve.decision||"").trim().toUpperCase().replace(/[^A-Z]/g," ").trim().split(" ")[0];
   // CM2 sans décision → forcer RNO pour chercher résultats CEPE
   if (!decision && /CM2/i.test(classe)) decision = "RNO";
   // CM1 sans décision → ADMIS par défaut
   if (!decision && !/CM2/i.test(classe) && !decision) decision = (eleve.moy_annuelle && parseFloat(String(eleve.moy_annuelle).replace(',','.'))>0) ? "ADMIS" : "";var moyRaw=parseFloat(String(eleve.moy_annuelle||0).replace(',','.'))||0;var moy=(moyRaw>0&&moyRaw<=20)?moyRaw:0;var classe=(eleve.classe||"").trim().toUpperCase();var ecole=(eleve.ecoleCode||"").trim().toUpperCase();var prenom=(eleve.nom||"").split(" ")[0];var typeClasse=detecterTypeClasse(classe,ecole);var info=window.SHEETS_IDS_COMPLET[eleve.sheetsId]||{};var tel=info.tel||"0708111269";var _ns=(eleve.niveau_suivant||"").trim().toUpperCase().replace(/[ÈÉÊË]/g,"E").replace(/\s+\d+$/,"");var _ca=classe.replace(/[ÈÉÊË]/g,"E").replace(/\s+\d+$/,"");var nc=(_ns&&_ns!==_ca)?eleve.niveau_suivant:getProchaineClasse(classe,moy);var estEX=(typeClasse==="EXCELLENCE")||_estNouveauEX(classe,nc)||(nc&&/EX/i.test(nc))||(eleve.ecoleCode==="CPP"&&moy>=14&&!/EX/i.test(classe));var htmlAnim="";
-  if (window._inscrit2026) {
-    htmlAnim = '<div class="cpp-decision-card" id="cardDecision" style="background:#1A3A5C">'
-      + '<span class="cpp-emoji-big">&#10003;</span>'
-      + '<div class="cpp-titre">Inscription ' + (window._inscrit2026.classe||classe) + ' confirmée</div>'
-      + '<div class="cpp-sous">Bienvenue pour l\'année 2026-2027, ' + prenom + ' !</div></div>';
-  }
-  else if (decision === "RNO" || decision === "RE") {
-    var examen = await chargerResultatExamen(eleve);
-    var typeExamen = estCM2(classe) ? "CEPE" : estTerminale(classe) ? "BAC" : "BEPC";
-    var nomEcoleEleve = (window.SHEETS_IDS_COMPLET[eleve.sheetsId] || {}).nom || info.nom || "College Les Princes";
-    if (typeExamen === "CEPE") {
-      if (!examen || examen.score === null) htmlAnim = _cardCEPE_Attente(prenom,moy,tel,eleve.ecoleCode,eleve.classe);
-      else if (examen.statut === "ADMIS") { htmlAnim = _cardCEPE_Admis(prenom,moy,examen.score,tel,eleve.ecoleCode); setTimeout(function(){ _lancerConfettis("cardDecision", ["&#127881;","&#127882;","&#11088;","&#129395;","&#127942;"]); }, 400); }
-      else htmlAnim = _cardCEPE_Refuse(prenom,moy,examen.score,tel,eleve.ecoleCode);
-    } else {
-      if (!examen || examen.score === null) htmlAnim = _cardRNO_Attente(prenom,moy,tel,typeExamen,eleve.ecoleCode,eleve.classe);
-      else if (examen.statut === "ADMIS") { htmlAnim = _cardRNO_Admis_BEPC(prenom,moy,examen.score,tel,typeExamen,eleve.ecoleCode); setTimeout(function(){ _lancerConfettis("cardDecision", ["&#127881;","&#127882;","&#11088;","&#129395;","&#127942;"]); }, 400); }
-      else htmlAnim = _cardRNO_Refuse_BEPC(prenom,moy,examen.score,tel,typeExamen,eleve.ecoleCode,eleve.classe);
-    }
-  }
-  else if(decision==="ADMIS"){if(estEX){htmlAnim=_cardNouveauEX(prenom,eleve.nom,classe,moy,nc,tel);}else{htmlAnim=_cardAdmisStandard(prenom,classe,moy,nc,tel,eleve.ecoleCode);}}
-  else if(decision==="REDOUBLANT"){htmlAnim=_cardRedoublant(prenom,classe,moy,tel);}
-  else if(decision==="EXCLU"){htmlAnim=_cardExclu(prenom,classe,tel);}
+  // 29/11/2026 — cartes de décision de fin d'année 2025-2026 (admis, redoublant, CEPE…) retirées : la section garde les bulletins et le suivi
   var btnStyle="padding:12px 6px;background:linear-gradient(135deg,#2E7D32,#388E3C);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;line-height:1.5;width:100%";
   var htmlBul="<div style='margin-bottom:14px'><div style='font-size:14px;font-weight:700;color:#2E7D32;border-bottom:2px solid #2E7D32;padding-bottom:5px;margin-bottom:10px'>&#128196; MES BULLETINS SCOLAIRES</div><div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px'><button data-og='BULLETINS_T1' style='"+btnStyle+"'>&#128203;<br>Trimestre 1</button><button data-og='BULLETINS_T2' style='"+btnStyle+"'>&#128203;<br>Trimestre 2</button><button data-og='BULLETINS_T3' style='"+btnStyle+"'>&#128203;<br>Trimestre 3</button></div></div>";
   // Bouton bulletin annuel PDF KOUTOUAN
@@ -1669,26 +1431,23 @@ async function afficherSectionResultats(eleve) {
     var btnBulTech = await getBulletinAnnuelCPPTech(eleve.matricule, eleve.sheetsId);
     if (btnBulTech) htmlBul += btnBulTech;
   }
-  // Bouton bulletin annuel PDF + Résultats fin d'année CPP PRO
-  if (eleve.ecoleCode === "CPP_PRO") {
-    var btnBulPro = await getBulletinAnnuelCPPPro(eleve.matricule, eleve.sheetsId);
-    if (btnBulPro) htmlAnim = btnBulPro; // Remplace la card vide par la card CPP Pro
-  }
   var htmlNotes="<div style='margin-bottom:10px'><button id='bNotes' style='width:100%;padding:13px 16px;background:linear-gradient(135deg,#1F4E79,#1565C0);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center'><span>&#128202; MES NOTES DETAILLEES</span><span id='arN'>&#9660;</span></button><div id='noteSec' style='display:none;margin-top:8px;border-radius:8px;border:1px solid #D6E4F0'><div id='noteBody' style='padding:20px;text-align:center;color:#1F4E79'><p style='font-size:13px'>Chargement...</p></div></div></div>";
   var htmlAbs="<div style='margin-bottom:10px'><button id='bAbs' style='width:100%;padding:13px 16px;background:linear-gradient(135deg,#E65100,#F57C00);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center'><span>&#128197; MES ABSENCES ET RETARDS</span><span id='arA'>&#9660;</span></button><div id='absSec' style='display:none;margin-top:8px;border-radius:8px;border:1px solid #FFD5B0'><div id='absBody' style='padding:20px;text-align:center;color:#E65100'><p style='font-size:13px'>Chargement...</p></div></div></div>";
   var htmlCahier="<div style='margin-bottom:10px'><button id='bCahier' style='width:100%;padding:13px 16px;background:linear-gradient(135deg,#4A148C,#6A1B9A);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center'><span>&#128218; CAHIER DE TEXTES ET DEVOIRS</span><span id='arC'>&#9660;</span></button><div id='cahierSec' style='display:none;margin-top:8px;border-radius:8px;border:1px solid #CE93D8'><div id='cahierBody2' style='padding:20px;text-align:center;color:#6A1B9A'><p style='font-size:13px'>Chargement...</p></div></div></div>";
   div.innerHTML=htmlAnim+htmlBul+htmlNotes+htmlAbs+htmlCahier;
   div.classList.add("open"); // Assurer que le corps est visible
   var btnsOg=div.querySelectorAll("button[data-og]");for(var bi=0;bi<btnsOg.length;bi++){(function(b){b.addEventListener("click",function(){dlBulletin(b.getAttribute("data-og"),b);});})(btnsOg[bi]);}
-  document.getElementById("bNotes").addEventListener("click",function(){bascSection("noteSec","arN","noteBody","notesBody");});
+  document.getElementById("bNotes").addEventListener("click",function(){var cn=document.getElementById("sectionCarnetNotes");if(cn&&cn.style.display!=="none"){cn.scrollIntoView({behavior:"smooth"});return;}bascSection("noteSec","arN","noteBody","notesBody");});
   document.getElementById("bAbs").addEventListener("click",function(){bascSection("absSec","arA","absBody","absencesBody");});
   document.getElementById("bCahier").addEventListener("click",function(){bascSection("cahierSec","arC","cahierBody2","cahierBody");});
-  if(decision==="ADMIS")setTimeout(function(){_lancerConfettis("cardDecision",["&#127881;","&#127882;","&#127880;","&#10003;","&#128079;"]);},400);
 }
 
 function bascSection(idSec,idArr,idDst,idSrc){var el=document.getElementById(idSec);var ar=document.getElementById(idArr);if(!el)return;var ouvert=el.style.display!=="none";el.style.display=ouvert?"none":"block";if(ar)ar.textContent=ouvert?"\u25BC":"\u25B2";if(!ouvert){var src=document.getElementById(idSrc);var dst=document.getElementById(idDst);if(src&&dst&&src.innerHTML.trim())dst.innerHTML=src.innerHTML;}}
 
-async function dlBulletin(onglet,btn){var eleve=window._eleveActuel;if(!eleve)return;var orig=btn.innerHTML;var origBg=btn.style.background;btn.innerHTML="&#9203; Recherche...";btn.disabled=true;btn.style.background="#9E9E9E";try{var matClean=eleve.matricule.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");var sid=eleve.sheetsId||CONFIG.SHEETS_ID;var url="https://sheets.googleapis.com/v4/spreadsheets/"+sid+"/values/"+encodeURIComponent(onglet+"!A1:F5000")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(res.status===400||res.status===404){btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},2000);return;}if(!res.ok)throw new Error("HTTP "+res.status);var data=await res.json();if(!data.values||data.values.length===0)throw new Error("Vide");var lien=null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var m=String(row[0]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==matClean)continue;for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.indexOf("https://drive.google.com")===0||v.indexOf("http")===0){lien=v;break;}}if(!lien){for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.length>=25&&v.indexOf("http")<0&&v.indexOf(" ")<0&&v.indexOf("@")<0){lien="https://drive.google.com/file/d/"+v+"/view";break;}}}break;}if(lien){window.open(lien,"_blank");btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;}else{btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}catch(e){btn.innerHTML="&#10060;<br>Erreur";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}
+// 29/11/2026 — base de l'année en cours (2026-2027) : un ancien élève est souvent rattaché à sa base 2025-2026 au login ;
+// les bulletins T1/T2/T3 et les notes du trimestre doivent toujours être lus dans la base de l'année en cours.
+function _baseAnneeActive(eleve){var info=(window.SHEETS_IDS_COMPLET||{})[eleve.sheetsId]||{};return window._sheetsId2026||info.base2026||eleve.sheetsId||CONFIG.SHEETS_ID;}
+async function dlBulletin(onglet,btn){var eleve=window._eleveActuel;if(!eleve)return;var orig=btn.innerHTML;var origBg=btn.style.background;btn.innerHTML="&#9203; Recherche...";btn.disabled=true;btn.style.background="#9E9E9E";try{var matClean=eleve.matricule.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");var sid=_baseAnneeActive(eleve);var url="https://sheets.googleapis.com/v4/spreadsheets/"+sid+"/values/"+encodeURIComponent(onglet+"!A1:F5000")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(res.status===400||res.status===404){btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},2000);return;}if(!res.ok)throw new Error("HTTP "+res.status);var data=await res.json();if(!data.values||data.values.length===0)throw new Error("Vide");var lien=null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var m=String(row[0]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==matClean)continue;for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.indexOf("https://drive.google.com")===0||v.indexOf("http")===0){lien=v;break;}}if(!lien){for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.length>=25&&v.indexOf("http")<0&&v.indexOf(" ")<0&&v.indexOf("@")<0){lien="https://drive.google.com/file/d/"+v+"/view";break;}}}break;}if(lien){window.open(lien,"_blank");btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;}else{btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}catch(e){btn.innerHTML="&#10060;<br>Erreur";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}
 
 var EDT_HORAIRES=[{type:"cours",h:"07h45 - 08h55"},{type:"cours",h:"08h55 - 09h50"},{type:"pause",h:"&#9208; Recreation  09h50 - 10h10"},{type:"cours",h:"10h10 - 11h05"},{type:"cours",h:"11h05 - 12h00"},{type:"pause",h:"&#127860; Dejeuner  12h00 - 13h05"},{type:"cours",h:"13h05 - 14h00"},{type:"cours",h:"14h00 - 14h55"},{type:"cours",h:"14h55 - 15h50"},{type:"cours",h:"15h50 - 16h45"},{type:"cours",h:"16h45 - 17h40"}];
 
@@ -1777,7 +1536,7 @@ function genererEdtPDF() {
   w.document.write('</body></html>');
   w.document.close();
 }
-  async function chargerNotes(eleve){const div=document.getElementById("noteBody");div.innerHTML="<div style='text-align:center;padding:20px;color:#1F4E79;'><div class='spinner' style='width:24px;height:24px;border:3px solid #D6E4F0;border-top-color:#1F4E79;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 10px;'></div><p style='font-size:0.82em;'>Chargement des notes...</p></div>";try{const mat=eleve.matricule;const trimestres=['NOTES_T3','NOTES_T2','NOTES_T1'];const trimNoms=['3eme Trimestre','2eme Trimestre','1er Trimestre'];let rowTrouve=null,trimNom="",toutesLesRows=null;for(let t=0;t<trimestres.length;t++){const range=encodeURIComponent(trimestres[t]+"!A1:V2000");const sheetsId=eleve.sheetsId||CONFIG.SHEETS_ID;const url="https://sheets.googleapis.com/v4/spreadsheets/"+sheetsId+"/values/"+range+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";try{const res=await pssFetch(url);const data=await res.json();if(!data.values)continue;for(const row of data.values){if(String(row[1]||"").trim().toUpperCase()===mat.toUpperCase()){rowTrouve=row;trimNom=trimNoms[t];break;}}if(rowTrouve){toutesLesRows=data.values;break;}}catch(e){}}if(!rowTrouve){afficherNotesVides(div);return;}const row=rowTrouve;let groupes=[{titre:"&#128218; FRANCAIS",couleur:"#1565C0",matieres:[{nom:"Comp. Française",val:row[5],col:5},{nom:"Oral Français",val:row[6],col:6},{nom:"Orthographe",val:row[7],col:7}]},{titre:"&#127757; LETTRES & SCIENCES HUMAINES",couleur:"#2E7D32",matieres:[{nom:"Anglais",val:row[8],col:8},{nom:"Histoire-Geographie",val:row[11],col:11}]},{titre:"&#128300; SCIENCES",couleur:"#C62828",matieres:[{nom:"Mathematiques",val:row[12],col:12},{nom:"Sciences Physiques",val:row[13],col:13},{nom:"SVT",val:row[14],col:14}]},{titre:"&#11088; AUTRES MATIERES",couleur:"#E65100",matieres:[{nom:"EPS",val:row[15],col:15},{nom:"EDHC",val:row[16],col:16},{nom:"Conduite",val:row[17],col:17}]}];let html="<div style='background:#F0F4F8;border-radius:8px;padding:10px 12px;margin-bottom:14px;border-left:4px solid #1F4E79;'><p style='font-size:0.82em;color:#1F4E79;font-weight:bold;margin-bottom:2px;'>&#128203; RELEVE DE NOTES - "+trimNom+" 2025-2026</p><p style='font-size:0.76em;color:#666;font-weight:bold;'>Classe : <strong>"+eleve.classe+"</strong> - Matricule : <strong>"+mat+"</strong></p></div>";groupes.forEach(g=>{const aDesNotes=g.matieres.some(m=>{const f=parseFloat(String(m.val||"").replace(",","."));return !isNaN(f)&&f!==22;});if(!aDesNotes)return;html+="<div style='margin-bottom:14px;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);'><div style='background:"+g.couleur+";padding:9px 12px;'><span style='font-weight:bold;color:white;font-size:0.88em;'>"+g.titre+"</span></div>";g.matieres.forEach(m=>{const f=parseFloat(String(m.val||"").replace(",","."));if(isNaN(f)||f===22)return;const cn=f>=14?"#2E7D32":f>=10?"#B8860B":"#C62828";const bn=f>=14?"#E8F5E9":f>=10?"#FFFDE7":"#FFEBEE";html+="<div style='display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #f0f0f0;'><div style='flex:1;font-size:0.86em;font-weight:bold;color:#333;'>"+m.nom+"</div><div style='text-align:center;min-width:54px;background:"+bn+";border-radius:8px;padding:6px 8px;'><div style='font-size:1.1em;font-weight:bold;color:"+cn+";'>"+f.toFixed(2)+"</div><div style='font-size:0.65em;color:"+cn+";font-weight:bold;'>/20</div></div></div>";});html+="</div>";});window._notesHtmlActuel=html;var btnPdfN="<div style='margin-top:12px;'><button onclick='genererNotesPDF()' style='width:100%;padding:11px;background:linear-gradient(135deg,#2E7D32,#388E3C);color:#fff;border:none;border-radius:8px;font-size:0.88em;font-weight:bold;cursor:pointer;'>🖨 Télécharger le relevé de notes en PDF</button></div>";div.innerHTML=html+btnPdfN;}catch(e){afficherNotesVides(div);}}
+  async function chargerNotes(eleve){const div=document.getElementById("noteBody");div.innerHTML="<div style='text-align:center;padding:20px;color:#1F4E79;'><div class='spinner' style='width:24px;height:24px;border:3px solid #D6E4F0;border-top-color:#1F4E79;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 10px;'></div><p style='font-size:0.82em;'>Chargement des notes...</p></div>";try{const mat=eleve.matricule;const trimestres=['NOTES_T3','NOTES_T2','NOTES_T1'];const trimNoms=['3eme Trimestre','2eme Trimestre','1er Trimestre'];let rowTrouve=null,trimNom="",toutesLesRows=null;for(let t=0;t<trimestres.length;t++){const range=encodeURIComponent(trimestres[t]+"!A1:V2000");const sheetsId=_baseAnneeActive(eleve);const url="https://sheets.googleapis.com/v4/spreadsheets/"+sheetsId+"/values/"+range+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";try{const res=await pssFetch(url);const data=await res.json();if(!data.values)continue;for(const row of data.values){if(String(row[1]||"").trim().toUpperCase()===mat.toUpperCase()){rowTrouve=row;trimNom=trimNoms[t];break;}}if(rowTrouve){toutesLesRows=data.values;break;}}catch(e){}}if(!rowTrouve){afficherNotesVides(div);return;}const row=rowTrouve;let groupes=[{titre:"&#128218; FRANCAIS",couleur:"#1565C0",matieres:[{nom:"Comp. Française",val:row[5],col:5},{nom:"Oral Français",val:row[6],col:6},{nom:"Orthographe",val:row[7],col:7}]},{titre:"&#127757; LETTRES & SCIENCES HUMAINES",couleur:"#2E7D32",matieres:[{nom:"Anglais",val:row[8],col:8},{nom:"Histoire-Geographie",val:row[11],col:11}]},{titre:"&#128300; SCIENCES",couleur:"#C62828",matieres:[{nom:"Mathematiques",val:row[12],col:12},{nom:"Sciences Physiques",val:row[13],col:13},{nom:"SVT",val:row[14],col:14}]},{titre:"&#11088; AUTRES MATIERES",couleur:"#E65100",matieres:[{nom:"EPS",val:row[15],col:15},{nom:"EDHC",val:row[16],col:16},{nom:"Conduite",val:row[17],col:17}]}];let html="<div style='background:#F0F4F8;border-radius:8px;padding:10px 12px;margin-bottom:14px;border-left:4px solid #1F4E79;'><p style='font-size:0.82em;color:#1F4E79;font-weight:bold;margin-bottom:2px;'>&#128203; RELEVE DE NOTES - "+trimNom+" 2025-2026</p><p style='font-size:0.76em;color:#666;font-weight:bold;'>Classe : <strong>"+eleve.classe+"</strong> - Matricule : <strong>"+mat+"</strong></p></div>";groupes.forEach(g=>{const aDesNotes=g.matieres.some(m=>{const f=parseFloat(String(m.val||"").replace(",","."));return !isNaN(f)&&f!==22;});if(!aDesNotes)return;html+="<div style='margin-bottom:14px;border-radius:8px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);'><div style='background:"+g.couleur+";padding:9px 12px;'><span style='font-weight:bold;color:white;font-size:0.88em;'>"+g.titre+"</span></div>";g.matieres.forEach(m=>{const f=parseFloat(String(m.val||"").replace(",","."));if(isNaN(f)||f===22)return;const cn=f>=14?"#2E7D32":f>=10?"#B8860B":"#C62828";const bn=f>=14?"#E8F5E9":f>=10?"#FFFDE7":"#FFEBEE";html+="<div style='display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid #f0f0f0;'><div style='flex:1;font-size:0.86em;font-weight:bold;color:#333;'>"+m.nom+"</div><div style='text-align:center;min-width:54px;background:"+bn+";border-radius:8px;padding:6px 8px;'><div style='font-size:1.1em;font-weight:bold;color:"+cn+";'>"+f.toFixed(2)+"</div><div style='font-size:0.65em;color:"+cn+";font-weight:bold;'>/20</div></div></div>";});html+="</div>";});window._notesHtmlActuel=html;var btnPdfN="<div style='margin-top:12px;'><button onclick='genererNotesPDF()' style='width:100%;padding:11px;background:linear-gradient(135deg,#2E7D32,#388E3C);color:#fff;border:none;border-radius:8px;font-size:0.88em;font-weight:bold;cursor:pointer;'>🖨 Télécharger le relevé de notes en PDF</button></div>";div.innerHTML=html+btnPdfN;}catch(e){afficherNotesVides(div);}}
 function appreciationNote(moy) {
   if (moy === null) return null;
   var pct = moy / 20;
@@ -2245,85 +2004,6 @@ const BULLETINS_KOUTOUAN = {
   return "";
 }
 
-async function getBulletinAnnuelCPPPro(matricule, sheetsId) {
-  try {
-    var matClean = matricule.trim().toUpperCase();
-    var url = "https://sheets.googleapis.com/v4/spreadsheets/" + sheetsId +
-              "/values/" + encodeURIComponent("BULLETINS_ANNUEL!A2:E500") +
-              "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
-    var res = await pssFetch(url);
-    if (!res.ok) return "";
-    var data = await res.json();
-    if (!data.values) return "";
-    for (var i = 0; i < data.values.length; i++) {
-      var row = data.values[i];
-      var mat    = String(row[0]||"").trim().toUpperCase();
-      if (mat !== matClean) continue;
-      var nom    = String(row[1]||"").trim();
-      var driveId = String(row[2]||"").trim();
-      var decision = String(row[3]||"").trim();
-      var lien   = driveId ? "https://drive.google.com/file/d/" + driveId + "/view" : "";
-      var prenom = nom.split(" ")[0] || nom;
-
-      // Déterminer classe suivante et style
-      var classeActuelle = "";
-      // Lire classe depuis SYNTHESE (index 0)
-      var classeRaw = "";
-      try {
-        var urlSyn = "https://sheets.googleapis.com/v4/spreadsheets/" + sheetsId +
-                     "/values/" + encodeURIComponent("SYNTHESE!A3:S2000") +
-                     "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
-        var resSyn = await pssFetch(urlSyn);
-        var dataSyn = await resSyn.json();
-        if (dataSyn.values) {
-          for (var j=0; j<dataSyn.values.length; j++) {
-            if (String(dataSyn.values[j][1]||"").trim().toUpperCase() === matClean) {
-              classeRaw = String(dataSyn.values[j][0]||"").trim();
-              break;
-            }
-          }
-        }
-      } catch(eS) {}
-
-      // Extraire filière depuis la classe ex: "1A BT TOPOGRAPHIE" → "2A BT TOPOGRAPHIE"
-      var classeNext = classeRaw.replace(/^1A/i, "2A").replace(/^1ère/i, "2ème");
-      if (!classeNext || classeNext === classeRaw) classeNext = "2eme annee BT";
-
-      var cardBg, icone, titre, sousTitre;
-      if (decision.indexOf("Redoublant") >= 0) {
-        cardBg   = "linear-gradient(135deg,#B71C1C,#C62828)";
-        icone    = "&#10060;";
-        titre    = "Redoublant(e)";
-        sousTitre = "Redoublement — " + (classeRaw || "1ere annee BT");
-      } else if (decision.indexOf("Conseil") >= 0) {
-        cardBg   = "linear-gradient(135deg,#E65100,#F57C00)";
-        icone    = "&#9989;";
-        titre    = "Admis(e) par decision du Conseil !";
-        sousTitre = "PROCHAINE CLASSE : " + classeNext;
-      } else {
-        cardBg   = "linear-gradient(135deg,#1F4E79,#2E75B6)";
-        icone    = "&#10003;";
-        titre    = "Admis(e) en classe superieure !";
-        sousTitre = "PROCHAINE CLASSE : " + classeNext;
-      }
-
-      var html = "<div id='cardDecisionPro' class='cpp-decision-card' style='background:" + cardBg + ";color:#fff;border-radius:14px;padding:20px 16px;text-align:center;margin-bottom:12px'>";
-      html += "<div style='font-size:48px;margin-bottom:10px'>" + icone + "</div>";
-      html += "<div style='font-size:1.3em;font-weight:bold;margin-bottom:6px'>" + titre + "</div>";
-      html += "<div style='font-size:0.85em;opacity:0.9;margin-bottom:14px'>Annee scolaire 2025-2026</div>";
-      html += "<div style='background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;margin-bottom:12px'>";
-      html += "<div style='font-size:0.75em;opacity:0.8;text-transform:uppercase;margin-bottom:4px'>" + sousTitre + "</div>";
-      html += "</div>";
-
-      if (lien) {
-        html += "<a href='" + lien + "' target='_blank' style='display:block;background:rgba(255,255,255,0.2);border:2px solid rgba(255,255,255,0.5);color:#fff;border-radius:10px;padding:12px;text-align:center;text-decoration:none;font-weight:bold;font-size:0.9em;'>&#128196; BULLETIN ANNUEL 2025-2026<br><span style='font-size:0.78em;opacity:0.85;font-weight:normal;'>Voir et telecharger mon bulletin PDF</span></a>";
-      }
-      html += "</div>";
-      return html;
-    }
-  } catch(e) {}
-  return "";
-}
 
 async function getBulletinAnnuelKoutouan(matricule) {
   var fid = BULLETINS_KOUTOUAN[matricule.trim().toUpperCase()];
@@ -2888,103 +2568,6 @@ function _cardPasInscrit2026(eleve, info) {
     '<p style="color:#fff;font-size:1em;font-weight:bold;">' + tel + '</p></div></div>';
 }
 
-// ═══ CIRCULAIRE « EXAMEN BLANC » + COUPON-RÉPONSE EN LIGNE (classes d'examen : CM2, 3ème, Terminale) ═══
-var CIRC_EB = { id: 'EB1-2026', finAffichage: '2026-10-28',
-  serveur: 'https://script.google.com/macros/s/AKfycbx7nBhAMxM_zAMAHCPfPQPkktJ9avtOXm2igfzgOuw9PF1jW0Y7ElUApPoeHvw_F-pT/exec' };
-function circEbClasseExamen(classe){ return /^(CM2|3E|TLE|TERM)/.test(String(classe||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'')); }
-function circEbEsc(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-function circEbAppel(params){
-  return new Promise(function(resolve){
-    var cb='circEbCb_'+Date.now()+'_'+Math.floor(Math.random()*1000000), script=document.createElement('script'), fini=false;
-    var fin=function(v){ if(fini)return; fini=true; clearTimeout(t); try{delete window[cb];}catch(e){window[cb]=undefined;} try{document.body.removeChild(script);}catch(e){} resolve(v); };
-    var t=setTimeout(function(){fin(null);},25000);
-    window[cb]=function(data){fin(data);};
-    script.onerror=function(){fin(null);};
-    script.src=CIRC_EB.serveur+'?callback='+cb+'&'+Object.keys(params).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(params[k]);}).join('&');
-    document.body.appendChild(script);
-  });
-}
-function circEbHtml(eleve, classe){
-  var signature = (eleve.ecoleCode==='CPP') ? 'Madame BOTI, Directrice du CPP Les Princes' : 'La Direction de l\u2019\u00e9cole';
-  var champ="width:100%;padding:11px;border:1px solid #CFD8DC;border-radius:8px;font-size:0.95em;box-sizing:border-box;margin-top:4px;";
-  return ""
-  +"<div style='margin:0 0 12px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 18px rgba(183,28,28,0.18);border:2px solid #B71C1C;'>"
-  +"<div style='background:linear-gradient(135deg,#B71C1C,#D32F2F);color:#fff;padding:14px 16px;'>"
-  +"<div style='font-weight:bold;font-size:1em;'>EXAMEN BLANC N\u00b01 \u2014 26, 27 ET 28 OCTOBRE 2026</div>"
-  +"<div style='font-size:0.82em;opacity:0.95;margin-top:3px;'>Pendant les cong\u00e9s de Toussaint \u00b7 pr\u00e9sence obligatoire \u00b7 r\u00e9ponse attendue avant le vendredi 16 octobre</div></div>"
-  +"<div style='padding:14px 16px;'>"
-  +"<div id='circEbEtat' style='background:#FFF8E1;border:1px solid #FFB300;border-radius:10px;padding:10px 12px;font-size:0.88em;color:#8D6E00;margin-bottom:12px;'>V\u00e9rification de votre r\u00e9ponse\u2026</div>"
-  +"<details style='margin-bottom:12px;'><summary style='cursor:pointer;font-weight:bold;color:#B71C1C;font-size:0.92em;'>Lire la circulaire</summary>"
-  +"<div style='font-size:0.88em;color:#333;line-height:1.55;margin-top:10px;'>"
-  +"<p style='margin-bottom:8px;'>Chers parents,</p>"
-  +"<p style='margin-bottom:8px;'>Le premier examen blanc de l\u2019ann\u00e9e se tiendra les <strong>lundi 26, mardi 27 et mercredi 28 octobre 2026</strong>, pendant les cong\u00e9s de Toussaint. La pr\u00e9sence de votre enfant est obligatoire.</p>"
-  +"<p style='margin-bottom:8px;'>Nous avons retenu ces dates pour ne retirer aucun jour de cours aux \u00e9l\u00e8ves. L\u2019examen blanc place votre enfant dans les conditions r\u00e9elles du CEPE, du BEPC ou du baccalaur\u00e9at, et permet de rep\u00e9rer ses difficult\u00e9s d\u00e8s le premier trimestre.</p>"
-  +"<ul style='margin:0 0 8px 18px;'>"
-  +"<li><strong>Classes concern\u00e9es :</strong> CM2, 3\u00e8me et Terminale</li>"
-  +"<li><strong>Horaires :</strong> affich\u00e9s \u00e0 l\u2019\u00e9cole \u00e0 partir du mercredi 21 octobre et remis \u00e0 chaque \u00e9l\u00e8ve</li>"
-  +"<li><strong>Tenue :</strong> tenue scolaire compl\u00e8te</li>"
-  +"<li><strong>Mat\u00e9riel :</strong> stylos, crayon, r\u00e8gle, mat\u00e9riel de g\u00e9om\u00e9trie</li>"
-  +"<li><strong>R\u00e9sultats :</strong> visibles dans cet Espace Parents \u00e0 partir de la semaine du 9 novembre</li></ul>"
-  +"<p style='margin-bottom:8px;'>Merci de garder votre enfant disponible ces trois jours, sans d\u00e9part en voyage avant le mercredi 28 octobre au soir. Toute absence \u00e0 une \u00e9preuve vous sera signal\u00e9e le jour m\u00eame. Les cours reprennent pour tous le lundi 2 novembre 2026.</p>"
-  +"<p style='font-weight:bold;'>"+circEbEsc(signature)+"</p></div></details>"
-  +"<div id='circEbForm' style='display:none;'>"
-  +"<div style='font-weight:bold;color:#1F4E79;font-size:0.92em;margin-bottom:8px;'>Coupon-r\u00e9ponse pour "+circEbEsc(eleve.nom||'')+" ("+circEbEsc(classe||'')+")</div>"
-  +"<label style='display:block;padding:10px;border:1px solid #C8E6C9;border-radius:8px;margin-bottom:8px;font-size:0.9em;cursor:pointer;'><input type='radio' name='circEbChoix' value='PRESENT' onchange='circEbChoix()'> Mon enfant sera pr\u00e9sent les 26, 27 et 28 octobre</label>"
-  +"<label style='display:block;padding:10px;border:1px solid #FFCDD2;border-radius:8px;margin-bottom:8px;font-size:0.9em;cursor:pointer;'><input type='radio' name='circEbChoix' value='EMPECHEMENT' onchange='circEbChoix()'> Je signale un emp\u00eachement</label>"
-  +"<div id='circEbMotifZone' style='display:none;margin-bottom:8px;'><label style='font-size:0.82em;color:#555;'>Motif de l\u2019emp\u00eachement</label><textarea id='circEbMotif' rows='2' maxlength='300' style='"+champ+"'></textarea></div>"
-  +"<div style='margin-bottom:8px;'><label style='font-size:0.82em;color:#555;'>Nom du parent ou tuteur</label><input id='circEbParent' type='text' maxlength='80' style='"+champ+"'></div>"
-  +"<div style='margin-bottom:10px;'><label style='font-size:0.82em;color:#555;'>T\u00e9l\u00e9phone joignable pendant ces trois jours</label><input id='circEbTel' type='tel' maxlength='20' style='"+champ+"'></div>"
-  +"<button id='circEbBtn' onclick='circEbEnvoyer()' style='width:100%;padding:13px;background:#B71C1C;color:#fff;border:none;border-radius:10px;font-weight:bold;font-size:0.95em;cursor:pointer;'>Envoyer ma r\u00e9ponse</button>"
-  +"<div id='circEbMsg' style='font-size:0.85em;margin-top:8px;text-align:center;'></div>"
-  +"</div></div></div>";
-}
-function circEbChoix(){
-  var c=document.querySelector("input[name='circEbChoix']:checked"), z=document.getElementById('circEbMotifZone');
-  if(z) z.style.display=(c&&c.value==='EMPECHEMENT')?'block':'none';
-}
-function circEbAfficherEtat(rep, panne){
-  var etat=document.getElementById('circEbEtat'), form=document.getElementById('circEbForm'); if(!etat||!form) return;
-  window._circEb=window._circEb||{}; window._circEb.reponse=rep||null;
-  if(rep){
-    var present=(rep.reponse==='PRESENT');
-    etat.style.background=present?'#E8F5E9':'#FFEBEE'; etat.style.borderColor=present?'#2E7D32':'#C62828'; etat.style.color=present?'#1B5E20':'#B71C1C';
-    etat.innerHTML="<strong>R\u00e9ponse enregistr\u00e9e le "+circEbEsc(rep.date)+"</strong><br>"
-      +(present?"Pr\u00e9sence confirm\u00e9e":"Emp\u00eachement signal\u00e9 : "+circEbEsc(rep.motif))
-      +"<br>Parent : "+circEbEsc(rep.parent)+(rep.telephone?" \u00b7 T\u00e9l. "+circEbEsc(rep.telephone):"")
-      +"<br><a href='#' onclick='circEbModifier();return false;' style='color:inherit;font-weight:bold;'>Modifier ma r\u00e9ponse</a>";
-    form.style.display='none';
-  } else {
-    etat.style.background='#FFF8E1'; etat.style.borderColor='#FFB300'; etat.style.color='#8D6E00';
-    etat.innerHTML=panne?"Nous n\u2019avons pas pu v\u00e9rifier si vous avez d\u00e9j\u00e0 r\u00e9pondu. Vous pouvez remplir le coupon ci-dessous."
-                        :"<strong>Votre r\u00e9ponse est attendue.</strong> Merci de remplir le coupon ci-dessous.";
-    form.style.display='block';
-  }
-}
-function circEbModifier(){
-  var form=document.getElementById('circEbForm'), rep=(window._circEb||{}).reponse; if(!form) return;
-  form.style.display='block';
-  if(rep){
-    var r=document.querySelector("input[name='circEbChoix'][value='"+rep.reponse+"']"); if(r) r.checked=true;
-    document.getElementById('circEbMotif').value=rep.motif||''; document.getElementById('circEbParent').value=rep.parent||''; document.getElementById('circEbTel').value=rep.telephone||'';
-    circEbChoix();
-  }
-}
-async function circEbEnvoyer(){
-  var c=document.querySelector("input[name='circEbChoix']:checked"), msg=document.getElementById('circEbMsg'), btn=document.getElementById('circEbBtn');
-  var motif=(document.getElementById('circEbMotif').value||'').trim(), parent=(document.getElementById('circEbParent').value||'').trim(), tel=(document.getElementById('circEbTel').value||'').trim();
-  var erreur=function(t){ msg.style.color='#C62828'; msg.textContent=t; };
-  if(!c) return erreur('Choisissez une r\u00e9ponse : pr\u00e9sent ou emp\u00eachement.');
-  if(c.value==='PRESENT') motif='';
-  if(c.value==='EMPECHEMENT'&&!motif) return erreur('Merci de pr\u00e9ciser le motif de l\u2019emp\u00eachement.');
-  if(!parent) return erreur('Merci d\u2019indiquer le nom du parent ou tuteur.');
-  if(tel.replace(/[^0-9]/g,'').length<8) return erreur('Merci d\u2019indiquer un num\u00e9ro de t\u00e9l\u00e9phone valide.');
-  var ctx=window._circEb||{};
-  btn.disabled=true; btn.style.opacity='0.6'; msg.style.color='#555'; msg.textContent='Envoi en cours\u2026';
-  var res=await circEbAppel({ type:'COUPON_EB_ENREGISTRER', sheetsId:ctx.sheetsId, matricule:ctx.matricule, circulaire:CIRC_EB.id, reponse:c.value, motif:motif, parent:parent, tel:tel });
-  btn.disabled=false; btn.style.opacity='1';
-  if(res&&res.ok){ msg.textContent=''; circEbAfficherEtat(res.reponse,false); }
-  else erreur(res&&res.erreur ? res.erreur : 'La r\u00e9ponse n\u2019a pas pu \u00eatre envoy\u00e9e. V\u00e9rifiez votre connexion et r\u00e9essayez.');
-}
 // ══════════════════════════════════════════════
 // FILIÈRE DRONIQUE — 01/11/2026
 // Carte de candidature (élèves éligibles), statut de la candidature, puis programme + emploi du temps
@@ -3119,21 +2702,6 @@ async function envoyerCandidatureDronique() {
   }
 }
 
-async function chargerCirculaireExamen(eleve){
-  var zone=document.getElementById('circulaireExamenZone'); if(!zone) return;
-  zone.innerHTML='';
-  try{
-    var classe=window._classe2026||eleve.classe;
-    if(!circEbClasseExamen(classe)) return;
-    var d=new Date(), auj=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
-    if(auj>CIRC_EB.finAffichage) return;
-    var sheetsId=window._sheetsId2026||eleve.sheetsId||CONFIG.SHEETS_ID;
-    window._circEb={ sheetsId:sheetsId, matricule:eleve.matricule, reponse:null };
-    zone.innerHTML=circEbHtml(eleve, classe);
-    var res=await circEbAppel({ type:'COUPON_EB_LIRE', sheetsId:sheetsId, matricule:eleve.matricule, circulaire:CIRC_EB.id });
-    circEbAfficherEtat(res&&res.ok?res.reponse:null, !(res&&res.ok));
-  }catch(e){ zone.innerHTML=''; }
-}
 
 async function chargerAnnonces(eleve){
   // Annonces ciblées : colonnes A..P de ANNONCES (en-têtes ligne 3). Une annonce est affichée si PUBLIE=OUI et
@@ -3798,7 +3366,7 @@ function _initFCM(){
             if(token){
               window._fcmToken=token;
               sessionStorage.setItem('fcmToken', token);
-              console.log('FCM token obtenu : '+token.substring(0,20)+'...');
+              
               _sauvegarderTokenFCM(token);
             }
           }).catch(function(e){console.warn('FCM token:',e);});
@@ -3863,7 +3431,7 @@ function activerNotifications(){
   try{
     var eleve=JSON.parse(sessionStorage.getItem('eleveConnecte')||'{}');
     if(!eleve.matricule||!eleve.sheetsId){
-      console.warn('FCM: matricule ou sheetsId manquant',eleve.matricule,eleve.sheetsId);
+      
       return;
     }
     // ★ CORRIGÉ — toujours cibler la base 2026-2027, peu importe où l'élève
@@ -3877,12 +3445,12 @@ function activerNotifications(){
     var cbName='fcm_'+Date.now();
     var script=document.createElement('script');
     window[cbName]=function(res){
-      console.log('FCM sauvegardé:',JSON.stringify(res));
+      
       delete window[cbName];
       try{document.body.removeChild(script);}catch(e){}
     };
     var src=url+'?callback='+cbName+'&action=SAVE_FCM_TOKEN&matricule='+encodeURIComponent(eleve.matricule)+'&sheetsId='+encodeURIComponent(targetSheetsId)+'&token='+encodeURIComponent(token);
-    console.log('FCM envoi token pour:',eleve.matricule,'-> base cible:',targetSheetsId);
+    
     script.src=src;
     document.body.appendChild(script);
   }catch(e){console.warn('Save token:',e);}
@@ -4111,17 +3679,6 @@ function afficherCompositionsParent(classe) {
 </div>
 
   <script>
-(function() {
-  // Masquage temporaire du bloc Orange Money — réapparaît automatiquement après le 01/09/2026
-  var dateLimite = new Date('2026-09-02T00:00:00');
-  var maintenant = new Date();
-  if (maintenant >= dateLimite) {
-    var bloc = document.getElementById('sectionOrangeMoney');
-    if (bloc) bloc.style.display = 'block';
-  }
-})();
-</script>
-<script>
 // Restauration de la session : si la page se recharge (demande d'autorisation, retour dans l'application…),
 // le parent retrouve son espace sans devoir se reconnecter. La session s'efface à la déconnexion ou à la fermeture de l'onglet.
 (function(){
@@ -4220,41 +3777,6 @@ async function chargerExamenBlancParent(eleve) {
 <!-- ═══ EXAMEN BLANC N°1 — PROGRAMME DE L'ENFANT (17/10/2026) ═══ -->
 <script>
 // ═══ EXAMEN BLANC N°1 — PROGRAMME, N° DE TABLE ET SALLE DE L'ENFANT (17/10/2026) ═══
-// Lecture seule (EXAMEN_BLANC_ORGA.gs, appel EBO_PROGRAMME). Visible jusqu'au dernier jour de l'examen, pour CM2, 3ème et Terminale.
-function eboProgrammeParent(eleve) {
-  var sec = document.getElementById('sectionEboProgramme'), body = document.getElementById('eboProgrammeBody');
-  if (!sec || !body || !eleve) return;
-  sec.style.display = 'none';
-  var d = new Date(), auj = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-  if (auj > '2026-10-28') return;
-  var classe = String(window._classe2026 || eleve.classe || '').trim(), base = window._sheetsId2026 || '';
-  if (!classe || !base) return;
-  _pssServeur('EBO_PROGRAMME', { base: base, classe: classe, matricule: String(eleve.matricule || '').trim().toUpperCase() }, 30000).then(function (r) {
-    if (!r || !r.ok || !r.concerne || !r.epreuves || !r.epreuves.length) return;
-    var e = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-    var h = '<div style="padding:12px;">';
-    if (r.table) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">'
-      + '<div style="flex:1;min-width:120px;background:#F3E5F5;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:0.72em;color:#4A148C;">N° DE TABLE</div><div style="font-size:1.35em;font-weight:800;color:#4A148C;">' + e(r.table) + '</div></div>'
-      + '<div style="flex:1;min-width:120px;background:#E3F2FD;border-radius:10px;padding:10px;text-align:center;"><div style="font-size:0.72em;color:#1565C0;">SALLE</div><div style="font-size:1.1em;font-weight:800;color:#1565C0;">' + e(r.salle) + '</div>' + (r.site ? '<div style="font-size:0.75em;color:#1565C0;">' + e(r.site) + '</div>' : '') + '</div></div>';
-    else h += '<p style="font-size:0.8em;color:#888;margin-bottom:10px;">Le N° de table et la salle seront affichés ici dès qu\'ils seront fixés par l\'école.</p>';
-    var jour = '';
-    r.epreuves.forEach(function (p) {
-      if (p.jour !== jour) { jour = p.jour; h += '<div style="font-weight:700;color:#B71C1C;font-size:0.85em;margin:10px 0 4px;">' + e(jour) + '</div>'; }
-      h += '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dotted #eee;font-size:0.84em;"><span>' + e(p.epreuve) + '</span><b>' + e(p.debut) + ' – ' + e(p.fin) + '</b></div>';
-    });
-    h += '<p style="font-size:0.76em;color:#555;margin-top:10px;line-height:1.6;">L\'élève arrive 30 minutes avant la première épreuve. <b>Il écrit seulement son N° de table sur la copie</b> : un nom ou un matricule écrit sur la copie est une fraude, et le résultat de tout l\'examen devient « FRAUDE ». Présence obligatoire à toutes les épreuves.</p></div>';
-    body.innerHTML = h;
-    sec.style.display = 'block';
-  });
-}
-(function () {
-  if (typeof chargerExamenBlancParent === 'function' && !chargerExamenBlancParent._ebo) {
-    var avant = chargerExamenBlancParent;
-    chargerExamenBlancParent = function (eleve) { try { eboProgrammeParent(eleve); } catch (x) {} return avant.apply(this, arguments); };
-    chargerExamenBlancParent._ebo = true;
-  }
-  if (window._eleveActuel) try { eboProgrammeParent(window._eleveActuel); } catch (x) {}   // espace déjà affiché (session restaurée)
-})();
 </script>
 
 
