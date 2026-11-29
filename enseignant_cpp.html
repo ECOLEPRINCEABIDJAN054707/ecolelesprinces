@@ -2680,6 +2680,22 @@ let matieres = (data && data.ok && data.matieres) ? data.matieres.slice() : [];
   } catch (e) { console.warn('verifierMatieresClasse:', e); }
 }
 
+// 29/11/2026 — LA matière des notes : celle choisie dans la liste ; jamais une matière double (« Français / EDHC »).
+// Liste pas encore chargée → matière du compte nettoyée (lycée : sans EDHC) ; si ce n'est pas UNE matière → '' (il faut choisir).
+function _matiereChoisieNotes(classe) {
+  const sel = document.getElementById('notesMatiereSelect');
+  let m = String(matiereActiveNotes || (sel && sel.value) || '').trim();
+  if (!m) {
+    let parts = String((user && user.matiere) || '').split('/').map(x => x.trim()).filter(Boolean);
+    if (/^(2NDE|1ERE|TLE)/i.test(String(classe || '').trim())) parts = parts.filter(x => !/^EDHC$/i.test(x));
+    m = parts.length === 1 ? parts[0] : '';
+  }
+  if (m.indexOf('/') >= 0) return '';
+  const fr = /^(FRANCAIS|FRANCAI|FRAN|FRS|FR)$/.test(m.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  if (fr && /^(6EME|5EME|4EME|3EME)/i.test(String(classe || '').trim())) return '';   // collège : sous-matière obligatoire
+  return m;
+}
+
 function changerMatiereNotes() {
   matiereActiveNotes = document.getElementById('notesMatiereSelect').value;
   document.getElementById('notesSousTitre').textContent = matiereActiveNotes + ' · ' + document.getElementById('notesClasse').value;   // 29/11/2026
@@ -2711,7 +2727,7 @@ async function chargerElevesNotes() {
   if (!classe) return;
   majPeriodesNotes(classe);
   await verifierMatieresClasse(classe, 'notes');
-  document.getElementById('notesSousTitre').textContent = (matiereActiveNotes || (coursActuel && coursActuel.matiere) || user.matiere || '') + ' · ' + classe;   // 29/11/2026 — la matière choisie
+  document.getElementById('notesSousTitre').textContent = (_matiereChoisieNotes(classe) || '⚠️ choisissez la matière') + ' · ' + classe;   // 29/11/2026 — la matière choisie
   document.getElementById('btnPublierNotes').style.display = 'none';
   document.getElementById('notesBandeauManquants').style.display = 'none';
   // ── Nettoyer un éventuel avertissement heures laissé par un appel précédent ──
@@ -2752,7 +2768,7 @@ async function chargerElevesNotes() {
       } catch(eAbs) { console.warn('fetchAbsencesDevoir:', eAbs); }
     }
 const trimestreVal = document.getElementById('notesTrimestre').value;
-   try { await majSelecteurDevoirs(classe, matiereActiveNotes || user.matiere, trimestreVal); } catch(eSel) { console.warn('majSelecteurDevoirs:', eSel); }
+   try { await majSelecteurDevoirs(classe, _matiereChoisieNotes(classe), trimestreVal); } catch(eSel) { console.warn('majSelecteurDevoirs:', eSel); }
 
     hideLoader();
     hideLoader();
@@ -2947,8 +2963,9 @@ async function activerModeRattrapage() {
   const classe = document.getElementById('notesClasse').value;
   const numero = document.getElementById('notesNumero').value;
   const trimestre = document.getElementById('notesTrimestre').value;
-  const matiere = matiereActiveNotes || user.matiere;
+  const matiere = _matiereChoisieNotes(classe);
   if (!classe) return;
+  if (!matiere) { showToast('Choisissez d\'abord la matière dans la liste', 'error'); return; }
 
   const bandeauExistant = document.getElementById('notesRattrapageBandeau');
   if (bandeauExistant) bandeauExistant.remove();
@@ -3102,10 +3119,12 @@ async function publierNotes() {
   }
   document.getElementById('notesBandeauManquants').style.display = 'none';
 
+  const matierePub = _matiereChoisieNotes(classe);   // 29/11/2026 — jamais « Français / EDHC »
+  if (!matierePub) { showToast('Choisissez d\'abord la matière dans la liste', 'error'); return; }
   showLoader('Publication des notes...');
 const data = {
     date:formatDate(new Date()), dateRemise, classe,
-    matiere:matiereActiveNotes || user.matiere, enseignant:user.nom, ecole:user.ecole,
+    matiere:matierePub, enseignant:user.nom, ecole:user.ecole,
     numeroDevoir:numero, trimestre, motif:(document.getElementById('notesMotif') || {}).value || '',   // 06/11/2026 — motif des corrections
   notes:elevesNotes.map(e=>({matricule:e.matricule,nom:e.nom,note:e.note,statutAbsence:e.statutAbsence||'',commentaire:e.commentaire||''}))
   };
@@ -4942,7 +4961,8 @@ const _carLib = q => q < 3 ? 'D' + (q + 1) : 'I' + (q - 2);
 async function ouvrirCarnet() {
   const classe = document.getElementById('notesClasse').value;
   const trimestre = document.getElementById('notesTrimestre').value || 'NOTES_T1';
-  const matiere = matiereActiveNotes || user.matiere || '';
+  if (classe && !matiereActiveNotes) await verifierMatieresClasse(classe, 'notes');   // 29/11/2026 — liste des matières pas encore chargée
+  const matiere = _matiereChoisieNotes(classe);
   const zone = document.getElementById('carnetZone');
   if (!classe || !matiere) { showToast('Choisissez d\'abord la classe et la matière', 'error'); return; }
   if (!/^NOTES_(T[1-3]|S[12])$/.test(trimestre)) { showToast('Le carnet concerne les trimestres et semestres (pas les examens blancs)', 'error'); return; }
