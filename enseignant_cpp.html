@@ -844,10 +844,6 @@ function getTarif(ecole, classe) {
   const t = TARIFS[ecole] || TARIF_DEFAUT;
   return /^(2NDE|1[EÈ]RE|TLE|TERMINALE)/i.test(classe||'') ? t.lycee : t.college;
 }
-function getMoisCode() {
-  const n = new Date();
-  return n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0');
-}
 function getMoisLabel() {
   const n = new Date();
   const m = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
@@ -1200,7 +1196,6 @@ async function chargerClasses() {
       script2.src = urlMC + '&callback=' + cbName2;
       document.body.appendChild(script2);
       const dataMC = await Promise.race([promise2, new Promise(r => setTimeout(() => r({ok:false}), 15000))]);
-console.log('DEBUG MES_CLASSES_SEMAINE reçu:', JSON.stringify(dataMC));
 function normaliser(s) {
         return String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(\dEME)(\d)/, '$1 $2').replace(/\s+/g, ' ').trim().replace(/\b([CD])1\b/g, '$1');
       }
@@ -1359,7 +1354,7 @@ async function chargerMesCoursDuJour() {
     }
     _dessinerMesCoursDuJour();
 } catch(e) {
-     console.error('DEBUG chargerMesCoursDuJour:', e);
+     console.warn('chargerMesCoursDuJour:', e);
      container.innerHTML = '<div class="card"><div class="card-body" style="text-align:center;padding:20px"><p style="font-size:13px;color:var(--text2)">Erreur de chargement.</p></div></div>';
    }
 }
@@ -2079,10 +2074,6 @@ async function chargerEleves(classe) {
   majStats();
 }
 
-function genDemo() {
-  return ['KOUASSI Aya','BAMBA Moussa','DIALLO Fatoumata','TRAORE Ibrahim','KONE Mariam']
-    .map((nom,i) => ({ classe:coursActuel?.classe||'DEMO', matricule:`MAT${String(i+1).padStart(3,'0')}`, nom, statut:'present', motif:'', heure:'', obs:'' }));
-}
 
 function afficherEleves() {
   const container = document.getElementById('eleveList');
@@ -2625,18 +2616,6 @@ function resetCahier() {
   setAv('dans les temps');
 }
 
-function afficherGPS(raison) {
-  if (raison === 'GPS_REFUSE') {
-    document.getElementById('gpsIcon').textContent = '📍';
-    document.getElementById('gpsTitre').textContent = 'GPS Obligatoire';
-    document.getElementById('gpsMsg').textContent = 'Le GPS est obligatoire pour valider votre cours. Activez la localisation dans les paramètres.';
-  } else {
-    document.getElementById('gpsIcon').textContent = '⚠️';
-    document.getElementById('gpsTitre').textContent = 'GPS Indisponible';
-    document.getElementById('gpsMsg').textContent = 'Signal GPS faible (salle en béton ?). Réessayez ou contactez la direction via WhatsApp.';
-  }
-  document.getElementById('gpsOverlay').classList.add('show');
-}
 function fermerGPS() { document.getElementById('gpsOverlay').classList.remove('show'); }
 function reessayerGPS() { fermerGPS(); publierCahier(); }
 function contacterDirectionGPS() {
@@ -2758,7 +2737,6 @@ async function chargerElevesNotes() {
     const dateVal = document.getElementById('notesDate').value;
     const hD = document.getElementById('notesHeureDebut').value;
     const hF = document.getElementById('notesHeureFin').value;
-    console.log('DEBUG heures au moment du chargement — hD:', JSON.stringify(hD), 'hF:', JSON.stringify(hF));
     let avertissementHeures = '';
     if (!hD || !hF) {
       avertissementHeures = '<div id="notesAvertHeures" style="background:var(--amber-lt);border:1.5px solid #FFD54F;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:11px;color:var(--amber)">⚠️ Heures non renseignées — les absences ne seront pas pré-remplies automatiquement, vérifiez chaque élève manuellement</div>';
@@ -3710,15 +3688,6 @@ function _edtHeures(liste) {
   return total;
 }
 // Autres cours du même jour qui se chevauchent avec c (au moins 20 min en commun)
-function _edtChevauchements(c, liste) {
-  const a = parseMin(c.heureDebut), b = parseMin(c.heureFin);
-  if (a === null || b === null) return [];
-  return liste.filter(x => {
-    if (x === c) return false;
-    const xa = parseMin(x.heureDebut), xb = parseMin(x.heureFin);
-    return xa !== null && xb !== null && Math.min(b, xb) - Math.max(a, xa) >= 20;
-  });
-}
 
 function _afficherMonEdt(data, dateMaj) {
   const zone = document.getElementById('edtZone');
