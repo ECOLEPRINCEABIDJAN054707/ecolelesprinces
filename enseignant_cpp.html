@@ -2654,36 +2654,33 @@ async function verifierMatieresClasse(classe, contexte) {
 let matieres = (data && data.ok && data.matieres) ? data.matieres.slice() : [];
     // ⚠️ 24/11/2026 — règle du Fondateur : un professeur qui enseigne deux matières saisit des notes À PART pour chacune.
     // Une matière double (« Français / EDHC », « FRANCAIS / DROIT ») devient deux choix ; liste vide → matière du compte.
+    // ⚠️ 29/11/2026 — la liste des matières est TOUJOURS affichée (même une seule) : le professeur voit et choisit sa matière.
     if (!matieres.length && user && user.matiere) matieres = [user.matiere];
-    matieres = matieres.reduce((a, m) => a.concat(String(m).split('/').map(x => x.trim()).filter(Boolean)), [])
-                       .filter((m, i, t) => t.indexOf(m) === i);
+    matieres = matieres.reduce((a, m) => a.concat(String(m).split('/').map(x => x.trim()).filter(Boolean)), []);
 
-    // ── Français 1er cycle (6EME/5EME/4EME/3EME) : remplacer "Français"/"FRS" par les 3 sous-matières, en gardant les autres matières (ex: EDHC) intactes ──
+    // ── Français 1er cycle (6EME/5EME/4EME/3EME) : « Français »/« FRS » → les 3 sous-matières (EDHC et les autres matières restent) ──
     const estNiveau1erCycle = /^(6EME|5EME|4EME|3EME)/i.test(String(classe || '').trim());
-    if (estNiveau1erCycle) {
-      const idxFrancais = matieres.findIndex(m => /^(FRANC|FRS|FR)\b/i.test(String(m).trim()));
-      if (idxFrancais !== -1) {
-        matieres.splice(idxFrancais, 1, 'Comp Francaise', 'Ex Orale', 'Orth Grammaire');
-      }
+    const _estFr = m => /^(FRANCAIS|FRANCAI|FRAN|FRS|FR)$/.test(String(m).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim());
+    if (estNiveau1erCycle && matieres.some(_estFr)) {
+      matieres = matieres.filter(m => !_estFr(m)).concat(['COMP FRANCAISE', 'ORTH GRAMMAIRE', 'EX ORALE']);
     }
+    if (!estNiveau1erCycle && /^(2NDE|1ERE|TLE)/i.test(String(classe || '').trim())) matieres = matieres.filter(m => !/^EDHC$/i.test(String(m).trim()));   // pas d'EDHC au lycée
+    // une seule écriture par matière (« Ex Orale » = « EX ORALE », « ANG » = « ANGLAIS »)
+    const _vuesMat = {};
+    matieres = matieres.filter(m => { const k = (typeof _cleMatiere === 'function') ? _cleMatiere(m) : String(m).toUpperCase().trim(); if (_vuesMat[k]) return false; _vuesMat[k] = 1; return true; });
 
-    if (matieres.length > 1) {
-      matieres.forEach(m => { const opt = document.createElement('option'); opt.value = m; opt.textContent = m; select.appendChild(opt); });
-      groupe.style.display = 'block';
-      if (contexte === 'notes') matiereActiveNotes = matieres[0];
-      else matiereActiveMoyennes = matieres[0];
-    } else if (matieres.length === 1) {
-      if (contexte === 'notes') matiereActiveNotes = matieres[0];
-      else matiereActiveMoyennes = matieres[0];
-    } else {
-      if (contexte === 'notes') matiereActiveNotes = '';
-      else matiereActiveMoyennes = '';
-    }
+    const avant = contexte === 'notes' ? matiereActiveNotes : matiereActiveMoyennes;
+    const choisie = matieres.find(m => avant && String(m).toUpperCase() === String(avant).toUpperCase()) || matieres[0] || '';
+    matieres.forEach(m => { const opt = document.createElement('option'); opt.value = m; opt.textContent = m; select.appendChild(opt); });
+    if (matieres.length) { select.value = choisie; groupe.style.display = 'block'; }
+    if (contexte === 'notes') matiereActiveNotes = choisie;
+    else matiereActiveMoyennes = choisie;
   } catch (e) { console.warn('verifierMatieresClasse:', e); }
 }
 
 function changerMatiereNotes() {
   matiereActiveNotes = document.getElementById('notesMatiereSelect').value;
+  document.getElementById('notesSousTitre').textContent = matiereActiveNotes + ' · ' + document.getElementById('notesClasse').value;   // 29/11/2026
   const classe = document.getElementById('notesClasse').value;
   const trimestre = document.getElementById('notesTrimestre').value;
   if (classe) majSelecteurDevoirs(classe, matiereActiveNotes, trimestre);
@@ -2712,7 +2709,7 @@ async function chargerElevesNotes() {
   if (!classe) return;
   majPeriodesNotes(classe);
   await verifierMatieresClasse(classe, 'notes');
-  document.getElementById('notesSousTitre').textContent = ((coursActuel && coursActuel.matiere) || user.matiere || '') + ' · ' + classe;
+  document.getElementById('notesSousTitre').textContent = (matiereActiveNotes || (coursActuel && coursActuel.matiere) || user.matiere || '') + ' · ' + classe;   // 29/11/2026 — la matière choisie
   document.getElementById('btnPublierNotes').style.display = 'none';
   document.getElementById('notesBandeauManquants').style.display = 'none';
   // ── Nettoyer un éventuel avertissement heures laissé par un appel précédent ──
