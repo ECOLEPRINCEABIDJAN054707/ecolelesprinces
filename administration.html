@@ -21739,17 +21739,19 @@ async function lscCharger(pfx, force) {
     // 1. dernier versement de chaque élève — journal des versements : HISTORIQUE_MAJ (DATE | MATRICULE | … | MONTANT_VERSE | … | SOURCE),
     //    et HISTORIQUE_PAIEMENTS s'il existe ; colonnes trouvées par leur en-tête
     var dern = {}, histoInfo = 'aucun journal des versements', nbHisto = 0;
-    var journaux = titres.filter(function (t) { var n = _lscN(t); return n === 'HISTORIQUE MAJ' || n === 'HISTORIQUE PAIEMENTS'; });
+    var journaux = titres.filter(function (t) { return _lscN(t) === 'HISTORIQUE MAJ'; });   // le journal des versements (HISTORIQUE_PAIEMENTS n'est qu'un onglet d'essai)
     for (var jx = 0; jx < journaux.length; jx++) { var histo = journaux[jx];
       var rh = await pssFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/' + encodeURIComponent("'" + histo + "'!A1:Z20000") + '?key=' + API_KEY);
-      var vh = ((await rh.json()).values) || [], hh = (vh[0] || []).map(_lscN), cM = -1, cD = -1, cV = -1;
+      var vh = ((await rh.json()).values) || [], lt = 0;
+      for (var q = 0; q < Math.min(5, vh.length); q++) if ((vh[q] || []).some(function (x) { return _lscN(x) === 'MATRICULE'; })) { lt = q; break; }   // en-tête en ligne 1 ou 2 (Rita : titre au-dessus)
+      var hh = (vh[lt] || []).map(_lscN), cM = -1, cD = -1, cV = -1;
       hh.forEach(function (x, k) {
         if (cM < 0 && /MATRICULE/.test(x)) cM = k;
         if (cD < 0 && /^DATE|HORODAT|^LE$|^JOUR/.test(x)) cD = k;
         if (cV < 0 && /^MONTANT VERSE|^MONTANT$|^VERSEMENT$|^SOMME|^MONTANT PAYE/.test(x)) cV = k;
       });
       if (cM >= 0 && cD >= 0) {
-        vh.slice(1).forEach(function (r) {
+        vh.slice(lt + 1).forEach(function (r) {
           var m = _lscN(r[cM]), d = _lscDate(r[cD]); if (!m || !d) return;
           if (cV >= 0 && _lscNum(r[cV]) <= 0) return;                 // une ligne sans montant n'est pas un versement
           if (!dern[m] || d > dern[m]) dern[m] = d; nbHisto++;
