@@ -700,6 +700,7 @@ table tr:nth-child(even){background:#F8FAFD}
     </div>
     <div class="sec-body">
       <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="dirLSCEcole" onchange="lscCharger('dir', true)" style="display:none;padding:7px;border:1.5px solid #1F3864;border-radius:8px;font-size:0.85em;font-weight:700"></select>
         <select id="dirLSCClasse" onchange="lscAfficher('dir')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em"><option value="">— Toutes les classes —</option></select>
         <select id="dirLSCMode" onchange="lscAfficher('dir')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em">
           <option value="tous">Tous les élèves</option>
@@ -4369,6 +4370,26 @@ async function attribuerMatriculeCom() {
   <div class="section"><div class="sec-head sec-violet" onclick="eboOuvrir('Edu');toggleSec(this)"><h3>&#128221; Examen blanc n&deg;1 &mdash; salles, surveillances, notes</h3><span class="arr">&#9660;</span></div><div class="sec-body"><div id="eboBodyEdu"></div></div></div>
   <!-- EXAMEN BLANC — saisie et résultats (15/10/2026) -->
   <!-- 11/11/2026 — INSCRIPTION EN LIGNE + STATUT AFF/NAFF (INSCRIPTION_STATUT.gs) — secondaire uniquement -->
+  <!-- 30/11/2026 — Éducateur : mêmes listes, SANS les totaux de scolarité -->
+  <div class="section" id="eduSecListesScol">
+    <div class="sec-head sec-or" onclick="toggleSec(this); lscCharger('edu')">
+      <h3>🖨️ Listes de classe — scolarité &amp; renvois <span id="eduLSCCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
+    </div>
+    <div class="sec-body">
+      <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="eduLSCClasse" onchange="lscAfficher('edu')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em"><option value="">— Toutes les classes —</option></select>
+        <select id="eduLSCMode" onchange="lscAfficher('edu')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em">
+          <option value="tous">Tous les élèves</option>
+          <option value="doivent">Ceux qui doivent encore</option>
+          <option value="renvoi">🚪 Renvois : rien payé depuis 30 jours</option>
+        </select>
+        <button onclick="lscCharger('edu', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
+        <button onclick="lscImprimer('edu')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer la classe choisie</button>
+        <button onclick="lscImprimer('edu', true)" style="padding:7px 12px;background:#BF360C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer;font-weight:700">🖨️ Imprimer TOUTES les classes</button>
+      </div>
+      <div id="eduLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
+    </div>
+  </div>
   <div class="section" id="eduSecInscLigne">
     <div class="sec-head sec-vert" onclick="toggleSec(this); islCharger('edu')">
       <h3>🖥️ Inscription en ligne &amp; statut AFF / NAFF <span id="eduISLCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
@@ -21667,7 +21688,7 @@ function islImprimer(pfx) {
   w.document.close(); setTimeout(function () { w.print(); }, 400);
 }
 // ══════════════════════════════════════════════
-// 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (espaces Directeur et Comptable — retirée de l'espace Éducateur le 30/11/2026)
+// 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (Directeur de CPP LES PRINCES : toutes les écoles, avec les totaux ; autres Directeurs, Comptable, Éducateur : sans les totaux)
 // Lecture des onglets-classe (ligne 2 : N° | MATRICULE | NOM… | MONTANT…) et du journal des versements HISTORIQUE_MAJ par le serveur (pssFetch).
 // RENVOI = reste à payer > 0 ET aucun versement depuis 30 jours (dernier versement daté de plus de 30 jours,
 //          ou rien versé du tout). Un élève qui a versé mais dont la date est inconnue n'est PAS renvoyé : « à vérifier ».
@@ -21686,6 +21707,20 @@ function _lscDate(x) {   // « 15/11/2026 », « 15/11/2026 10:22 », « 2026-11
   if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t))) return new Date(+m[1], +m[2] - 1, +m[3]);
   return null;
 }
+// 30/11/2026 — le Directeur de CPP LES PRINCES voit les listes de TOUTES les écoles, AVEC les totaux ;
+// les autres Directeurs voient la liste de leur école SANS les totaux ; Comptable et Éducateur : sans les totaux.
+function _lscReseau(pfx) { return pfx === 'dir' && currentStaff && currentStaff.profil === 'DIR' && _lscN(currentStaff.ecole) === 'CPP LES PRINCES'; }
+function _lscEcole(pfx) {
+  if (!_lscReseau(pfx)) return currentStaff.ecole;
+  var sel = document.getElementById('dirLSCEcole');
+  if (sel && !sel.options.length) {
+    var vus = {}, ecoles = Object.keys(SHEETS_IDS_2026_2027).filter(function (e) { var id = SHEETS_IDS_2026_2027[e]; if (!id || vus[id]) return false; vus[id] = 1; return true; });
+    ecoles.sort(function (a, b) { return a === currentStaff.ecole ? -1 : b === currentStaff.ecole ? 1 : a.localeCompare(b, 'fr'); });
+    sel.innerHTML = ecoles.map(function (e) { return '<option' + (e === currentStaff.ecole ? ' selected' : '') + '>' + _lscEsc(e) + '</option>'; }).join('');
+    sel.style.display = '';
+  }
+  return (sel && sel.value) || currentStaff.ecole;
+}
 function _lscJ(d) { return d ? d.toLocaleDateString('fr-FR') : ''; }
 function _lscRenvoi(e) { return e.re > 0 && (e.ve <= 0 || !e.dern || e.jours >= LSC_JOURS); }   // 30/11/2026 — règle du Fondateur : doit encore ET (rien versé, OU date du dernier versement inconnue, OU dernier versement il y a 30 jours ou plus)
 function _lscAVerifier(e) { return false; }   // 30/11/2026 — date inconnue : renvoyé comme les autres (décision du Fondateur)
@@ -21695,8 +21730,8 @@ async function lscCharger(pfx, force) {
   var zone = document.getElementById(pfx + 'LSCZone');
   zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement des classes, de la scolarité et des paiements…</p>';
   try {
-    var sid = SHEETS_IDS_2026_2027[currentStaff.ecole];
-    if (!sid) throw new Error('base 2026-2027 introuvable pour ' + currentStaff.ecole);
+    var ecoleL = _lscEcole(pfx), sid = SHEETS_IDS_2026_2027[ecoleL];
+    if (!sid) throw new Error('base 2026-2027 introuvable pour ' + ecoleL);
     var r0 = await pssFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '?key=' + API_KEY + '&fields=sheets.properties.title');
     var d0 = await r0.json();
     var titres = (d0.sheets || []).map(function (x) { return x.properties.title; });
@@ -21751,12 +21786,13 @@ async function lscCharger(pfx, force) {
       if (f.length) classes = f;
     }
     classes.sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr', { numeric: true }); });
-    LSC[pfx] = { classes: classes, date: new Date(), histo: histoInfo };
+    LSC[pfx] = { classes: classes, date: new Date(), histo: histoInfo, ecole: ecoleL };
     var sel = document.getElementById(pfx + 'LSCClasse'), cur = sel.value;
     sel.innerHTML = '<option value="">— Toutes les classes —</option>' + classes.map(function (k) { return '<option' + (k.nom === cur ? ' selected' : '') + '>' + _lscEsc(k.nom) + '</option>'; }).join('');
     lscAfficher(pfx);
   } catch (e) {
-    zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">Erreur : ' + _lscEsc(e.message || e) + '</p>';
+    zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">Erreur : ' + _lscEsc(e.message || e)
+      + (_lscReseau(pfx) && _lscEcole(pfx) !== currentStaff.ecole ? '<br>Lecture d\'une autre école refusée ? Le serveur (version du 30/11 : Directeur de CPP LES PRINCES = tout le réseau) doit être installé.' : '') + '</p>';
   }
 }
 function _lscTot(l) { return l.reduce(function (t, e) { t.n++; t.du += e.du; t.ve += e.ve; t.re += Math.max(0, e.re); if (e.re <= 0) t.soldes++; if (_lscRenvoi(e)) t.renv++; if (_lscAVerifier(e)) t.verif++; return t; }, { n: 0, du: 0, ve: 0, re: 0, soldes: 0, renv: 0, verif: 0 }); }
@@ -21767,9 +21803,18 @@ function lscAfficher(pfx) {
   var cl = document.getElementById(pfx + 'LSCClasse').value, mode = document.getElementById(pfx + 'LSCMode').value;
   var th = 'style="padding:6px 8px;background:#E65100;color:#fff;font-size:0.70em;text-align:center"', td = 'style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.70em;text-align:center"', tdr = 'style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.74em;text-align:right;white-space:nowrap"';
   var tous = [].concat.apply([], d.classes.map(function (k) { return k.eleves; })), T = _lscTot(tous);
-  document.getElementById(pfx + 'LSCCount').textContent = '(' + d.classes.length + ' classes · reste ' + _lscF(T.re) + ' F · ' + T.renv + ' renvois)';
+  var sansTot = !_lscReseau(pfx);   // 30/11/2026 — totaux de scolarité : Directeur de CPP LES PRINCES SEULEMENT
+  document.getElementById(pfx + 'LSCCount').textContent = '(' + d.classes.length + ' classes' + (sansTot ? '' : ' · reste ' + _lscF(T.re) + ' F') + ' · ' + T.renv + ' renvois)';
   var note = '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Montants en FCFA. Renvoi = reste à payer et dernier versement il y a ' + LSC_JOURS + ' jours ou plus, date inconnue ou rien versé (dates : ' + _lscEsc(d.histo) + ').'
     + (T.verif ? ' <b style="color:#E65100">' + T.verif + ' élève(s) ont versé mais sans date connue : non renvoyés, à vérifier à la caisse.</b>' : '') + '</p>';
+  if (!cl && sansTot) {
+    zone.innerHTML = '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Classe</th><th ' + th + '>Élèves</th><th ' + th + '>Soldés</th><th ' + th + '>Renvois</th></tr>'
+      + d.classes.map(function (k) { var t = _lscTot(k.eleves);
+          return '<tr style="cursor:pointer" onclick="document.getElementById(\'' + pfx + 'LSCClasse\').value=\'' + _lscEsc(k.nom).replace(/'/g, "\\'") + '\';lscAfficher(\'' + pfx + '\')"><td ' + td + '><b>' + _lscEsc(k.nom) + '</b></td><td ' + td + '>' + t.n + '</td><td ' + td + '>' + t.soldes + '</td><td ' + td + '>' + (t.renv ? '<b style="color:#C62828">' + t.renv + '</b>' : '0') + '</td></tr>'; }).join('')
+      + '<tr style="background:#FFF3E0;font-weight:700"><td ' + td + '>TOTAL</td><td ' + td + '>' + T.n + '</td><td ' + td + '>' + T.soldes + '</td><td ' + td + '>' + T.renv + '</td></tr></table>'
+      + '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Touchez une classe pour voir ses élèves.</p>' + note;
+    return;
+  }
   if (!cl) {
     zone.innerHTML = '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Classe</th><th ' + th + '>Élèves</th><th ' + th + '>Soldés</th><th ' + th + '>Renvois</th><th ' + th + '>Montant dû</th><th ' + th + '>Versé</th><th ' + th + '>Reste à payer</th></tr>'
       + d.classes.map(function (k) { var t = _lscTot(k.eleves);
@@ -21780,7 +21825,7 @@ function lscAfficher(pfx) {
   }
   var k = d.classes.filter(function (x) { return x.nom === cl; })[0]; if (!k) return;
   var l = k.eleves.filter(_lscFiltre(mode)), t = _lscTot(k.eleves);
-  zone.innerHTML = '<p style="font-size:0.8em;margin:4px 0 8px"><b>' + _lscEsc(cl) + '</b> — ' + t.n + ' élèves · ' + t.soldes + ' soldés · <b style="color:#C62828">' + t.renv + ' renvois</b> · reste à payer <b>' + _lscF(t.re) + ' F</b></p>'
+  zone.innerHTML = '<p style="font-size:0.8em;margin:4px 0 8px"><b>' + _lscEsc(cl) + '</b> — ' + t.n + ' élèves · ' + t.soldes + ' soldés · <b style="color:#C62828">' + t.renv + ' renvois</b>' + (sansTot ? '' : ' · reste à payer <b>' + _lscF(t.re) + ' F</b>') + '</p>'
     + '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>N°</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th><th ' + th + '>Statut</th><th ' + th + '>Dû</th><th ' + th + '>Versé</th><th ' + th + '>Reste</th><th ' + th + '>Dernier versement</th></tr>'
     + l.map(function (e, k) { var rv = _lscRenvoi(e);   // N° : 1, 2, 3… dans la liste affichée (30/11/2026)
         return '<tr style="' + (e.re <= 0 ? 'color:#1B5E20' : rv ? 'background:#FFEBEE' : '') + '"><td ' + td + '>' + (k + 1) + '</td><td ' + td + '>' + _lscEsc(e.mat) + '</td><td style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.74em">' + _lscEsc(e.nom) + (rv ? ' <b style="color:#C62828">🚪</b>' : '') + '</td><td ' + td + '>' + _lscEsc(e.st) + '</td><td ' + tdr + '>' + _lscF(e.du) + '</td><td ' + tdr + '>' + _lscF(e.ve) + '</td><td ' + tdr + '><b>' + (e.re <= 0 ? 'Soldé' : _lscF(e.re)) + '</b></td><td ' + td + '>' + _lscEsc(_lscDernTxt(e)) + '</td></tr>'; }).join('')
@@ -21791,7 +21836,7 @@ function lscImprimer(pfx, toutes) {   // toutes = true : toutes les classes, une
   var cl = toutes ? '' : document.getElementById(pfx + 'LSCClasse').value, mode = document.getElementById(pfx + 'LSCMode').value, renvoi = mode === 'renvoi';
   var cls = d.classes.filter(function (k) { return (!cl || k.nom === cl) && (!renvoi || k.eleves.some(_lscRenvoi)); });
   if (!cls.length) { alert(renvoi ? 'Aucun élève à renvoyer.' : 'Aucune classe.'); return; }
-  var ecole = (typeof _islEcoleInfo === 'function') ? _islEcoleInfo(currentStaff.ecole).nom : currentStaff.ecole;
+  var ecL = d.ecole || currentStaff.ecole, ecole = (typeof _islEcoleInfo === 'function') ? _islEcoleInfo(ecL).nom : ecL;
   var date = new Date().toLocaleDateString('fr-FR'), limite = new Date(Date.now() - LSC_JOURS * 86400000).toLocaleDateString('fr-FR');
   var corps = cls.map(function (k, i) {
     var t = _lscTot(k.eleves), l = k.eleves.filter(_lscFiltre(mode));
