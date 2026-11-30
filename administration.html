@@ -693,7 +693,7 @@ table tr:nth-child(even){background:#F8FAFD}
 </div>
   <!-- EXAMEN BLANC — saisie et résultats (15/10/2026) -->
   <!-- 11/11/2026 — INSCRIPTION EN LIGNE + STATUT AFF/NAFF (INSCRIPTION_STATUT.gs) — secondaire uniquement -->
-  <!-- 30/11/2026 — LISTES DE CLASSE AVEC LA SCOLARITÉ QUI RESTE À PAYER (Directeur, Comptable, Éducateur) — jamais de téléphone -->
+  <!-- 30/11/2026 — LISTES DE CLASSE AVEC LA SCOLARITÉ QUI RESTE À PAYER (Directeur, Comptable — pas l'Éducateur) — jamais de téléphone -->
   <div class="section" id="dirSecListesScol">
     <div class="sec-head sec-or" onclick="toggleSec(this); lscCharger('dir')">
       <h3>🖨️ Listes de classe — reste à payer &amp; renvois <span id="dirLSCCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
@@ -3330,7 +3330,7 @@ async function sauvegarderPersonnelDir(idx) {
   <div class="section"><div class="sec-head sec-violet" onclick="eboOuvrir('Com');toggleSec(this)"><h3>&#128221; Examen blanc n&deg;1 &mdash; salles, surveillances, notes</h3><span class="arr">&#9660;</span></div><div class="sec-body"><div id="eboBodyCom"></div></div></div>
   <!-- EXAMEN BLANC — saisie et résultats (15/10/2026) -->
   <!-- 11/11/2026 — INSCRIPTION EN LIGNE + STATUT AFF/NAFF (INSCRIPTION_STATUT.gs) — secondaire uniquement -->
-  <!-- 30/11/2026 — LISTES DE CLASSE AVEC LA SCOLARITÉ QUI RESTE À PAYER (Directeur, Comptable, Éducateur) — jamais de téléphone -->
+  <!-- 30/11/2026 — LISTES DE CLASSE AVEC LA SCOLARITÉ QUI RESTE À PAYER (Directeur, Comptable — pas l'Éducateur) — jamais de téléphone -->
   <div class="section" id="comSecListesScol">
     <div class="sec-head sec-or" onclick="toggleSec(this); lscCharger('com')">
       <h3>🖨️ Listes de classe — reste à payer &amp; renvois <span id="comLSCCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
@@ -4369,26 +4369,6 @@ async function attribuerMatriculeCom() {
   <div class="section"><div class="sec-head sec-violet" onclick="eboOuvrir('Edu');toggleSec(this)"><h3>&#128221; Examen blanc n&deg;1 &mdash; salles, surveillances, notes</h3><span class="arr">&#9660;</span></div><div class="sec-body"><div id="eboBodyEdu"></div></div></div>
   <!-- EXAMEN BLANC — saisie et résultats (15/10/2026) -->
   <!-- 11/11/2026 — INSCRIPTION EN LIGNE + STATUT AFF/NAFF (INSCRIPTION_STATUT.gs) — secondaire uniquement -->
-  <!-- 30/11/2026 — LISTES DE CLASSE AVEC LA SCOLARITÉ QUI RESTE À PAYER (Directeur, Comptable, Éducateur) — jamais de téléphone -->
-  <div class="section" id="eduSecListesScol">
-    <div class="sec-head sec-or" onclick="toggleSec(this); lscCharger('edu')">
-      <h3>🖨️ Listes de classe — reste à payer &amp; renvois <span id="eduLSCCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
-    </div>
-    <div class="sec-body">
-      <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select id="eduLSCClasse" onchange="lscAfficher('edu')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em"><option value="">— Toutes les classes —</option></select>
-        <select id="eduLSCMode" onchange="lscAfficher('edu')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em">
-          <option value="tous">Tous les élèves</option>
-          <option value="doivent">Ceux qui doivent encore</option>
-          <option value="renvoi">🚪 Renvois : rien payé depuis 30 jours</option>
-        </select>
-        <button onclick="lscCharger('edu', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
-        <button onclick="lscImprimer('edu')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer la classe choisie</button>
-        <button onclick="lscImprimer('edu', true)" style="padding:7px 12px;background:#BF360C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer;font-weight:700">🖨️ Imprimer TOUTES les classes</button>
-      </div>
-      <div id="eduLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
-    </div>
-  </div>
   <div class="section" id="eduSecInscLigne">
     <div class="sec-head sec-vert" onclick="toggleSec(this); islCharger('edu')">
       <h3>🖥️ Inscription en ligne &amp; statut AFF / NAFF <span id="eduISLCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
@@ -21687,7 +21667,7 @@ function islImprimer(pfx) {
   w.document.close(); setTimeout(function () { w.print(); }, 400);
 }
 // ══════════════════════════════════════════════
-// 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (espaces Directeur, Comptable, Éducateur)
+// 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (espaces Directeur et Comptable — retirée de l'espace Éducateur le 30/11/2026)
 // Lecture des onglets-classe (ligne 2 : N° | MATRICULE | NOM… | MONTANT…) et du journal des versements HISTORIQUE_MAJ par le serveur (pssFetch).
 // RENVOI = reste à payer > 0 ET aucun versement depuis 30 jours (dernier versement daté de plus de 30 jours,
 //          ou rien versé du tout). Un élève qui a versé mais dont la date est inconnue n'est PAS renvoyé : « à vérifier ».
