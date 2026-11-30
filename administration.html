@@ -21685,7 +21685,7 @@ function islImprimer(pfx) {
 }
 // ══════════════════════════════════════════════
 // 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (espaces Directeur, Comptable, Éducateur)
-// Lecture des onglets-classe (ligne 2 : N° | MATRICULE | NOM… | MONTANT…) et de HISTORIQUE_PAIEMENTS par le serveur (pssFetch).
+// Lecture des onglets-classe (ligne 2 : N° | MATRICULE | NOM… | MONTANT…) et du journal des versements HISTORIQUE_MAJ par le serveur (pssFetch).
 // RENVOI = reste à payer > 0 ET aucun versement depuis 30 jours (dernier versement daté de plus de 30 jours,
 //          ou rien versé du tout). Un élève qui a versé mais dont la date est inconnue n'est PAS renvoyé : « à vérifier ».
 // Colonnes : N° · Matricule · Nom · Statut · Dû · Versé · Reste · Dernier versement. JAMAIS de téléphone.
@@ -21696,15 +21696,16 @@ function _lscEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').r
 function _lscN(s) { return String(s == null ? '' : s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim(); }
 function _lscNum(x) { var n = parseFloat(String(x == null ? '' : x).replace(/[^\d,.-]/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
 function _lscF(n) { return Math.round(n || 0).toLocaleString('fr-FR'); }
-function _lscDate(x) {   // « 15/11/2026 », « 15/11/2026 10:22 », « 2026-11-15… » → Date (ou null)
+function _lscDate(x) {   // « 15/11/2026 », « 15/11/2026 10:22 », « 2026-11-15… », ou numéro de jour Sheets (46352,55) → Date (ou null)
   var t = String(x == null ? '' : x).trim(), m;
+  if (/^\d{5}([.,]\d+)?$/.test(t)) { var n = parseFloat(t.replace(',', '.')); if (n > 40000 && n < 60000) { var z = new Date(1899, 11, 30); z.setDate(z.getDate() + Math.floor(n)); return z; } }
   if ((m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/.exec(t))) { var y = +m[3]; if (y < 100) y += 2000; var d = new Date(y, +m[2] - 1, +m[1]); return isNaN(d) ? null : d; }
   if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t))) return new Date(+m[1], +m[2] - 1, +m[3]);
   return null;
 }
 function _lscJ(d) { return d ? d.toLocaleDateString('fr-FR') : ''; }
-function _lscRenvoi(e) { return e.re > 0 && (e.ve <= 0 || (e.dern && e.jours > LSC_JOURS)); }
-function _lscAVerifier(e) { return e.re > 0 && e.ve > 0 && !e.dern; }
+function _lscRenvoi(e) { return e.re > 0 && (e.ve <= 0 || !e.dern || e.jours >= LSC_JOURS); }   // 30/11/2026 — règle du Fondateur : doit encore ET (rien versé, OU date du dernier versement inconnue, OU dernier versement il y a 30 jours ou plus)
+function _lscAVerifier(e) { return false; }   // 30/11/2026 — date inconnue : renvoyé comme les autres (décision du Fondateur)
 async function lscCharger(pfx, force) {
   if (!currentStaff) return;
   if (LSC[pfx] && !force) { lscAfficher(pfx); return; }
@@ -21717,26 +21718,27 @@ async function lscCharger(pfx, force) {
     var d0 = await r0.json();
     var titres = (d0.sheets || []).map(function (x) { return x.properties.title; });
     if (!titres.length) throw new Error('aucun onglet lu');
-    // 1. dernier versement de chaque élève (HISTORIQUE_PAIEMENTS : colonnes trouvées par leur en-tête)
-    var dern = {}, histo = titres.filter(function (t) { return _lscN(t) === 'HISTORIQUE PAIEMENTS'; })[0], histoInfo = 'absent';
-    if (histo) {
+    // 1. dernier versement de chaque élève — journal des versements : HISTORIQUE_MAJ (DATE | MATRICULE | … | MONTANT_VERSE | … | SOURCE),
+    //    et HISTORIQUE_PAIEMENTS s'il existe ; colonnes trouvées par leur en-tête
+    var dern = {}, histoInfo = 'aucun journal des versements', nbHisto = 0;
+    var journaux = titres.filter(function (t) { var n = _lscN(t); return n === 'HISTORIQUE MAJ' || n === 'HISTORIQUE PAIEMENTS'; });
+    for (var jx = 0; jx < journaux.length; jx++) { var histo = journaux[jx];
       var rh = await pssFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/' + encodeURIComponent("'" + histo + "'!A1:Z20000") + '?key=' + API_KEY);
       var vh = ((await rh.json()).values) || [], hh = (vh[0] || []).map(_lscN), cM = -1, cD = -1, cV = -1;
       hh.forEach(function (x, k) {
         if (cM < 0 && /MATRICULE/.test(x)) cM = k;
         if (cD < 0 && /^DATE|HORODAT|^LE$|^JOUR/.test(x)) cD = k;
-        if (cV < 0 && /MONTANT|VERSE|SOMME|PAYE/.test(x) && !/DU$|RESTE|SOLDE/.test(x)) cV = k;
+        if (cV < 0 && /^MONTANT VERSE|^MONTANT$|^VERSEMENT$|^SOMME|^MONTANT PAYE/.test(x)) cV = k;
       });
       if (cM >= 0 && cD >= 0) {
-        var nbL = 0;
         vh.slice(1).forEach(function (r) {
           var m = _lscN(r[cM]), d = _lscDate(r[cD]); if (!m || !d) return;
           if (cV >= 0 && _lscNum(r[cV]) <= 0) return;                 // une ligne sans montant n'est pas un versement
-          if (!dern[m] || d > dern[m]) dern[m] = d; nbL++;
+          if (!dern[m] || d > dern[m]) dern[m] = d; nbHisto++;
         });
-        histoInfo = nbL + ' versement(s) daté(s)';
-      } else histoInfo = 'colonnes MATRICULE / DATE introuvables';
+      }
     }
+    if (journaux.length) histoInfo = nbHisto + ' versement(s) daté(s) dans ' + journaux.join(' + ');
     // 2. classes
     var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values:batchGet?' + titres.map(function (t) { return 'ranges=' + encodeURIComponent("'" + t.replace(/'/g, "''") + "'!A2:Z300"); }).join('&') + '&key=' + API_KEY;
     var r1 = await pssFetch(url), d1 = await r1.json(), auj = new Date(); auj.setHours(0, 0, 0, 0);
@@ -21783,7 +21785,7 @@ function lscAfficher(pfx) {
   var th = 'style="padding:6px 8px;background:#E65100;color:#fff;font-size:0.74em;text-align:center"', td = 'style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.78em;text-align:center"', tdr = 'style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.78em;text-align:right;white-space:nowrap"';
   var tous = [].concat.apply([], d.classes.map(function (k) { return k.eleves; })), T = _lscTot(tous);
   document.getElementById(pfx + 'LSCCount').textContent = '(' + d.classes.length + ' classes · reste ' + _lscF(T.re) + ' F · ' + T.renv + ' renvois)';
-  var note = '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Montants en FCFA. Renvoi = reste à payer et aucun versement depuis ' + LSC_JOURS + ' jours (dates : HISTORIQUE_PAIEMENTS — ' + _lscEsc(d.histo) + ').'
+  var note = '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Montants en FCFA. Renvoi = reste à payer et dernier versement il y a ' + LSC_JOURS + ' jours ou plus, date inconnue ou rien versé (dates : ' + _lscEsc(d.histo) + ').'
     + (T.verif ? ' <b style="color:#E65100">' + T.verif + ' élève(s) ont versé mais sans date connue : non renvoyés, à vérifier à la caisse.</b>' : '') + '</p>';
   if (!cl) {
     zone.innerHTML = '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Classe</th><th ' + th + '>Élèves</th><th ' + th + '>Soldés</th><th ' + th + '>Renvois</th><th ' + th + '>Montant dû</th><th ' + th + '>Versé</th><th ' + th + '>Reste à payer</th></tr>'
@@ -21813,7 +21815,7 @@ function lscImprimer(pfx) {
     return '<div class="page"' + (i ? ' style="page-break-before:always"' : '') + '>'
       + '<div class="ecole">' + _lscEsc(ecole) + '</div><div class="ent">Année scolaire 2026-2027 — ' + (renvoi ? 'Liste des renvois au ' + date : 'Situation de la scolarité au ' + date) + '</div>'
       + '<h1>' + (renvoi ? 'RENVOIS — ' : '') + 'CLASSE : ' + _lscEsc(k.nom) + '</h1>'
-      + (renvoi ? '<p class="avis">Élèves qui n\'ont fait <b>aucun versement depuis le ' + limite + '</b> (' + LSC_JOURS + ' jours) et qui doivent encore la scolarité. ' + l.length + ' élève(s).</p>'
+      + (renvoi ? '<p class="avis">Élèves dont le <b>dernier versement date du ' + limite + ' ou avant</b> (' + LSC_JOURS + ' jours ou plus), dont la date du dernier versement n\'est pas connue, ou qui n\'ont rien versé, et qui doivent encore la scolarité. ' + l.length + ' élève(s).</p>'
                 : '<p class="resume">' + t.n + ' élèves · ' + t.soldes + ' soldés · ' + (t.n - t.soldes) + ' doivent encore' + (mode === 'doivent' ? ' <i>(liste : seulement ceux qui doivent encore)</i>' : '') + '</p>')
       + '<table><tr><th style="width:5%">N°</th><th style="width:13%">Matricule</th><th>Nom et prénoms</th><th style="width:7%">Statut</th><th style="width:11%">Montant dû</th><th style="width:10%">Versé</th><th style="width:11%">Reste à payer</th><th style="width:15%">Dernier versement</th></tr>'
       + l.map(function (e) { return '<tr' + (e.re <= 0 ? ' class="ok"' : '') + '><td class="c">' + _lscEsc(e.n) + '</td><td>' + _lscEsc(e.mat) + '</td><td>' + _lscEsc(e.nom) + '</td><td class="c">' + _lscEsc(e.st) + '</td><td class="n">' + _lscF(e.du) + '</td><td class="n">' + _lscF(e.ve) + '</td><td class="n b">' + (e.re <= 0 ? 'Soldé' : _lscF(e.re)) + '</td><td class="c">' + _lscEsc(_lscDernTxt(e)) + '</td></tr>'; }).join('')
