@@ -707,7 +707,8 @@ table tr:nth-child(even){background:#F8FAFD}
           <option value="renvoi">🚪 Renvois : rien payé depuis 30 jours</option>
         </select>
         <button onclick="lscCharger('dir', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
-        <button onclick="lscImprimer('dir')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer</button>
+        <button onclick="lscImprimer('dir')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer la classe choisie</button>
+        <button onclick="lscImprimer('dir', true)" style="padding:7px 12px;background:#BF360C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer;font-weight:700">🖨️ Imprimer TOUTES les classes</button>
       </div>
       <div id="dirLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
     </div>
@@ -3343,7 +3344,8 @@ async function sauvegarderPersonnelDir(idx) {
           <option value="renvoi">🚪 Renvois : rien payé depuis 30 jours</option>
         </select>
         <button onclick="lscCharger('com', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
-        <button onclick="lscImprimer('com')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer</button>
+        <button onclick="lscImprimer('com')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer la classe choisie</button>
+        <button onclick="lscImprimer('com', true)" style="padding:7px 12px;background:#BF360C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer;font-weight:700">🖨️ Imprimer TOUTES les classes</button>
       </div>
       <div id="comLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
     </div>
@@ -4381,7 +4383,8 @@ async function attribuerMatriculeCom() {
           <option value="renvoi">🚪 Renvois : rien payé depuis 30 jours</option>
         </select>
         <button onclick="lscCharger('edu', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
-        <button onclick="lscImprimer('edu')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer</button>
+        <button onclick="lscImprimer('edu')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer la classe choisie</button>
+        <button onclick="lscImprimer('edu', true)" style="padding:7px 12px;background:#BF360C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer;font-weight:700">🖨️ Imprimer TOUTES les classes</button>
       </div>
       <div id="eduLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
     </div>
@@ -21803,9 +21806,9 @@ function lscAfficher(pfx) {
         return '<tr style="' + (e.re <= 0 ? 'color:#1B5E20' : rv ? 'background:#FFEBEE' : '') + '"><td ' + td + '>' + _lscEsc(e.n) + '</td><td ' + td + '>' + _lscEsc(e.mat) + '</td><td style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.78em">' + _lscEsc(e.nom) + (rv ? ' <b style="color:#C62828">🚪</b>' : '') + '</td><td ' + td + '>' + _lscEsc(e.st) + '</td><td ' + tdr + '>' + _lscF(e.du) + '</td><td ' + tdr + '>' + _lscF(e.ve) + '</td><td ' + tdr + '><b>' + (e.re <= 0 ? 'Soldé' : _lscF(e.re)) + '</b></td><td ' + td + '>' + _lscEsc(_lscDernTxt(e)) + '</td></tr>'; }).join('')
     + '</table>' + (l.length ? '' : '<p style="padding:10px;text-align:center;font-size:0.8em;color:var(--gris)">Aucun élève dans cette liste.</p>') + note;
 }
-function lscImprimer(pfx) {
+function lscImprimer(pfx, toutes) {   // toutes = true : toutes les classes, une page par classe, quel que soit le choix de la liste déroulante
   var d = LSC[pfx]; if (!d) { alert('Ouvrez d\'abord la section.'); return; }
-  var cl = document.getElementById(pfx + 'LSCClasse').value, mode = document.getElementById(pfx + 'LSCMode').value, renvoi = mode === 'renvoi';
+  var cl = toutes ? '' : document.getElementById(pfx + 'LSCClasse').value, mode = document.getElementById(pfx + 'LSCMode').value, renvoi = mode === 'renvoi';
   var cls = d.classes.filter(function (k) { return (!cl || k.nom === cl) && (!renvoi || k.eleves.some(_lscRenvoi)); });
   if (!cls.length) { alert(renvoi ? 'Aucun élève à renvoyer.' : 'Aucune classe.'); return; }
   var ecole = (typeof _islEcoleInfo === 'function') ? _islEcoleInfo(currentStaff.ecole).nom : currentStaff.ecole;
