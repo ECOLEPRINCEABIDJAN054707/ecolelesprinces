@@ -6737,41 +6737,37 @@ setTimeout(function(){chargerMasseSalarialeDir(s.ecole);},600);
   // Vérifier contacts manquants en arrière-plan
   setTimeout(function(){verifierContactsManquantsDir(s);}, 1500);
 }
-function remplirMois(){
-  const sel=document.getElementById('filtreMois');if(!sel||sel.options.length>1)return;
-  const now=new Date();
-  // ⚠️ CORRIGÉ — couvre toute l'année scolaire (septembre → mois actuel), pas juste 6 mois
-  const anneeDebut = now.getMonth()>=8 ? now.getFullYear() : now.getFullYear()-1;
-  const debut = new Date(anneeDebut, 8, 1);
-  const mois = [];
-  let d = new Date(debut);
-  while (d <= now) { mois.push(new Date(d)); d = new Date(d.getFullYear(), d.getMonth()+1, 1); }
-  mois.reverse();
-  mois.forEach((d,i)=>{
-    const val=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-    const opt=document.createElement('option');
-    opt.value=val; opt.textContent=d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-    if(i===0)opt.selected=true;
-    sel.appendChild(opt);
-  });
-} 
-  function remplirMoisCom(){
-  const sel=document.getElementById('filtreMoisCom');if(!sel||sel.options.length>1)return;
-  const now=new Date();
-  const anneeDebut = now.getMonth()>=8 ? now.getFullYear() : now.getFullYear()-1;
-  const debut = new Date(anneeDebut, 8, 1);
-  const mois = [];
-  let d = new Date(debut);
-  while (d <= now) { mois.push(new Date(d)); d = new Date(d.getFullYear(), d.getMonth()+1, 1); }
-  mois.reverse();
-  mois.forEach((d,i)=>{
-    const val=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-    const opt=document.createElement('option');
-    opt.value=val; opt.textContent=d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-    if(i===0)opt.selected=true;
-    sel.appendChild(opt);
+// 30/11/2026 — le tableau « Salaires & Pointage » et la case « Masse sal. » suivent le CALENDRIER DE PAIE du Fondateur
+// (mêmes périodes que l'espace enseignant : ex. Décembre 2026 = du 30/11 au 18/12), et non plus le mois du calendrier.
+var ADM_CAL_PAIE = [   // [clé, début JJ/MM/AAAA, fin, libellé]
+  ['2026-09','01/09/2026','04/10/2026','Septembre 2026'], ['2026-10','05/10/2026','23/10/2026','Octobre 2026'],
+  ['2026-11','02/11/2026','28/11/2026','Novembre 2026'],  ['2026-12','30/11/2026','18/12/2026','Décembre 2026'],
+  ['2027-01','04/01/2027','29/01/2027','Janvier 2027'],   ['2027-02','01/02/2027','26/02/2027','Février 2027'],
+  ['2027-03','01/03/2027','19/03/2027','Mars 2027'],      ['2027-04','05/04/2027','30/04/2027','Avril 2027'],
+  ['2027-05','03/05/2027','28/05/2027','Mai 2027'],       ['2027-06','31/05/2027','15/06/2027','Juin 2027']
+];
+function _admCle(t) { var p = String(t || '').split('/'); return p.length === 3 ? p[2] + p[1].padStart(2, '0') + p[0].padStart(2, '0') : ''; }
+function _admDateTexte(v) {   // date d'une ligne de pointage (numéro de série Sheets, Date ou texte JJ/MM/AAAA) → JJ/MM/AAAA
+  if (v === null || v === undefined || v === '') return '';
+  var n = parseFloat(v);
+  if (!isNaN(n) && n > 40000 && /^[\d.,]+$/.test(String(v))) { var d = new Date(Math.round((n - 25569) * 86400 * 1000)); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear(); }
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v)); if (m) return m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[3];
+  return '';
+}
+function moisPaieCle(dateTxt) { var k = _admCle(dateTxt), r = ''; if (!k) return ''; ADM_CAL_PAIE.forEach(function (c) { if (_admCle(c[1]) <= k) r = c[0]; }); return r; }
+function moisPaieLigne(row) { var t = _admDateTexte(row[0]); return t ? moisPaieCle(t) : serielVersMois(row[6]); }   // secours : ancienne colonne MOIS
+function _remplirMoisPaie(id) {
+  var sel = document.getElementById(id); if (!sel || sel.options.length > 1) return;
+  var a = new Date(), auj = String(a.getDate()).padStart(2, '0') + '/' + String(a.getMonth() + 1).padStart(2, '0') + '/' + a.getFullYear();
+  sel.innerHTML = '';
+  var dispo = ADM_CAL_PAIE.filter(function (c) { return _admCle(c[1]) <= _admCle(auj); }); if (!dispo.length) dispo = [ADM_CAL_PAIE[0]];
+  dispo.reverse().forEach(function (c, i) {
+    var o = document.createElement('option'); o.value = c[0]; o.textContent = c[3] + ' (' + c[1].slice(0, 5) + ' → ' + c[2].slice(0, 5) + ')';
+    if (i === 0) o.selected = true; sel.appendChild(o);
   });
 }
+function remplirMois(){ _remplirMoisPaie('filtreMois'); }
+function remplirMoisCom(){ _remplirMoisPaie('filtreMoisCom'); }
 async function chargerPointage(){
   const moisSel=document.getElementById('filtreMois');if(!moisSel)return;
   const mois=moisSel.value;const tb=document.getElementById('tableBody');
@@ -6782,7 +6778,7 @@ async function chargerPointage(){
     const url='https://sheets.googleapis.com/v4/spreadsheets/'+sheetsId+'/values/POINTAGE_MENSUEL!A2:P5000?key='+API_KEY+'&valueRenderOption=UNFORMATTED_VALUE';
     const res=await pssFetch(url);const data=await res.json();
     if(!data.values||!data.values.length){afficherTableauVide();return;}
-    const lignesDuMois=data.values.filter(row=>{const mr=serielVersMois(row[6]);return mr===mois;});
+    const lignesDuMois=data.values.filter(row=>moisPaieLigne(row)===mois);   // 30/11/2026 — période de paie
         const valides=lignesDuMois.filter(row=>{const st=String(row[9]||'').trim().toUpperCase();return st.indexOf('VALID')!==-1||st==='PARTIEL';});
         const recap={};
         valides.forEach(row=>{const nom=String(row[4]||'').trim();const h=parseFloat(row[8])||0;const sal=parseFloat(row[11])||0;const cl=String(row[2]||'').trim();if(!recap[nom])recap[nom]={nom,totalHeures:0,totalSalaire:0,nbCours:0,classes:[],details:[]};recap[nom].totalHeures+=h;recap[nom].totalSalaire+=sal;recap[nom].nbCours++;if(!recap[nom].classes.includes(cl))recap[nom].classes.push(cl);});
@@ -6845,7 +6841,7 @@ async function chargerPointageCom(){
     const url='https://sheets.googleapis.com/v4/spreadsheets/'+sheetsId+'/values/POINTAGE_MENSUEL!A2:P5000?key='+API_KEY+'&valueRenderOption=UNFORMATTED_VALUE';
     const res=await pssFetch(url);const data=await res.json();
     if(!data.values||!data.values.length){afficherTableauVideCom();return;}
-    const lignesDuMois=data.values.filter(row=>{const mr=serielVersMois(row[6]);return mr===mois;});
+    const lignesDuMois=data.values.filter(row=>moisPaieLigne(row)===mois);   // 30/11/2026 — période de paie
     const valides=lignesDuMois.filter(row=>{const st=String(row[9]||'').trim().toUpperCase();return st.indexOf('VALID')!==-1||st==='PARTIEL';});
     const recap={};
     valides.forEach(row=>{const nom=String(row[4]||'').trim();const h=parseFloat(row[8])||0;const sal=parseFloat(row[11])||0;const cl=String(row[2]||'').trim();if(!recap[nom])recap[nom]={nom,totalHeures:0,totalSalaire:0,nbCours:0,classes:[],details:[]};recap[nom].totalHeures+=h;recap[nom].totalSalaire+=sal;recap[nom].nbCours++;if(!recap[nom].classes.includes(cl))recap[nom].classes.push(cl);});
@@ -6879,7 +6875,7 @@ function afficherAttente(lignes,mois){
  window._lignesPointageDir=lignes;
  coursEnAttente=lignes.filter(row=>{
   const st=String(row[9]||'').trim().toUpperCase();
-  const mr=serielVersMois(row[6]);
+  const mr=moisPaieLigne(row);   // 30/11/2026 — période de paie
   const classeUpper=String(row[2]||'').trim().toUpperCase();
   const prefixesPrimaire=['CP1','CP2','CE1','CE2','CM1','CM2','PSA','MSA','GSA','MATERNELLE'];
   const estPrimaire=prefixesPrimaire.some(prefix=>classeUpper===prefix||classeUpper.indexOf(prefix+' ')===0||classeUpper.indexOf(prefix+'A')===0);
