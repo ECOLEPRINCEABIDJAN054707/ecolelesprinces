@@ -24463,7 +24463,7 @@ async function _cbDonnees(ec) {
   var r = await Promise.all([
     _mxLire(id, 'SYNTHESE!A2:AB6000'),
     _mxLire(id, 'NOTES_T1_MOYENNES!A2:G20000').catch(vide),
-    _mxLire(id, 'NOTES_T1!A2:D40000').catch(vide),
+    _mxLire(id, 'NOTES_T1!A2:K40000').catch(vide),
     _mxLire(id, 'ABSENCES!A2:M60000').catch(vide),
     ec === 'CPP LES PRINCES' ? _mxLire(id, 'CONFORMITE_MENA!A2:I6000').catch(vide) : Promise.resolve([]),
     _mxLire(id, 'NOUVEAUX_ELEVES!A2:H3000').catch(vide),
@@ -24582,7 +24582,13 @@ function _cbCalculer(ec, cl, et) {
   var idx = {}; eleves.forEach(function (e) { idx[e.mat] = e; e.p = {}; });
   var mats = {}, prof = {};
   var ajout = function (f) { if (f && !mats[f.k]) mats[f.k] = f; return f; };
-  d.notes.forEach(function (r) { if (String(r[2] || '').trim() === cl) ajout(_cbFam(r[3], niv)); });
+  // 01/12/2026 — moyenne CALCULÉE (colonne K de NOTES_T1) : affichée « provisoire » tant que le professeur n'a pas publié
+  var calc = {};
+  d.notes.forEach(function (r) {
+    if (String(r[2] || '').trim() !== cl) return;
+    var f = ajout(_cbFam(r[3], niv)), x = _cbNum(r[10]), m = String(r[0] || '').trim().toUpperCase();
+    if (f && x !== null && m) (calc[m] = calc[m] || {})[f.k] = Math.round(x * 100) / 100;
+  });
   d.moy.forEach(function (r) {
     if (String(r[2] || '').trim() !== cl) return;
     var f = ajout(_cbFam(r[6], niv)), v = _cbNum(r[3]), e = idx[String(r[0] || '').trim().toUpperCase()];
@@ -24593,13 +24599,17 @@ function _cbCalculer(ec, cl, et) {
   var M = Object.keys(mats).map(function (k) { var f = mats[k]; return { k: k, f: f.f, lib: f.lib, coef: _cbCoef(niv, f.f) }; })
     .sort(function (a, b) { var o = BULM_ORDRE, x = o.indexOf(a.k), y = o.indexOf(b.k); return (x < 0 ? 50 : x) - (y < 0 ? 50 : y); });
   eleves.forEach(function (e) {
-    var tc = 0, tp = 0; e.man = [];
+    var tc = 0, tp = 0, pc = 0, pp = 0, cm = calc[e.mat] || {}; e.man = []; e.manProv = [];
     e.det = M.map(function (m) {
-      var v = e.p[m.k] !== undefined ? e.p[m.k] : null;
-      if (v === null) e.man.push(BULM_LIB[m.k] || m.lib || m.k); else { tc += m.coef; tp += v * m.coef; }
-      return { k: m.k, m: BULM_LIB[m.k] || m.lib || m.k, moy: v, coef: m.coef, prof: prof[m.k] || '' };
+      var v = e.p[m.k] !== undefined ? e.p[m.k] : null, lib = BULM_LIB[m.k] || m.lib || m.k;
+      if (v === null) { e.man.push(lib); e.manProv.push(cm[m.k] !== undefined ? lib + ' ≈ ' + String(cm[m.k].toFixed(2)).replace('.', ',') : lib); }
+      else { tc += m.coef; tp += v * m.coef; }
+      var w = v !== null ? v : (cm[m.k] !== undefined ? cm[m.k] : null);
+      if (w !== null) { pc += m.coef; pp += w * m.coef; }
+      return { k: m.k, m: lib, moy: v, coef: m.coef, prof: prof[m.k] || '' };
     });
     e.mg = tc ? Math.round(tp / tc * 100) / 100 : null;
+    e.mgProv = pc ? Math.round(pp / pc * 100) / 100 : null;   // publiées + calculées (provisoire, jamais sur le bulletin)
     e.abs = d.abs[e.mat] ? Math.round(d.abs[e.mat] * 10) / 10 : 0;
   });
   M.forEach(function (m, j) {
@@ -24688,9 +24698,12 @@ function _cbRendre(pfx, N) {
       var coul = e.mg === null ? '#90A4AE' : e.mg >= 10 ? '#2E7D32' : '#C62828';
       return '<tr' + (e.man.length ? ' style="background:#FFF8E1"' : '') + '><td style="' + td + ';text-align:center">' + rang + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
         + '<td style="' + td + ';text-align:center;font-size:10.5px">' + _ebEsc(e._C.lib) + '</td>'
-        + '<td style="' + td + ';text-align:center;font-weight:800;color:' + coul + '">' + f2(e.mg) + '</td><td style="' + td + ';text-align:center">' + (e.rang ? e.rang + (e.rang === 1 ? 'er' : 'e') + ' / ' + e._C.st.eff : '') + '</td>'
+        + (e.man.length && e.mgProv !== null
+          ? '<td style="' + td + ';text-align:center;color:#78909C;font-style:italic" title="Moyenne provisoire : moyennes publiées + moyennes calculées sur les notes des matières non encore publiées">' + f2(e.mgProv) + '<br><span style="font-size:9px">provisoire</span></td>'
+          : '<td style="' + td + ';text-align:center;font-weight:800;color:' + coul + '">' + f2(e.mg) + '</td>')
+        + '<td style="' + td + ';text-align:center">' + (e.rang ? e.rang + (e.rang === 1 ? 'er' : 'e') + ' / ' + e._C.st.eff : '') + '</td>'
         + '<td style="' + td + ';text-align:center">' + (e.abs || '') + '</td>' + _cbCellsDecision(pfx, e._C, e, i, td)
-        + '<td style="' + td + ';font-size:10.5px;color:#E65100">' + _ebEsc(e.man.join(', ')) + '</td>'
+        + '<td style="' + td + ';font-size:10.5px;color:#E65100">' + _ebEsc((e.manProv || e.man).join(', ')) + '</td>'
         + '<td style="' + td + ';text-align:center"><button onclick="cbBulletins(\'' + pfx + '\',' + i + ')" style="padding:3px 8px;border:1px solid #0D47A1;background:#fff;color:#0D47A1;border-radius:6px;font-size:10.5px;cursor:pointer">👁️ Voir</button></td></tr>';
     }).join('')
     + N.hors.map(function (e, i) {
@@ -24698,7 +24711,7 @@ function _cbRendre(pfx, N) {
       return '<tr style="background:#FFF3E0"><td style="' + td + ';text-align:center">' + rang + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
         + '<td style="' + td + ';text-align:center;font-size:10.5px;color:#E65100" colspan="8">⚠️ Inscrit MENA absent de PSS — aucune note, pas de bulletin (figure sans moyenne dans l\'export MENA)</td><td style="' + td + '"></td></tr>';
     }).join('') + '</tbody></table></div>'
-    + '<div style="font-size:0.75em;color:#607D8B;margin-top:6px">Moyennes publiées par les enseignants. Ligne jaune = bulletin incomplet. Distinction, sanction et appréciation automatiques : TH ≥ 12, TH + Encouragement ≥ 14, TH + Félicitations ≥ 16, Avertissement travail &lt; 8,5, Blâme travail &lt; 6. Rang = rang dans la classe entière.</div>';
+    + '<div style="font-size:0.75em;color:#607D8B;margin-top:6px">Moyennes publiées par les enseignants. Ligne jaune = bulletin incomplet : la moyenne en gris « provisoire » ajoute les moyennes calculées sur les notes (≈) des matières non publiées — elle ne figure jamais sur le bulletin. Distinction, sanction et appréciation automatiques : TH ≥ 12, TH + Encouragement ≥ 14, TH + Félicitations ≥ 16, Avertissement travail &lt; 8,5, Blâme travail &lt; 6. Rang = rang dans la classe entière.</div>';
   _cbZ(pfx, 'Zone').innerHTML = h;
 }
 // Tableau des classes du niveau : état du conseil, validation et publication classe par classe
