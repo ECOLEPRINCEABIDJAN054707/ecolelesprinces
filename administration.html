@@ -20089,33 +20089,53 @@ async function imprimerExamenBlanc(pfx, classe) {
     if (!res.length) { w.document.body.innerHTML = '<p style="font-family:Arial;padding:20px">Aucun résultat à imprimer pour l\'examen blanc n°' + n + '.</p>'; return; }
     var parCl = {}; res.forEach(function (r) { (parCl[r[2]] = parCl[r[2]] || []).push(r); });
     var rangNum = function (r) { var x = parseInt(String(r[6] || '').replace(/\D/g, ''), 10); return isNaN(x) ? 9999 : x; };
+    var num = function (v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
+    var f2 = function (v) { var x = num(v); return x === null ? '—' : (Math.round(x * 100) / 100).toString().replace('.', ','); };
+    // DETAIL (colonne N) : « MATIÈRE 12/20 (coef 2) | … »
+    var detail = function (r) {
+      var o = {};
+      String(r[13] || '').split('|').forEach(function (p) {
+        var m = p.trim().match(/^(.*\S)\s+([\d.,]+)\s*\/\s*20\s*\(coef\s*([\d.,]+)\)/i);
+        if (m) o[m[1].trim().toUpperCase()] = { note: num(m[2]), coef: num(m[3]) };
+      });
+      return o;
+    };
     var ecoleLib = (typeof ECOLE_LABELS !== 'undefined' && ECOLE_LABELS[currentStaff.ecole]) || currentStaff.ecole || '';
     var dateTxt = new Date().toLocaleDateString('fr-FR');
-    var th = 'style="border:1px solid #000;padding:4px 5px;background:#E8EEF7;font-size:12px"', td = 'style="border:1px solid #000;padding:3px 5px;font-size:12.5px"';
+    var th = 'style="border:1px solid #000;padding:3px 3px;background:#E8EEF7;font-size:10px;vertical-align:bottom"', td = 'style="border:1px solid #000;padding:2px 3px;font-size:11px"';
     var pages = Object.keys(parCl).sort().map(function (cl, k) {
       var L = parCl[cl].slice().sort(function (a, b) { return rangNum(a) - rangNum(b) || String(a[1]).localeCompare(String(b[1])); });
       var st = _ebStats(L);
+      // matières de la classe : ordre de l'avancement, puis celles trouvées dans le détail
+      var mats = [], coefs = {};
+      d.avancement.forEach(function (a) { if (_ebNorm(a[0]) === _ebNorm(cl) && a[7] !== 'NON COMPTÉE') { var m = String(a[3] || '').trim().toUpperCase(); if (m && mats.indexOf(m) < 0) { mats.push(m); coefs[m] = num(a[4]); } } });
+      var dets = L.map(detail);
+      dets.forEach(function (o) { Object.keys(o).forEach(function (m) { if (mats.indexOf(m) < 0) mats.push(m); if (coefs[m] == null) coefs[m] = o[m].coef; }); });
+      var tete = mats.map(function (m) { return '<th ' + th + '>' + _ebEsc(m) + (coefs[m] != null ? '<br><span style="font-weight:normal">coef ' + f2(coefs[m]) + '</span>' : '') + '</th>'; }).join('');
       var lignes = L.map(function (r, i) {
-        var resu = r[8] === 'NON ADMIS' ? 'REFUSÉ' : (r[8] || '');
-        return '<tr><td ' + td + ' align="center">' + (i + 1) + '</td><td ' + td + ' align="center"><b>' + _ebEsc(r[6] || '—') + '</b></td><td ' + td + '>' + _ebEsc(r[0]) + '</td><td ' + td + '><b>' + _ebEsc(r[1]) + '</b></td>'
-          + '<td ' + td + ' align="center"><b>' + (r[5] !== '' && r[5] != null ? _ebFmt(r[5]) : '—') + '</b></td><td ' + td + '>' + _ebEsc(resu) + (r[8] === 'INCOMPLET' && r[12] ? ' <span style="font-size:11px">(manque : ' + _ebEsc(r[12]) + ')</span>' : '') + '</td><td ' + td + '>' + _ebEsc(r[9] || '') + '</td></tr>';
+        var o = dets[i], resu = r[8] === 'NON ADMIS' ? 'REFUSÉ' : (r[8] || '');
+        var tc = num(r[11]);
+        return '<tr><td ' + td + ' align="center">' + (i + 1) + '</td><td ' + td + '><b>' + _ebEsc(r[1]) + '</b><br><span style="font-size:9.5px">' + _ebEsc(r[0]) + '</span></td>'
+          + mats.map(function (m) { var x = o[m]; return '<td ' + td + ' align="center">' + (x && x.note !== null ? f2(x.note) : '—') + '</td>'; }).join('')
+          + '<td ' + td + ' align="center"><b>' + f2(r[10]) + '</b>' + (tc ? '<span style="font-size:9.5px"> /' + f2(tc * 20) + '</span>' : '') + '</td>'
+          + '<td ' + td + ' align="center"><b>' + (r[5] !== '' && r[5] != null ? _ebFmt(r[5]) : '—') + '</b></td><td ' + td + ' align="center"><b>' + _ebEsc(r[6] || '—') + '</b></td>'
+          + '<td ' + td + '>' + _ebEsc(resu) + (r[8] === 'INCOMPLET' && r[12] ? '<br><span style="font-size:9.5px">manque : ' + _ebEsc(r[12]) + '</span>' : '') + '</td><td ' + td + '>' + _ebEsc(r[9] || '') + '</td></tr>';
       }).join('');
       return '<div style="' + (k ? 'page-break-before:always;' : '') + '">'
-        + '<div style="text-align:center;margin-bottom:6px"><div style="font-size:15px;font-weight:bold">' + _ebEsc(ecoleLib) + '</div>'
-        + '<div style="font-size:16px;font-weight:bold;margin-top:4px">RÉSULTATS DE L\'EXAMEN BLANC N°' + n + ' — ' + _ebEsc(cl) + '</div>'
-        + '<div style="font-size:12px;margin-top:3px">Année scolaire 2026-2027 — édité le ' + dateTxt + '</div></div>'
-        + '<table style="border-collapse:collapse;margin:6px 0 8px;font-size:12px"><tr>'
-        + '<td style="padding:2px 12px 2px 0">Candidats : <b>' + st.cand + '</b></td><td style="padding:2px 12px">Notes complètes : <b>' + st.compl + '</b></td>'
-        + '<td style="padding:2px 12px">Admis : <b>' + st.admis + '</b></td><td style="padding:2px 12px">Taux de réussite : <b>' + (st.taux === null ? '—' : String(st.taux).replace('.', ',') + ' %') + '</b></td>'
-        + '<td style="padding:2px 12px">Moyenne de la classe : <b>' + (st.moy === null ? '—' : _ebFmt(st.moy)) + '</b></td><td style="padding:2px 0 2px 12px">Plus forte moyenne : <b>' + (st.max === null ? '—' : _ebFmt(st.max)) + '</b></td></tr></table>'
-        + '<table style="width:100%;border-collapse:collapse"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Rang</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th><th ' + th + '>Moyenne /20</th><th ' + th + '>Résultat</th><th ' + th + '>Mention</th></tr></thead><tbody>'
+        + '<div style="text-align:center;margin-bottom:4px"><div style="font-size:14px;font-weight:bold">' + _ebEsc(ecoleLib) + '</div>'
+        + '<div style="font-size:15px;font-weight:bold;margin-top:3px">RÉSULTATS DE L\'EXAMEN BLANC N°' + n + ' — ' + _ebEsc(cl) + (L[0] && L[0][3] ? ' (' + _ebEsc(L[0][3]) + ')' : '') + '</div>'
+        + '<div style="font-size:11px;margin-top:2px">Année scolaire 2026-2027 — édité le ' + dateTxt + '</div></div>'
+        + '<div style="font-size:11px;margin:4px 0 6px">Candidats : <b>' + st.cand + '</b> &nbsp;·&nbsp; Notes complètes : <b>' + st.compl + '</b> &nbsp;·&nbsp; Admis : <b>' + st.admis + '</b> &nbsp;·&nbsp; Taux de réussite : <b>' + (st.taux === null ? '—' : String(st.taux).replace('.', ',') + ' %') + '</b>'
+        + ' &nbsp;·&nbsp; Moyenne de la classe : <b>' + (st.moy === null ? '—' : _ebFmt(st.moy)) + '</b> &nbsp;·&nbsp; Plus forte moyenne : <b>' + (st.max === null ? '—' : _ebFmt(st.max)) + '</b></div>'
+        + '<table style="width:100%;border-collapse:collapse"><thead><tr><th ' + th + '>N°</th><th style="border:1px solid #000;padding:3px 3px;background:#E8EEF7;font-size:10px;vertical-align:bottom;width:170px">Nom et prénoms<br><span style="font-weight:normal">matricule</span></th>' + tete
+        + '<th ' + th + '>Total points</th><th ' + th + '>Moyenne /20</th><th ' + th + '>Rang</th><th style="border:1px solid #000;padding:3px 3px;background:#E8EEF7;font-size:10px;vertical-align:bottom;width:70px">Résultat</th><th style="border:1px solid #000;padding:3px 3px;background:#E8EEF7;font-size:10px;vertical-align:bottom;width:70px">Mention</th></tr></thead><tbody>'
         + lignes + '</tbody></table>'
-        + '<div style="display:flex;justify-content:flex-end;margin-top:18px;font-size:13px"><div style="text-align:center">La Directrice<br><br><br>______________________</div></div></div>';
+        + '<div style="display:flex;justify-content:flex-end;margin-top:14px;font-size:12px"><div style="text-align:center">La Directrice<br><br><br>______________________</div></div></div>';
     });
     var titre = 'Examen blanc n°' + n + ' — résultats — ' + (classe || 'toutes les classes');
     w.document.open();
-    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + _ebEsc(titre) + '</title><style>body{font-family:Arial,sans-serif;margin:0;padding:10px;color:#000}tr{page-break-inside:avoid}@media print{.np{display:none!important}@page{size:A4 portrait;margin:10mm}}</style></head><body>'
-      + '<div class="np" style="background:#f5f5f5;padding:10px;border-bottom:3px solid #000;margin-bottom:10px"><button onclick="window.print()" style="background:#000;color:#fff;border:none;padding:9px 18px;font-weight:bold;border-radius:4px;margin-right:8px">🖨️ Imprimer</button><button onclick="window.close()" style="padding:9px 18px;border-radius:4px">Fermer</button> <span style="font-size:12px;margin-left:8px">' + Object.keys(parCl).length + ' classe(s), une page par classe</span></div>'
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + _ebEsc(titre) + '</title><style>body{font-family:Arial,sans-serif;margin:0;padding:8px;color:#000}tr{page-break-inside:avoid}thead{display:table-header-group}@media print{.np{display:none!important}@page{size:A4 landscape;margin:7mm}}</style></head><body>'
+      + '<div class="np" style="background:#f5f5f5;padding:10px;border-bottom:3px solid #000;margin-bottom:10px"><button onclick="window.print()" style="background:#000;color:#fff;border:none;padding:9px 18px;font-weight:bold;border-radius:4px;margin-right:8px">🖨️ Imprimer</button><button onclick="window.close()" style="padding:9px 18px;border-radius:4px">Fermer</button> <span style="font-size:12px;margin-left:8px">' + Object.keys(parCl).length + ' classe(s), une page par classe (A4 paysage)</span></div>'
       + pages.join('') + '</body></html>');
     w.document.close();
   } catch (e) {
