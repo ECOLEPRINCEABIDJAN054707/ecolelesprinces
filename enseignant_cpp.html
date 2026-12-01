@@ -5078,6 +5078,10 @@ function _carDessiner() {
     + '</div>';
   if (etat === 'SAISIE') h += '<div style="background:#ECEFF1;color:#455A64;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:11px;font-weight:600">🔒 Vous pouvez compléter les cases vides. Les notes déjà saisies se corrigent pendant la période de calcul' + (per.debut ? ' (du ' + esc(per.debut) + ' au ' + esc(per.fin) + ')' : '') + '.</div>';
   if (etat === 'VERROUILLE') h += '<div style="background:#FFEBEE;color:#C62828;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:11px;font-weight:600">🔐 Période verrouillée : plus aucune note ne peut être ajoutée.</div>';
+  // 01/12/2026 — période de calcul : toutes les notes se corrigent directement dans le carnet (motif obligatoire)
+  if (etat === 'CALCUL') h += '<div style="background:#E8F5E9;color:#2E7D32;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:11px;font-weight:600">✏️ Période de calcul des moyennes' + (per.fin ? ' jusqu\'au ' + esc(per.fin) : '') + ' : touchez une note pour la corriger, puis « Enregistrer ». Les cases corrigées passent en jaune.</div>'
+    + '<div style="margin-bottom:10px"><label class="label" style="font-size:11px">Motif des corrections</label><select class="select" id="carMotifCorr">'
+    + ['Erreur de saisie', 'Erreur de correction', 'Copie rattrapée', 'Réclamation de l\'élève acceptée', 'Calcul des moyennes'].map(m => '<option' + (m === (CARNET.motifCorr || '') ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></div>';
   h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px">'
     + '<thead><tr style="background:#1F4E79;color:#fff;font-size:10px"><th style="padding:6px 4px;text-align:left">Élève</th>'
     + [0, 1, 2, 3, 4, 5].map(q => '<th style="padding:6px 2px;' + (CARNET.actives[q] ? '' : 'opacity:.55') + '">' + _carLib(q) + '</th>').join('')
@@ -5088,6 +5092,8 @@ function _carDessiner() {
       + (e.ailleurs.length ? ' <span title="notes saisies en ' + esc(e.ailleurs.join(', ')) + '" style="font-size:9px;background:#FFF8E1;color:#E65100;border-radius:4px;padding:0 3px">saisie en ' + esc(e.ailleurs.join(', ')) + '</span>' : '') + '</td>';
     e.cases.forEach((c, q) => {
       if (c.conflit) h += '<td onclick="_carTrancher(' + i + ',' + q + ')" style="' + td + ';background:#FFE0B2;color:#E65100;font-weight:700;cursor:pointer;text-decoration:underline dotted" title="Touchez pour choisir la bonne note">' + c.conflit.map(esc).join(' | ') + '</td>';
+      else if (!_carVide(c.v) && etat === 'CALCUL') { const chg = !_carVide(c.saisie) && String(parseFloat(c.saisie)) !== String(parseFloat(c.v));
+        h += '<td style="' + td + '"><input type="number" min="0" max="20" step="0.25" inputmode="decimal" value="' + esc(_carVide(c.saisie) ? c.v : c.saisie) + '" oninput="_carSaisie(' + i + ',' + q + ',this.value);this.style.background=(this.value!==\'\'&&parseFloat(this.value)!==parseFloat(\'' + esc(c.v) + '\'))?\'#FFF59D\':\'#fff\'" style="width:38px;padding:3px 1px;border:1px solid #A5D6A7;border-radius:4px;text-align:center;font-size:11px;font-weight:600;background:' + (chg ? '#FFF59D' : '#fff') + '"></td>'; }
       else if (!_carVide(c.v)) h += '<td style="' + td + ';font-weight:600">' + esc(c.v) + '</td>';
       else if (saisiePossible) h += '<td style="' + td + ';background:' + (CARNET.actives[q] ? '#FFEBEE' : '#FAFAFA') + '"><input type="number" min="0" max="20" step="0.25" inputmode="decimal" value="' + esc(c.saisie) + '" oninput="_carSaisie(' + i + ',' + q + ',this.value)" style="width:38px;padding:3px 1px;border:1px solid #CFD8DC;border-radius:4px;font-size:11px;text-align:center"></td>';
       else h += '<td style="' + td + ';background:#FFEBEE">—</td>';
@@ -5107,7 +5113,7 @@ function _carDessiner() {
   h += '</tbody></table></div>';
   if (CARNET.horsListe && CARNET.horsListe.length) h += '<div style="margin-top:10px;font-size:11px;color:#E65100">⚠️ Élève(s) noté(s) dans cette classe mais absent(s) de la liste : ' + CARNET.horsListe.map(x => esc(x.nom || x.matricule)).join(', ') + ' — à signaler à la Direction.</div>';
   if (!CARNET.listeOfficielle) h += '<div style="margin-top:10px;font-size:11px;color:var(--red)">⚠️ Liste de la classe introuvable : prévenez la Direction.</div>';
-  if (saisiePossible) h += '<button class="btn btn-primary" id="btnCarnetEnregistrer" style="margin:14px 0" onclick="enregistrerCarnet()">💾 Enregistrer les notes ajoutées</button>';
+  if (saisiePossible) h += '<button class="btn btn-primary" id="btnCarnetEnregistrer" style="margin:14px 0" onclick="enregistrerCarnet()">💾 Enregistrer ' + (etat === 'CALCUL' ? 'les notes ajoutées et corrigées' : 'les notes ajoutées') + '</button>';
   h += '<button class="btn" style="margin:0 0 20px;width:100%" onclick="document.getElementById(\'carnetZone\').style.display=\'none\'">Fermer le carnet</button>';
   zone.innerHTML = h;
 }
@@ -5156,22 +5162,26 @@ function _carSaisie(i, q, val) {
 async function enregistrerCarnet() {
   if (!CARNET) return;
   const parCase = {}, erreurs = [];
+  const motifCorr = ((document.getElementById('carMotifCorr') || {}).value || '').trim(); CARNET.motifCorr = motifCorr;
+  let nbCorr = 0;
   CARNET.eleves.forEach(e => e.cases.forEach((c, q) => {
     if (_carVide(c.saisie)) return;
     const n = parseFloat(c.saisie);
+    if (!_carVide(c.v) && !isNaN(n) && n === parseFloat(c.v)) return;   // 01/12/2026 — note inchangée
+    if (!_carVide(c.v)) nbCorr++;
     if (isNaN(n) || n < 0 || n > 20) { erreurs.push(e.nom + ' ' + _carLib(q)); return; }
     (parCase[q] = parCase[q] || []).push({ matricule: e.matricule, nom: e.nom, note: n, statutAbsence: '', commentaire: '' });
   }));
   if (erreurs.length) { showToast('Note invalide (0 à 20) : ' + erreurs.slice(0, 3).join(', '), 'error'); return; }
   const cases = Object.keys(parCase);
-  if (!cases.length) { showToast('Aucune note ajoutée', 'error'); return; }
-  if (!confirm('Enregistrer ' + cases.reduce((s, q) => s + parCase[q].length, 0) + ' note(s) : ' + cases.map(q => _libEval(+q + 1) + ' (' + parCase[q].length + ')').join(', ') + ' ?')) return;
+  if (!cases.length) { showToast('Aucune note ajoutée ou corrigée', 'error'); return; }
+  if (!confirm('Enregistrer ' + cases.reduce((s, q) => s + parCase[q].length, 0) + ' note(s) : ' + cases.map(q => _libEval(+q + 1) + ' (' + parCase[q].length + ')').join(', ') + (nbCorr ? '\n' + nbCorr + ' correction(s) — motif : ' + motifCorr : '') + ' ?')) return;
   showLoader('Enregistrement des notes...');
   let ok = 0; const refus = [];
   for (const q of cases) {
     try {
       const r = await envoyerDonnees('NOTES', { date: formatDate(new Date()), dateRemise: '', classe: CARNET.classe, matiere: CARNET.matiere,
-        enseignant: user.nom, ecole: user.ecole, numeroDevoir: +q + 1, trimestre: CARNET.trimestre, motif: '', notes: parCase[q] });
+        enseignant: user.nom, ecole: user.ecole, numeroDevoir: +q + 1, trimestre: CARNET.trimestre, motif: nbCorr ? motifCorr : '', notes: parCase[q] });
       if (r && r.ok) { ok += r.nbNotes || 0; (r.refuses || []).forEach(x => refus.push(x)); }
       else refus.push(_libEval(+q + 1) + ' : ' + ((r && (r.message || r.error)) || 'refusé'));
     } catch (e) { refus.push(_libEval(+q + 1) + ' : réseau'); }
