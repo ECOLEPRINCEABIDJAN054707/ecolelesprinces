@@ -1447,7 +1447,44 @@ function bascSection(idSec,idArr,idDst,idSrc){var el=document.getElementById(idS
 // 29/11/2026 — base de l'année en cours (2026-2027) : un ancien élève est souvent rattaché à sa base 2025-2026 au login ;
 // les bulletins T1/T2/T3 et les notes du trimestre doivent toujours être lus dans la base de l'année en cours.
 function _baseAnneeActive(eleve){var info=(window.SHEETS_IDS_COMPLET||{})[eleve.sheetsId]||{};return window._sheetsId2026||info.base2026||eleve.sheetsId||CONFIG.SHEETS_ID;}
-async function dlBulletin(onglet,btn){var eleve=window._eleveActuel;if(!eleve)return;var orig=btn.innerHTML;var origBg=btn.style.background;btn.innerHTML="&#9203; Recherche...";btn.disabled=true;btn.style.background="#9E9E9E";try{var matClean=eleve.matricule.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");var sid=_baseAnneeActive(eleve);var url="https://sheets.googleapis.com/v4/spreadsheets/"+sid+"/values/"+encodeURIComponent(onglet+"!A1:F5000")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(res.status===400||res.status===404){btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},2000);return;}if(!res.ok)throw new Error("HTTP "+res.status);var data=await res.json();if(!data.values||data.values.length===0)throw new Error("Vide");var lien=null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var m=String(row[0]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==matClean)continue;for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.indexOf("https://drive.google.com")===0||v.indexOf("http")===0){lien=v;break;}}if(!lien){for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.length>=25&&v.indexOf("http")<0&&v.indexOf(" ")<0&&v.indexOf("@")<0){lien="https://drive.google.com/file/d/"+v+"/view";break;}}}break;}if(lien){window.open(lien,"_blank");btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;}else{btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}catch(e){btn.innerHTML="&#10060;<br>Erreur";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}
+// 01/12/2026 — BULLETINS DU 1er TRIMESTRE 2026-2027 (collège et lycée, toutes les écoles) :
+// le bulletin PDF publié par la Direction (onglet BULLETINS_T1_PDF) n'est ouvert que si le RESTE À PAYER 2026-2027
+// ne dépasse pas : affecté 1er cycle 12 000 F · affecté 2nd cycle 17 000 F · non affecté (tous niveaux) 50 000 F.
+var BULT1_SEUILS = { AFF1: 12000, AFF2: 17000, NAFF: 50000 };
+function _bulT1Niv(c) { var t = String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ''); if (/^[3-6]EME/.test(t)) return 1; if (/^(2NDE|2ND|SECONDE|1ERE|1RE|PREMIERE|TLE|TERM)/.test(t)) return 2; return 0; }
+async function _bulT1Acces(eleve, sid) {
+  // reste à payer et statut AFF/NAFF lus en direct dans la SYNTHESE de l'année en cours
+  var url = "https://sheets.googleapis.com/v4/spreadsheets/" + sid + "/values/" + encodeURIComponent("SYNTHESE!A2:AB6000") + "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
+  var res = await pssFetch(url); if (!res.ok) return { ok: true };   // lecture impossible : on ne bloque pas
+  var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i]; if (String(r[1] || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') !== mat) continue;
+    var cycle = _bulT1Niv(r[0] || window._classe2026 || eleve.classe); if (!cycle) return { ok: true };   // primaire / autres : règle non concernée
+    var reste = parseFloat(String(r[5] == null ? '0' : r[5]).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0;
+    var st = String(r[27] || '').trim().toUpperCase();
+    var naff = st === 'NAFF' || /NON\s*AFF/.test(st);   // statut inconnu → règle des affectés (la plus stricte)
+    var seuil = naff ? BULT1_SEUILS.NAFF : (cycle === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2);
+    return { ok: reste <= seuil, reste: reste, seuil: seuil, naff: naff, cycle: cycle };
+  }
+  return { ok: true };
+}
+function _bulT1Refus(a) {
+  var f = function (x) { return Math.round(x).toLocaleString('fr-FR'); };
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  box.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px;text-align:center;font-family:Arial">'
+    + '<div style="font-size:38px">&#128274;</div><div style="font-weight:800;color:#C62828;font-size:16px;margin:6px 0">Bulletin du 1er trimestre</div>'
+    + '<p style="font-size:14px;color:#37474F;line-height:1.5">Le bulletin sera disponible dès que le reste à payer de la scolarité 2026-2027 ne dépassera pas <b>' + f(a.seuil) + ' F</b>'
+    + ' (' + (a.naff ? 'élève non affecté' : 'élève affecté, ' + (a.cycle === 1 ? '1er cycle' : '2nd cycle')) + ').</p>'
+    + '<p style="font-size:14px;margin:8px 0">Reste à payer actuel : <b style="color:#C62828">' + f(a.reste) + ' F</b><br>Montant à régler pour débloquer : <b style="color:#1B5E20">' + f(a.reste - a.seuil) + ' F</b></p>'
+    + '<p style="font-size:12px;color:#78909C">Paiement par Wave, Orange Money ou à la comptabilité. L\'accès s\'ouvre automatiquement après la mise à jour du paiement.</p>'
+    + '<button style="margin-top:10px;padding:10px 22px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:14px">J\'ai compris</button></div>';
+  box.querySelector('button').onclick = function () { box.remove(); };
+  box.onclick = function (e) { if (e.target === box) box.remove(); };
+  document.body.appendChild(box);
+}
+async function dlBulletin(onglet,btn){var eleve=window._eleveActuel;if(!eleve)return;var orig=btn.innerHTML;var origBg=btn.style.background;btn.innerHTML="&#9203; Recherche...";btn.disabled=true;btn.style.background="#9E9E9E";try{var matClean=eleve.matricule.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");var sid=_baseAnneeActive(eleve);
+if(onglet==="BULLETINS_T1"){var acc=await _bulT1Acces(eleve,sid);if(!acc.ok){_bulT1Refus(acc);btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;return;}onglet="BULLETINS_T1_PDF";}var url="https://sheets.googleapis.com/v4/spreadsheets/"+sid+"/values/"+encodeURIComponent(onglet+"!A1:F5000")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(res.status===400||res.status===404){btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},2000);return;}if(!res.ok)throw new Error("HTTP "+res.status);var data=await res.json();if(!data.values||data.values.length===0)throw new Error("Vide");var lien=null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var m=String(row[0]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==matClean)continue;for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.indexOf("https://drive.google.com")===0||v.indexOf("http")===0){lien=v;break;}}if(!lien){for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.length>=25&&v.indexOf("http")<0&&v.indexOf(" ")<0&&v.indexOf("@")<0){lien="https://drive.google.com/file/d/"+v+"/view";break;}}}break;}if(lien){window.open(lien,"_blank");btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;}else{btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}catch(e){btn.innerHTML="&#10060;<br>Erreur";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}
 
 var EDT_HORAIRES=[{type:"cours",h:"07h45 - 08h55"},{type:"cours",h:"08h55 - 09h50"},{type:"pause",h:"&#9208; Recreation  09h50 - 10h10"},{type:"cours",h:"10h10 - 11h05"},{type:"cours",h:"11h05 - 12h00"},{type:"pause",h:"&#127860; Dejeuner  12h00 - 13h05"},{type:"cours",h:"13h05 - 14h00"},{type:"cours",h:"14h00 - 14h55"},{type:"cours",h:"14h55 - 15h50"},{type:"cours",h:"15h50 - 16h45"},{type:"cours",h:"16h45 - 17h40"}];
 
