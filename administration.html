@@ -20397,7 +20397,7 @@ function _mxPreparer(cl, d, ec, et) {
   d.moy.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[6] || ''); var m = String(r[0] || '').trim().toUpperCase(); if (k && idx[m] && r[3] !== '' && r[3] != null) (publie[m] = publie[m] || {})[k] = { v: r[3], par: r[4] }; });
   d.notes.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[3] || ''); var m = String(r[0] || '').trim().toUpperCase(); var x = parseFloat(String(r[10]).replace(',', '.')); if (k && idx[m] && !isNaN(x)) (calcule[m] = calcule[m] || {})[k] = x; });
   ordre.sort(function (a, b) { return mats[a].nom.localeCompare(mats[b].nom, 'fr'); });
-  return { classe: cl, etab: et, niv: niv, hors: hors, eleves: eleves, mats: ordre.map(function (k) { return mats[k]; }), publie: publie, calcule: calcule };
+  return { classe: cl, etab: et, niv: niv, cleCoef: _mxCleCoef(cl, niv), hors: hors, eleves: eleves, mats: ordre.map(function (k) { return mats[k]; }), publie: publie, calcule: calcule };
 }
 async function mxCharger() {
   var zone = document.getElementById('mxZone'), cl = (document.getElementById('mxClasse') || {}).value;
@@ -20452,7 +20452,7 @@ async function mxExporter(etab) {
     });
     // moyenne générale et rang par classe (toute la classe, tous établissements confondus)
     tous.forEach(function (e) {
-      var s = 0, c = 0; Object.keys(e.p).forEach(function (k) { var co = _cbCoef(e.niv, mats[k].f); s += e.p[k] * co; c += co; });
+      var s = 0, c = 0; Object.keys(e.p).forEach(function (k) { var co = _cbCoef(_mxCleCoef(e.classe, e.niv), mats[k].f); s += e.p[k] * co; c += co; });
       e.mg = c ? Math.round(s / c * 100) / 100 : null;
     });
     var parCl = {}; tous.forEach(function (e) { if (!e.hors && e.mg !== null) (parCl[e.ecole + '|' + e.classe] = parCl[e.ecole + '|' + e.classe] || []).push(e); });
@@ -20496,8 +20496,26 @@ var MX_COEFS = {
   '6EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
   '5EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
   '4EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
-  '3EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 }
+  '3EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
+  // 01/12/2026 — 2nd cycle : coefficients des bulletins 2025-2026 de CPP Les Princes (2NDE A-2 et 2NDE C-3)
+  '2NDE A': { FR: 4, ANG: 3, LV2: 3, HG: 3, MATH: 3, PC: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
+  '2NDE C': { FR: 3, ANG: 3, LV2: 1, HG: 2, MATH: 5, PC: 4, SVT: 2, EPS: 1, CONDUITE: 1 },
+  // 01/12/2026 — 1ère : bulletins 2025-2026 (1ÈRE A2-2, 1ÈRE C EX1, 1ÈRE D-2)
+  '1ERE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 2, SVT: 1, EPS: 1, CONDUITE: 1 },
+  '1ERE C': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 },
+  '1ERE D': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
+  // 01/12/2026 — Terminales : bulletins 2025-2026 (TLE A2-3, TLE D-4) ; TLE C = grille de 1ERE C
+  'TLE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 5, MATH: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
+  'TLE D': { FR: 3, ANG: 1, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
+  'TLE C': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 }   // = 1ERE C (décision du 01/12/2026)
 };
+// Grille à utiliser pour une classe : « 2NDE C2 » → '2NDE C', « 2NDE A2 1 » → '2NDE A' ; sinon le niveau
+function _mxCleCoef(classe, niv) {
+  var t = String(classe || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  var m = /^(2NDE|1ERE|TLE)\s*-?\s*([ACDE])/.exec(t), n = niv || _mxNiv(classe);
+  if (m && MX_COEFS[n + ' ' + m[2]]) return n + ' ' + m[2];
+  return n;
+}
 function _mxFamille(k) {
   if (/^COMP/.test(k)) return 'CF';
   if (/^ORTH/.test(k)) return 'OG';
@@ -20511,12 +20529,14 @@ function _mxFamille(k) {
   if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return 'EDHC';
   if (/^ESPAGNOL|^ALLEMAND|^LV2|^ARABE/.test(k)) return 'LV2';
   if (/^EPS$|^EDUCATIONPHYSIQUE/.test(k)) return 'EPS';
+  if (/^PHILO/.test(k)) return 'PHILO';
+  if (/^CONDUITE/.test(k)) return 'CONDUITE';
   return '';
 }
 function _mxCoefGrille(niv, k) { var g = MX_COEFS[niv], f = _mxFamille(k); return g && f && g[f] != null ? g[f] : 1; }
 function _mxCoef(k) {
   try { var v = parseFloat(localStorage.getItem('pss_coef2_' + window._MXC.niv + '|' + k)); if (!isNaN(v)) return v; } catch (e) {}
-  return _mxCoefGrille(window._MXC.niv, k);
+  return _mxCoefGrille(window._MXC.cleCoef || window._MXC.niv, k);
 }
 function mxCoef(inp) { try { localStorage.setItem('pss_coef2_' + window._MXC.niv + '|' + inp.dataset.k, String(inp.value).replace(',', '.')); } catch (e) {} mxRecalculer(); }
 function _mxDessiner() {
@@ -24596,7 +24616,7 @@ function _cbCalculer(ec, cl, et) {
     if (r[4]) prof[f.k] = String(r[4]).trim();
     if (e && v !== null) e.p[f.k] = v;
   });
-  var M = Object.keys(mats).map(function (k) { var f = mats[k]; return { k: k, f: f.f, lib: f.lib, coef: _cbCoef(niv, f.f) }; })
+  var M = Object.keys(mats).map(function (k) { var f = mats[k]; return { k: k, f: f.f, lib: f.lib, coef: _cbCoef(typeof _mxCleCoef === 'function' ? _mxCleCoef(cl, niv) : niv, f.f) }; })
     .sort(function (a, b) { var o = BULM_ORDRE, x = o.indexOf(a.k), y = o.indexOf(b.k); return (x < 0 ? 50 : x) - (y < 0 ? 50 : y); });
   eleves.forEach(function (e) {
     var tc = 0, tp = 0, pc = 0, pp = 0, cm = calc[e.mat] || {}; e.man = []; e.manProv = [];
