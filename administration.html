@@ -757,6 +757,7 @@ table tr:nth-child(even){background:#F8FAFD}
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select id="dirEBNum" onchange="chargerExamenBlanc('dir')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em"><option value="1">Examen blanc n°1</option><option value="2">Examen blanc n°2</option><option value="3">Examen blanc n°3</option><option value="4">Examen blanc n°4</option></select>
+      <button onclick="imprimerExamenBlanc('dir','')" style="padding:7px 12px;background:#fff;color:var(--bleu);border:1.5px solid var(--bleu);border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer les résultats (toutes les classes)</button>
       <button onclick="chargerExamenBlanc('dir', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
     <div id="dirEBZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Chargement…</p></div>
@@ -3377,6 +3378,7 @@ async function sauvegarderPersonnelDir(idx) {
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select id="comEBNum" onchange="chargerExamenBlanc('com')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em"><option value="1">Examen blanc n°1</option><option value="2">Examen blanc n°2</option><option value="3">Examen blanc n°3</option><option value="4">Examen blanc n°4</option></select>
+      <button onclick="imprimerExamenBlanc('com','')" style="padding:7px 12px;background:#fff;color:var(--bleu);border:1.5px solid var(--bleu);border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer les résultats (toutes les classes)</button>
       <button onclick="chargerExamenBlanc('com', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
     <div id="comEBZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Chargement…</p></div>
@@ -4428,6 +4430,7 @@ async function attribuerMatriculeCom() {
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select id="eduEBNum" onchange="chargerExamenBlanc('edu')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em"><option value="1">Examen blanc n°1</option><option value="2">Examen blanc n°2</option><option value="3">Examen blanc n°3</option><option value="4">Examen blanc n°4</option></select>
+      <button onclick="imprimerExamenBlanc('edu','')" style="padding:7px 12px;background:#fff;color:var(--bleu);border:1.5px solid var(--bleu);border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer les résultats (toutes les classes)</button>
       <button onclick="chargerExamenBlanc('edu', true)" style="padding:7px 12px;background:var(--bleu);color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
     <div id="eduEBZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Chargement…</p></div>
@@ -6883,7 +6886,8 @@ function afficherAttente(lignes,mois){
   const sansCahier=st==='EN COURS'&&toDate(row[0])!==aujStr;   // appel fait, cahier jamais publié (jours précédents)
   const aIdentifier=st==='INCOMPLET'&&String(row[4]||'').trim()==='';   // appel sans prof : le directeur l'identifie
   const voirDirection=st==='VOIR DIRECTION';   // 07/10/2026 : cours renvoyé à la Direction par le serveur (aucune heure acquise d'office) — le Directeur doit le voir et le traiter
-  return (st==='EN ATTENTE'||voirDirection||sansCahier||aIdentifier)&&mr===mois&&!estPrimaire&&(String(row[4]||'').trim()!==''||aIdentifier);
+  // 30/11/2026 — les cours à décider s'affichent QUELLE QUE SOIT la période choisie (un cours de novembre resté en attente doit rester visible en décembre)
+  return (st==='EN ATTENTE'||voirDirection||sansCahier||aIdentifier)&&!!mr&&!estPrimaire&&(String(row[4]||'').trim()!==''||aIdentifier);
 });
   // 12/11/2026 — classes regroupées : un créneau (même prof, même jour, même créneau EDT) n'est présenté et payé qu'une fois
   const _cle=row=>{const p=String(row[4]||'').trim().toUpperCase(),d=String(row[12]||'').trim(),f=String(row[13]||'').trim();return p&&d&&f?p+'|'+toDate(row[0])+'|'+d+'-'+f:'';};
@@ -20050,7 +20054,8 @@ async function chargerExamenBlanc(pfx, force) {
           }).join('');
       }
       if (c.res.length) {
-        h += '<div style="font-weight:700;color:var(--bleu);margin:10px 0 4px">Résultats</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.95em">'
+        h += '<div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px"><b style="color:var(--bleu)">Résultats</b>' + '<button onclick="event.stopPropagation();imprimerExamenBlanc(\'' + pfx + '\',\'' + _ebEsc(cl).replace(/'/g, '\\\'') + '\')" style="padding:4px 10px;background:#fff;color:var(--bleu);border:1.5px solid var(--bleu);border-radius:6px;font-size:0.9em;cursor:pointer">🖨️ Imprimer cette classe</button></div>';
+        h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.95em">'
           + '<tr style="background:#F1F5F9"><th style="text-align:left;padding:4px">Rang</th><th style="text-align:left;padding:4px">Élève</th><th style="padding:4px">Moyenne</th><th style="text-align:left;padding:4px">Résultat</th></tr>'
           + c.res.map(function (r) {
             var coul = r[8] === 'ADMIS' ? '#2E7D32' : ((r[8] === 'NON ADMIS' || r[8] === 'REFUSÉ') ? '#C62828' : '#E65100');
@@ -20065,6 +20070,56 @@ async function chargerExamenBlanc(pfx, force) {
     zone.innerHTML = h;
   } catch (e) {
     zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">Impossible de charger l\'examen blanc : ' + _ebEsc(e.message) + '</p>';
+  }
+}
+
+// ── 01/12/2026 — Impression des résultats de l'examen blanc, classe par classe (rang, moyenne, résultat, mention) ──
+// Directeur et Comptable : toute l'école. Éducateur : ses classes. classe = '' → toutes les classes (une page par classe).
+async function imprimerExamenBlanc(pfx, classe) {
+  if (!currentStaff) return;
+  var n = (document.getElementById(pfx + 'EBNum') || {}).value || '1';
+  var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+  w.document.write('<p style="font-family:Arial;padding:20px">⏳ Préparation des résultats…</p>');
+  try {
+    var d = await _ebDonneesEcole(currentStaff.ecole, n);
+    if (!d) throw new Error('base de l\'école introuvable');
+    var res = d.resultats.filter(function (r) { return String(r[0] || '').trim() && String(r[2] || '').trim(); });
+    if (pfx === 'edu') { var mes = (currentStaff.classes || []).map(_ebNorm); res = res.filter(function (r) { return mes.indexOf(_ebNorm(r[2])) >= 0; }); }
+    if (classe) res = res.filter(function (r) { return _ebNorm(r[2]) === _ebNorm(classe); });
+    if (!res.length) { w.document.body.innerHTML = '<p style="font-family:Arial;padding:20px">Aucun résultat à imprimer pour l\'examen blanc n°' + n + '.</p>'; return; }
+    var parCl = {}; res.forEach(function (r) { (parCl[r[2]] = parCl[r[2]] || []).push(r); });
+    var rangNum = function (r) { var x = parseInt(String(r[6] || '').replace(/\D/g, ''), 10); return isNaN(x) ? 9999 : x; };
+    var ecoleLib = (typeof ECOLE_LABELS !== 'undefined' && ECOLE_LABELS[currentStaff.ecole]) || currentStaff.ecole || '';
+    var dateTxt = new Date().toLocaleDateString('fr-FR');
+    var th = 'style="border:1px solid #000;padding:4px 5px;background:#E8EEF7;font-size:12px"', td = 'style="border:1px solid #000;padding:3px 5px;font-size:12.5px"';
+    var pages = Object.keys(parCl).sort().map(function (cl, k) {
+      var L = parCl[cl].slice().sort(function (a, b) { return rangNum(a) - rangNum(b) || String(a[1]).localeCompare(String(b[1])); });
+      var st = _ebStats(L);
+      var lignes = L.map(function (r, i) {
+        var resu = r[8] === 'NON ADMIS' ? 'REFUSÉ' : (r[8] || '');
+        return '<tr><td ' + td + ' align="center">' + (i + 1) + '</td><td ' + td + ' align="center"><b>' + _ebEsc(r[6] || '—') + '</b></td><td ' + td + '>' + _ebEsc(r[0]) + '</td><td ' + td + '><b>' + _ebEsc(r[1]) + '</b></td>'
+          + '<td ' + td + ' align="center"><b>' + (r[5] !== '' && r[5] != null ? _ebFmt(r[5]) : '—') + '</b></td><td ' + td + '>' + _ebEsc(resu) + (r[8] === 'INCOMPLET' && r[12] ? ' <span style="font-size:11px">(manque : ' + _ebEsc(r[12]) + ')</span>' : '') + '</td><td ' + td + '>' + _ebEsc(r[9] || '') + '</td></tr>';
+      }).join('');
+      return '<div style="' + (k ? 'page-break-before:always;' : '') + '">'
+        + '<div style="text-align:center;margin-bottom:6px"><div style="font-size:15px;font-weight:bold">' + _ebEsc(ecoleLib) + '</div>'
+        + '<div style="font-size:16px;font-weight:bold;margin-top:4px">RÉSULTATS DE L\'EXAMEN BLANC N°' + n + ' — ' + _ebEsc(cl) + '</div>'
+        + '<div style="font-size:12px;margin-top:3px">Année scolaire 2026-2027 — édité le ' + dateTxt + '</div></div>'
+        + '<table style="border-collapse:collapse;margin:6px 0 8px;font-size:12px"><tr>'
+        + '<td style="padding:2px 12px 2px 0">Candidats : <b>' + st.cand + '</b></td><td style="padding:2px 12px">Notes complètes : <b>' + st.compl + '</b></td>'
+        + '<td style="padding:2px 12px">Admis : <b>' + st.admis + '</b></td><td style="padding:2px 12px">Taux de réussite : <b>' + (st.taux === null ? '—' : String(st.taux).replace('.', ',') + ' %') + '</b></td>'
+        + '<td style="padding:2px 12px">Moyenne de la classe : <b>' + (st.moy === null ? '—' : _ebFmt(st.moy)) + '</b></td><td style="padding:2px 0 2px 12px">Plus forte moyenne : <b>' + (st.max === null ? '—' : _ebFmt(st.max)) + '</b></td></tr></table>'
+        + '<table style="width:100%;border-collapse:collapse"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Rang</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th><th ' + th + '>Moyenne /20</th><th ' + th + '>Résultat</th><th ' + th + '>Mention</th></tr></thead><tbody>'
+        + lignes + '</tbody></table>'
+        + '<div style="display:flex;justify-content:flex-end;margin-top:18px;font-size:13px"><div style="text-align:center">La Directrice<br><br><br>______________________</div></div></div>';
+    });
+    var titre = 'Examen blanc n°' + n + ' — résultats — ' + (classe || 'toutes les classes');
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + _ebEsc(titre) + '</title><style>body{font-family:Arial,sans-serif;margin:0;padding:10px;color:#000}tr{page-break-inside:avoid}@media print{.np{display:none!important}@page{size:A4 portrait;margin:10mm}}</style></head><body>'
+      + '<div class="np" style="background:#f5f5f5;padding:10px;border-bottom:3px solid #000;margin-bottom:10px"><button onclick="window.print()" style="background:#000;color:#fff;border:none;padding:9px 18px;font-weight:bold;border-radius:4px;margin-right:8px">🖨️ Imprimer</button><button onclick="window.close()" style="padding:9px 18px;border-radius:4px">Fermer</button> <span style="font-size:12px;margin-left:8px">' + Object.keys(parCl).length + ' classe(s), une page par classe</span></div>'
+      + pages.join('') + '</body></html>');
+    w.document.close();
+  } catch (e) {
+    try { w.document.body.innerHTML = '<p style="font-family:Arial;padding:20px;color:#C62828">Impossible de préparer l\'impression : ' + _ebEsc(e.message) + '</p>'; } catch (x) {}
   }
 }
 
