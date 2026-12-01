@@ -769,7 +769,7 @@ table tr:nth-child(even){background:#F8FAFD}
   </div>
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <select id="mxEtab" onchange="mxOuvrir()" style="padding:7px;border:2px solid #1F4E79;border-radius:8px;font-size:0.85em;font-weight:700;color:#1F4E79"><option value="PSS">📋 Liste PSS — classe entière</option><option value="PRINCES">🏫 CPP Les Princes 1 (054707)</option><option value="PRINCES 2">🏫 CPP Les Princes 2 (240127)</option></select>
+      <select id="mxEtab" onchange="mxOuvrir()" style="padding:7px;border:2px solid #1F4E79;border-radius:8px;font-size:0.85em;font-weight:700;color:#1F4E79"><option value="PSS">📋 Liste PSS — classe entière</option><option value="PRINCES">🏫 CPP Les Princes 1 (054707)</option><option value="PRINCES 2">🏫 CPP Les Princes 2 (240127)</option><option value="AUTRES">📋 Anyama + Dabou (liste 054707)</option></select>
       <select id="mxClasse" onchange="mxCharger()" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Choisir une classe —</option></select>
       <button onclick="mxExporter('PRINCES')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Export MENA 054707 (Princes + Anyama + Dabou + absents PSS)</button>
       <button onclick="mxExporter('PRINCES 2')" style="padding:7px 12px;background:#fff;color:#6A1B9A;border:1.5px solid #6A1B9A;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Export MENA 240127 (Princes 2)</button>
@@ -20283,7 +20283,7 @@ async function _mxLire(sheetsId, plage) {
   return d.values || [];
 }
 function _mxEtab() { return (document.getElementById('mxEtab') || {}).value || 'PSS'; }
-function _mxLibEtab(et) { return et === 'PSS' ? 'Liste PSS (classe entière)' : et === 'PRINCES 2' ? 'CPP Les Princes 2 (240127)' : 'CPP Les Princes 1 (054707)'; }
+function _mxLibEtab(et) { return et === 'AUTRES' ? 'Anyama + Dabou (liste 054707)' : et === 'PSS' ? 'Liste PSS (classe entière)' : et === 'PRINCES 2' ? 'CPP Les Princes 2 (240127)' : 'CPP Les Princes 1 (054707)'; }
 // 01/12/2026 — deux écoles sur le même site : PRINCES 1 (054707) et PRINCES 2 (240127), chacune avec ses classes,
 // son effectif et ses statistiques ; en bas, les élèves inscrits en ligne (liste d'affectation MENA) absents de PSS.
 async function mxOuvrir(force) {
@@ -20302,15 +20302,20 @@ async function mxOuvrir(force) {
         classes[c] = (classes[c] || 0) + 1; parNiv[n] = (parNiv[n] || 0) + 1;
       });
     }
+    if (et === 'AUTRES') MX.conf.forEach(function (r) {   // 01/12/2026 — élèves 054707 d'Anyama et de Dabou, classe par classe
+      var e = String(r[3] || '').trim(); if (e === ec || (r[8] || 'PRINCES') !== 'PRINCES' || /HORS CLASSE/.test(r[4])) return;
+      var k = e + '||' + String(r[4] || '').trim(); classes[k] = (classes[k] || 0) + 1; var n = _mxNiv(r[4]) || _mxNiv(r[2]); parNiv[n] = (parNiv[n] || 0) + 1;
+    });
     MX.conf.forEach(function (r) {
-      if (et === 'PSS') return;
+      if (et === 'PSS' || et === 'AUTRES') return;
       if (String(r[3]) !== ec || (r[8] || 'PRINCES') !== et) return;
       if (et === 'PRINCES 2' && r[9]) { var cJ = String(r[9]).trim(); classes[cJ] = (classes[cJ] || 0) + 1; var nJ = _mxNiv(cJ); parNiv[nJ] = (parNiv[nJ] || 0) + 1; return; }   // 01/12/2026 — classes MENA de Princes 2
       if (/HORS CLASSE/.test(r[4])) { hors.push(r); horsCl[r[4]] = (horsCl[r[4]] || 0) + 1; return; }
       classes[r[4]] = (classes[r[4]] || 0) + 1;
       var n = _mxNiv(r[4]); parNiv[n] = (parNiv[n] || 0) + 1;
     });
-    var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
+    var nivK = function (c) { return _mxNiv(String(c).split('||').pop()); };
+    var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(nivK(a)) - MX_NIV.indexOf(nivK(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
     var eff = liste.reduce(function (s, c) { return s + classes[c]; }, 0);
     var res = document.getElementById('mxEcoleResume');
     if (res) res.innerHTML = '<div style="background:#1F4E79;color:#fff;border-radius:8px;padding:10px 12px;margin:4px 0 8px;font-size:0.82em">'
@@ -20319,14 +20324,14 @@ async function mxOuvrir(force) {
     var garde = sel.value;
     // 01/12/2026 — par niveau : les classes, puis À LA SUITE les inscrits MENA absents de PSS de ce niveau
     var options = MX_NIV.map(function (n) {
-      var cl = liste.filter(function (c) { return _mxNiv(c) === n; }), hz = Object.keys(horsCl).filter(function (c) { return _mxNiv(c) === n; });
+      var cl = liste.filter(function (c) { return nivK(c) === n; }), hz = Object.keys(horsCl).filter(function (c) { return _mxNiv(c) === n; });
       if (!cl.length && !hz.length) return '';
-      return '<optgroup label="' + n + '">' + cl.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(c) + ' (' + classes[c] + ')</option>'; }).join('')
+      return '<optgroup label="' + n + '">' + cl.map(function (c) { var p = String(c).split('||'); return '<option value="' + _ebEsc(c) + '">' + _ebEsc(p.length > 1 ? p[1] + ' — ' + p[0].replace(/^CPP /, '') : c) + ' (' + classes[c] + ')</option>'; }).join('')
         + hz.map(function (c) { return '<option value="' + _ebEsc(c) + '" style="color:#E65100">⚠️ ' + n + ' — inscrits MENA absents de PSS (' + horsCl[c] + ')</option>'; }).join('') + '</optgroup>';
     }).join('');
     sel.innerHTML = '<option value="">— Choisir une classe (' + liste.length + ') —</option>' + options;
     classes = Object.assign({}, classes, horsCl);
-    if (et === 'PSS') { var zA = document.getElementById('mxAbsZone'); if (zA) zA.innerHTML = ''; } else _mxAbsents(hors, et);
+    if (et === 'PSS' || et === 'AUTRES') { var zA = document.getElementById('mxAbsZone'); if (zA) zA.innerHTML = ''; } else _mxAbsents(hors, et);
     if (garde && classes[garde]) { sel.value = garde; mxCharger(); }
     else zone.innerHTML = liste.length ? '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Choisissez une classe de ' + _ebEsc(_mxLibEtab(et)) + '.</p>'
       : '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">Aucune classe : la liste de conformité n\'est pas encore dans la base (onglet CONFORMITE_MENA) — lancez BT1_CONFORMITE_DANS_BASE.</p>';
@@ -20399,8 +20404,13 @@ async function mxCharger() {
   if (!zone || !cl) return;
   zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement des moyennes de ' + _ebEsc(cl) + '…</p>';
   try {
-    var d = await _mxDonneesEcole(currentStaff.ecole);
-    window._MXC = _mxPreparer(cl, d, currentStaff.ecole, _mxEtab());
+    if (_mxEtab() === 'AUTRES') {   // 01/12/2026 — classe d'Anyama ou de Dabou : moyennes lues (et enregistrées) dans la base de l'école
+      var p = cl.split('||'), dA = await _mxDonneesEcole(p[0]);
+      window._MXC = _mxPreparer(p[1], dA, p[0], 'PRINCES'); window._MXC.ecSrc = p[0];
+    } else {
+      var d = await _mxDonneesEcole(currentStaff.ecole);
+      window._MXC = _mxPreparer(cl, d, currentStaff.ecole, _mxEtab());
+    }
     _mxDessiner();
   } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
 }
@@ -20625,7 +20635,7 @@ async function mxEnregistrer() {
   var ok = 0, refus = [];
   for (var i = 0; i < mats.length; i++) {
     var m = mats[i], pm = m.split('\u0001');
-    var payload = { type: 'MOYENNES', ecole: currentStaff.ecole || '', trimestre: 'NOTES_T1', classe: pm[1], matiere: pm[0],
+    var payload = { type: 'MOYENNES', ecole: C.ecSrc ? ({ 'CPP DABOU': 'DABOU' }[C.ecSrc] || C.ecSrc) : (currentStaff.ecole || ''), trimestre: 'NOTES_T1', classe: pm[1], matiere: pm[0],
                     enseignant: 'DIRECTION ' + c.matricule, date: new Date().toLocaleDateString('fr-FR'), moyennes: parMat[m] };
     if (msg) msg.innerHTML = '⏳ ' + _ebEsc(pm[0] + ' — ' + pm[1]) + ' (' + (i + 1) + '/' + mats.length + ')…';
     var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
@@ -20634,7 +20644,7 @@ async function mxEnregistrer() {
   if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les moyennes modifiées'; }
   if (msg) msg.innerHTML = '<span style="color:#2E7D32;font-weight:700">✅ ' + ok + ' moyenne(s) enregistrée(s).</span>' + (refus.length ? '<br><span style="color:#C62828">' + refus.map(_ebEsc).join('<br>') + '</span>' : '');
   showToast(refus.length ? '⚠️ ' + ok + ' moyenne(s), ' + refus.length + ' refus' : '✅ ' + ok + ' moyenne(s) enregistrée(s)', refus.length ? 'error' : 'success');
-  if (ok) { delete MX.cache[currentStaff.ecole]; setTimeout(mxCharger, 1200); }
+  if (ok) { delete MX.cache[C.ecSrc || currentStaff.ecole]; setTimeout(mxCharger, 1200); }
 }
 // En-tête, statistiques et tableau de la matrice (commun à l'export Excel et à l'export PDF)
 function _mxTableExport(pourExcel) {
