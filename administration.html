@@ -771,8 +771,8 @@ table tr:nth-child(even){background:#F8FAFD}
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select id="mxEtab" onchange="mxOuvrir()" style="padding:7px;border:2px solid #1F4E79;border-radius:8px;font-size:0.85em;font-weight:700;color:#1F4E79"><option value="PRINCES">🏫 CPP Les Princes 1 (054707)</option><option value="PRINCES 2">🏫 CPP Les Princes 2 (240127)</option></select>
       <select id="mxClasse" onchange="mxCharger()" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Choisir une classe —</option></select>
-      <button onclick="mxExporter('PRINCES')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Moyennes CPP Les Princes (054707)</button>
-      <button onclick="mxExporter('PRINCES 2')" style="padding:7px 12px;background:#fff;color:#6A1B9A;border:1.5px solid #6A1B9A;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Moyennes CPP Les Princes 2 (240127)</button>
+      <button onclick="mxExporter('PRINCES')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Export MENA 054707 (Princes + Anyama + Dabou + absents PSS)</button>
+      <button onclick="mxExporter('PRINCES 2')" style="padding:7px 12px;background:#fff;color:#6A1B9A;border:1.5px solid #6A1B9A;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Export MENA 240127 (Princes 2)</button>
       <button onclick="mxOuvrir(true)" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
     <div id="mxEcoleResume" style="padding:0 14px"></div>
@@ -20386,59 +20386,73 @@ async function mxCharger() {
 // sont deux écoles différentes sur le même site : élèves mélangés dans les classes, mais un fichier séparé pour chaque
 // établissement au moment de l'import des moyennes. Une ligne par élève et par matière (toutes les classes de l'école).
 async function mxExporter(etab) {
-  // 01/12/2026 — EXPORT DES MOYENNES PAR ÉTABLISSEMENT (document pour la MENA, sans aucune précision interne)
-  // Présentation horizontale : UNE LIGNE PAR ÉLÈVE, les matières en colonnes ; un tableau par niveau (6EME → TLE),
-  // élèves rangés par classe puis par nom ; moyenne générale avec les coefficients de la grille.
+  // 01/12/2026 — EXPORT MENA EN UN SEUL BLOC (document pour la MENA, sans aucune précision interne)
+  // Tous les élèves de la liste de conformité de l'établissement (054707 ou 240127) : élèves de CPP LES PRINCES,
+  // de CPP ANYAMA et de CPP DABOU, plus les inscrits MENA absents de PSS (sans moyenne, classe = niveau).
+  // Une ligne par élève, matières en colonnes ; moyennes PUBLIÉES (celles du bulletin) ; moyenne générale avec les
+  // coefficients ; rang sur toute la classe (Princes 1 + Princes 2 ensemble).
   if (!currentStaff) return;
   var code = etab === 'PRINCES 2' ? '240127' : '054707', lib = etab === 'PRINCES 2' ? 'CPP LES PRINCES 2' : 'CPP LES PRINCES';
-  showToast('⏳ Préparation des moyennes de ' + lib + '…', '');
+  showToast('⏳ Préparation de l\'export MENA ' + code + ' (Princes, Anyama, Dabou)…', '');
   try {
     if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
-    var ec = currentStaff.ecole, d = await _mxDonneesEcole(ec), classes = {};
-    MX.conf.forEach(function (r) { if (String(r[3]) === ec && (r[8] || 'PRINCES') === etab) classes[r[4]] = 1; });
-    var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || (/HORS/.test(a) - /HORS/.test(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
-    var parNiv = {}, nbEl = 0, manque = 0;
-    liste.forEach(function (cl) {
-      var C = _mxPreparer(cl, d, ec, etab), N = parNiv[C.niv] = parNiv[C.niv] || { mats: {}, ordre: [], eleves: [] };
-      C.mats.forEach(function (m) { if (!N.mats[m.cle]) { N.mats[m.cle] = m.nom; N.ordre.push(m.cle); } else if (m.nom.length > N.mats[m.cle].length) N.mats[m.cle] = m.nom; });
-      C.eleves.filter(function (e) { return e.etab === etab; }).forEach(function (e) {
-        nbEl++;
-        var pub = C.publie[e.matricule] || {}, cal = C.calcule[e.matricule] || {}, v = {};
-        C.mats.forEach(function (m) { var p = pub[m.cle], c = cal[m.cle]; v[m.cle] = p ? parseFloat(String(p.v).replace(',', '.')) : (c != null ? Math.round(c * 100) / 100 : null); });
-        N.eleves.push({ matricule: e.matricule, nom: e.nom, classe: C.hors ? C.niv : cl, v: v });
+    var ecoles = {}; MX.conf.forEach(function (r) { if (r[3]) ecoles[String(r[3]).trim()] = 1; });
+    var donnees = {};
+    for (var ec in ecoles) {
+      var idEc = SHEETS_IDS_2026_2027[ec];
+      donnees[ec] = idEc ? (await _mxLire(idEc, 'NOTES_T1_MOYENNES!A2:G20000').catch(function () { return []; })) : [];
+    }
+    // moyennes publiées par élève (clé de matière du bulletin : CF, OG, EO, ANG, MATH…)
+    var tous = MX.conf.map(function (r) {
+      var cl = String(r[4] || '').trim(), hors = /HORS CLASSE/.test(cl), niv = _mxNiv(cl) || _mxNiv(r[2]);
+      return { mat: String(r[0]).trim().toUpperCase(), nom: String(r[1] || ''), niv: niv, classe: cl, hors: hors, ecole: String(r[3] || '').trim(), etab: r[8] || 'PRINCES', p: {} };
+    }).filter(function (e) { return e.niv; });
+    var parMat = {}; tous.forEach(function (e) { parMat[e.ecole + '|' + e.mat] = e; });
+    var mats = {};
+    Object.keys(donnees).forEach(function (ec) {
+      donnees[ec].forEach(function (r) {
+        var e = parMat[ec + '|' + String(r[0] || '').trim().toUpperCase()]; if (!e) return;
+        var v = parseFloat(String(r[3] == null ? '' : r[3]).replace(',', '.')); if (isNaN(v)) return;
+        var f = _cbFam(r[6], e.niv); if (!f) return;
+        e.p[f.k] = v; mats[f.k] = f;
       });
     });
-    var f2 = function (x) { return x === null || x === undefined || isNaN(x) ? '' : String((Math.round(x * 100) / 100).toFixed(2)).replace('.', ','); };
-    var b = 'border:1px solid #000;padding:3px;font-size:11px', thS = 'style="' + b + ';background:#D6E4F0;font-weight:bold;text-align:center"', tdS = 'style="' + b + ';text-align:center"', tdG = 'style="' + b + '"';
-    var html = '<html><head><meta charset="UTF-8"></head><body style="font-family:Arial">'
-      + '<table style="border-collapse:collapse"><tr><td colspan="8" style="font-weight:bold;font-size:15px">' + _ebEsc(lib) + ' (' + code + ') — MOYENNES DU 1er TRIMESTRE 2026-2027</td></tr></table>';
-    MX_NIV.forEach(function (n) {
-      var N = parNiv[n]; if (!N || !N.eleves.length) return;
-      N.ordre.sort(function (a, b2) { return N.mats[a].localeCompare(N.mats[b2], 'fr'); });
-      var coefs = N.ordre.map(function (k) { return _mxCoefGrille(n, k); });
-      N.eleves.forEach(function (e) {
-        var s = 0, c = 0; N.ordre.forEach(function (k, j) { var x = e.v[k]; if (x != null && !isNaN(x)) { s += x * coefs[j]; c += coefs[j]; } else manque++; });
-        e.mg = c ? s / c : null;
-      });
-      // rang dans la classe
-      var parCl = {}; N.eleves.forEach(function (e) { (parCl[e.classe] = parCl[e.classe] || []).push(e); });
-      Object.keys(parCl).forEach(function (k) { var t = parCl[k].filter(function (e) { return e.mg !== null; }).sort(function (a, b2) { return b2.mg - a.mg; }); t.forEach(function (e, q) { e.rang = (q > 0 && e.mg === t[q - 1].mg) ? t[q - 1].rang : q + 1; }); });
-      html += '<table style="border-collapse:collapse;margin-top:10px"><tr><td colspan="' + (N.ordre.length + 6) + '" style="font-weight:bold;font-size:13px;background:#1F4E79;color:#fff;padding:4px">' + n + ' — ' + N.eleves.length + ' élève(s)</td></tr>'
-        + '<tr><th ' + thS + '>N°</th><th ' + thS + '>MATRICULE</th><th ' + thS + '>NOM ET PRENOMS</th><th ' + thS + '>CLASSE</th>'
-        + N.ordre.map(function (k, j) { return '<th ' + thS + '>' + _ebEsc(N.mats[k]) + '<br>coef ' + coefs[j] + '</th>'; }).join('')
-        + '<th ' + thS + '>MOY. GEN.</th><th ' + thS + '>RANG</th></tr>'
-        + N.eleves.map(function (e, q) {
-          return '<tr><td ' + tdS + '>' + (q + 1) + '</td><td ' + tdG + '>' + _ebEsc(e.matricule) + '</td><td ' + tdG + '>' + _ebEsc(e.nom) + '</td><td ' + tdS + '>' + _ebEsc(e.classe) + '</td>'
-            + N.ordre.map(function (k) { return '<td ' + tdS + '>' + f2(e.v[k]) + '</td>'; }).join('')
-            + '<td ' + tdS + '><b>' + f2(e.mg) + '</b></td><td ' + tdS + '>' + (e.rang ? e.rang + (e.rang === 1 ? 'er' : 'e') : '') + '</td></tr>';
-        }).join('') + '</table>';
+    // moyenne générale et rang par classe (toute la classe, tous établissements confondus)
+    tous.forEach(function (e) {
+      var s = 0, c = 0; Object.keys(e.p).forEach(function (k) { var co = _cbCoef(e.niv, mats[k].f); s += e.p[k] * co; c += co; });
+      e.mg = c ? Math.round(s / c * 100) / 100 : null;
     });
-    html += '</body></html>';
+    var parCl = {}; tous.forEach(function (e) { if (!e.hors && e.mg !== null) (parCl[e.ecole + '|' + e.classe] = parCl[e.ecole + '|' + e.classe] || []).push(e); });
+    Object.keys(parCl).forEach(function (k) { var t = parCl[k].sort(function (a, b) { return b.mg - a.mg; }); t.forEach(function (e, q) { e.rang = (q > 0 && e.mg === t[q - 1].mg) ? t[q - 1].rang : q + 1; }); });
+    // l'établissement demandé, en un seul bloc : niveau, puis classes, puis inscrits MENA absents de PSS du niveau
+    var liste = tous.filter(function (e) { return e.etab === etab; }).sort(function (a, b) {
+      return MX_NIV.indexOf(a.niv) - MX_NIV.indexOf(b.niv) || (a.hors - b.hors) || a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || a.nom.localeCompare(b.nom);
+    });
+    var cles = Object.keys(mats).filter(function (k) { return liste.some(function (e) { return e.p[k] !== undefined; }); }).sort(function (a, b) {
+      var x = BULM_ORDRE.indexOf(a), y = BULM_ORDRE.indexOf(b); return (x < 0 ? 50 : x) - (y < 0 ? 50 : y);
+    });
+    var LIBM = { CF: 'COMPOSITION FRANCAISE', OG: 'ORTHOGRAPHE-GRAMMAIRE', EO: 'EXPRESSION ORALE', FR: 'FRANCAIS', PHILO: 'PHILOSOPHIE', ANG: 'ANGLAIS',
+      ESPAGNOL: 'ESPAGNOL', ALLEMAND: 'ALLEMAND', ARABE: 'ARABE', HG: 'HISTOIRE-GEOGRAPHIE', MATH: 'MATHEMATIQUES', PC: 'PHYSIQUE-CHIMIE',
+      SVT: 'SVT', EDHC: 'EDHC', ARTS: 'ARTS PLASTIQUES', EPS: 'EPS', CONDUITE: 'CONDUITE' };
+    var f2 = function (x) { return x === null || x === undefined || isNaN(x) ? '' : (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
+    var b = 'border:1px solid #000;padding:3px;font-size:11px', th = 'style="' + b + ';background:#D6E4F0;font-weight:bold;text-align:center"', tc = 'style="' + b + ';text-align:center"', tg = 'style="' + b + '"';
+    var html = '<html><head><meta charset="UTF-8"></head><body style="font-family:Arial"><table style="border-collapse:collapse">'
+      + '<tr><td colspan="' + (cles.length + 7) + '" style="font-weight:bold;font-size:15px">' + _ebEsc(lib) + ' (' + code + ') — MOYENNES DU 1er TRIMESTRE 2026-2027 — ' + liste.length + ' élève(s)</td></tr>'
+      + '<tr><th ' + th + '>N°</th><th ' + th + '>MATRICULE</th><th ' + th + '>NOM ET PRENOMS</th><th ' + th + '>NIVEAU</th><th ' + th + '>CLASSE</th>'
+      + cles.map(function (k) { return '<th ' + th + '>' + _ebEsc(LIBM[k] || (mats[k].lib || k)) + '</th>'; }).join('')
+      + '<th ' + th + '>MOY. GEN.</th><th ' + th + '>RANG</th></tr>'
+      + liste.map(function (e, q) {
+        return '<tr><td ' + tc + '>' + (q + 1) + '</td><td ' + tg + '>' + _ebEsc(e.mat) + '</td><td ' + tg + '>' + _ebEsc(e.nom) + '</td><td ' + tc + '>' + _ebEsc(e.niv) + '</td><td ' + tc + '>' + _ebEsc(e.hors ? e.niv : e.classe) + '</td>'
+          + cles.map(function (k) { return '<td ' + tc + '>' + f2(e.p[k]) + '</td>'; }).join('')
+          + '<td ' + tc + '><b>' + f2(e.mg) + '</b></td><td ' + tc + '>' + (e.rang ? e.rang + (e.rang === 1 ? 'er' : 'e') : '') + '</td></tr>';
+      }).join('') + '</table></body></html>';
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + html], { type: 'application/vnd.ms-excel;charset=utf-8' }));
     a.download = 'MOYENNES_T1_' + code + '_' + lib.replace(/\s+/g, '_') + '.xls';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    showToast('✅ ' + lib + ' (' + code + ') : ' + nbEl + ' élève(s)' + (manque ? ', ' + manque + ' moyenne(s) manquante(s)' : ''), manque ? 'warn' : 'success');
+    var parEc = {}; liste.forEach(function (e) { var k = e.hors ? 'absents de PSS' : e.ecole; parEc[k] = (parEc[k] || 0) + 1; });
+    var sans = liste.filter(function (e) { return e.mg === null; }).length;
+    showToast('✅ ' + code + ' : ' + liste.length + ' élève(s) — ' + Object.keys(parEc).map(function (k) { return k + ' ' + parEc[k]; }).join(', ') + (sans ? ' — ' + sans + ' sans moyenne' : ''), sans ? 'warn' : 'success');
   } catch (e) { showToast('❌ Export impossible : ' + e.message, 'error'); }
 }
 // 01/12/2026 — GRILLE DES COEFFICIENTS (1er cycle, note MENA 2021 / BEPC) — français en 3 sous-matières
@@ -24340,7 +24354,7 @@ function _cbMin(v) {
 }
 function _cbDist(mg) {
   if (mg === null) return '';
-  return mg >= 16 ? 'TABLEAU D\'HONNEUR + FELICITATIONS' : mg >= 14 ? 'TABLEAU D\'HONNEUR + ENCOURAGEMENT' : mg >= 12 ? 'TABLEAU D\'HONNEUR' : mg < 8.5 ? 'AVERTISSEMENT TRAVAIL' : '';
+  return mg >= 16 ? 'TABLEAU D\'HONNEUR + FELICITATIONS' : mg >= 14 ? 'TABLEAU D\'HONNEUR + ENCOURAGEMENT' : mg >= 12 ? 'TABLEAU D\'HONNEUR' : mg < 6 ? 'BLAME TRAVAIL' : mg < 8.5 ? 'AVERTISSEMENT TRAVAIL' : '';
 }
 function _cbSexe(v) { var t = String(v || '').trim().toUpperCase(); return /^M/.test(t) ? 'M' : /^F/.test(t) ? 'F' : ''; }
 function _cbJour(v) {
@@ -24365,8 +24379,16 @@ async function _cbDonnees(ec) {
     _mxLire(id, 'NOUVEAUX_ELEVES!A2:H3000').catch(vide),
     id25 ? _mxLire(id25, 'SYNTHESE!A2:X5000').catch(vide) : Promise.resolve([]),
     id25 ? _mxLire(id25, 'PHOTOS!A2:H5000').catch(vide) : Promise.resolve([]),
-    id25 ? _mxLire(id25, 'RESULTATS_2025_2026!A3:H5000').catch(vide) : Promise.resolve([])
+    id25 ? _mxLire(id25, 'RESULTATS_2025_2026!A3:H5000').catch(vide) : Promise.resolve([]),
+    _mxLire(id, 'CONSEILS_T1!A2:J8000').catch(vide)
   ]);
+  // décisions du conseil enregistrées (onglet CONSEILS_T1) ; ligne MATRICULE = *CLASSE* : état de la classe
+  var cons = {}, etatCl = {};
+  r[9].forEach(function (x) {
+    var cl = String(x[1] || '').trim(), mat = String(x[2] || '').trim().toUpperCase(); if (!cl || !mat) return;
+    if (mat === '*CLASSE*') { etatCl[cl] = { etat: String(x[7] || '').trim().toUpperCase(), par: x[8] || '', date: x[9] || '' }; return; }
+    cons[cl + '|' + mat] = { dist: String(x[4] || ''), sanc: String(x[5] || ''), app: String(x[6] || '') };
+  });
   // identité : base 2026-2027 (SYNTHESE, NOUVEAUX_ELEVES) puis base 2025-2026 (SYNTHESE, PHOTOS) ; redoublant = décision 2025-2026
   var idt = {};
   var pose = function (mat, sexe, nais, lieu, nat, statut) {
@@ -24395,7 +24417,7 @@ async function _cbDonnees(ec) {
     var a = _cbMin(x[11]), b = _cbMin(x[12]);
     abs[mat] = (abs[mat] || 0) + (a !== null && b !== null && b > a ? (b - a) / 60 : 1);
   });
-  return (CB.cache[ec] = { syn: r[0], moy: r[1], notes: r[2], abs: abs, etab: etab, aEtab: r[4].length > 0, idt: idt });
+  return (CB.cache[ec] = { syn: r[0], moy: r[1], notes: r[2], abs: abs, etab: etab, aEtab: r[4].length > 0, idt: idt, cons: cons, etatCl: etatCl });
 }
 
 async function cbOuvrir(pfx, force) {
@@ -24432,8 +24454,8 @@ function _cbCalculer(ec, cl, et) {
   d.syn.forEach(function (r) {
     var mat = String(r[1] || '').trim().toUpperCase();
     if (String(r[0] || '').trim() !== cl || !mat || vus[mat]) return; vus[mat] = 1;
-    if (et && (d.etab[mat] || 'PRINCES') !== et) return;
-    eleves.push({ mat: mat, nom: String(r[2] || '').trim(), id: d.idt[mat] || {} });
+    // 01/12/2026 — un seul rang pour toute la classe (Princes 1 + Princes 2) : on calcule sur tous les élèves
+    eleves.push({ mat: mat, nom: String(r[2] || '').trim(), id: d.idt[mat] || {}, etab: d.etab[mat] || 'PRINCES' });
   });
   eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
   var idx = {}; eleves.forEach(function (e) { idx[e.mat] = e; e.p = {}; });
@@ -24470,8 +24492,15 @@ function _cbCalculer(ec, cl, et) {
   var st = { eff: eleves.length, moyC: mgs.length ? Math.round(mgs.reduce(function (a, b) { return a + b; }, 0) / mgs.length * 100) / 100 : null,
     max: mgs.length ? Math.max.apply(null, mgs) : null, min: mgs.length ? Math.min.apply(null, mgs) : null,
     sup10: mgs.filter(function (x) { return x >= 10; }).length, complets: eleves.filter(function (e) { return !e.man.length; }).length };
-  eleves.forEach(function (e) { e.dist = e.man.length ? '' : _cbDist(e.mg); });
-  return { ec: ec, cl: cl, et: et, niv: niv, eleves: eleves, mats: M, st: st, pp: (ec === 'CPP LES PRINCES' ? CB_PP[_ebNorm(cl)] : '') || '' };
+  eleves.forEach(function (e) {
+    e.dist = e.man.length ? '' : _cbDist(e.mg);
+    e.propDist = /TABLEAU/.test(e.dist) ? e.dist : ''; e.propSanc = /AVERT|BLAME/.test(e.dist) ? e.dist : '';
+    e.dec = d.cons[cl + '|' + e.mat] || null;
+  });
+  if (et) { M.forEach(function (m) { m.pubEt = 0; }); eleves = eleves.filter(function (e) { return e.etab === et; }); }
+  st.effEt = eleves.length;
+  var ec2 = d.etatCl[cl] || {};
+  return { ec: ec, cl: cl, et: et, niv: niv, eleves: eleves, mats: M, st: st, valide: ec2.etat === 'VALIDE', valPar: ec2.par || '', valDate: ec2.date || '', pp: (ec === 'CPP LES PRINCES' ? CB_PP[_ebNorm(cl)] : '') || '' };
 }
 
 async function cbCharger(pfx) {
@@ -24483,7 +24512,7 @@ async function cbCharger(pfx) {
     var card = function (t, v, c) { return '<div style="flex:1;min-width:95px;background:#fff;border:1.5px solid ' + c + ';border-radius:8px;padding:6px;text-align:center"><div style="font-size:0.7em;color:#607D8B">' + t + '</div><div style="font-size:1.05em;font-weight:800;color:' + c + '">' + v + '</div></div>'; };
     var td = 'padding:5px 6px;border-bottom:1px solid #ECEFF1;font-size:11.5px';
     var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'
-      + card('Effectif', C.st.eff, '#0D47A1') + card('Bulletins complets', C.st.complets + ' / ' + C.st.eff, C.st.complets === C.st.eff ? '#2E7D32' : '#E65100')
+      + card('Effectif classe', C.st.eff + (C.et && C.st.effEt !== C.st.eff ? ' (dont ' + C.st.effEt + ' ' + (C.et === 'PRINCES 2' ? 'Princes 2' : 'Princes 1') + ')' : ''), '#0D47A1') + card('Bulletins complets (classe)', C.st.complets + ' / ' + C.st.eff, C.st.complets === C.st.eff ? '#2E7D32' : '#E65100')
       + card('Moyenne classe', f2(C.st.moyC), '#0D47A1') + card('Plus forte', f2(C.st.max), '#2E7D32') + card('Plus faible', f2(C.st.min), '#C62828')
       + card('Moyenne ≥ 10', C.st.sup10 + (C.st.eff ? ' (' + Math.round(C.st.sup10 * 100 / C.st.eff) + ' %)' : ''), '#6A1B9A') + '</div>'
       + '<div style="font-size:0.8em;margin:4px 0 8px;color:#37474F"><b>Professeur principal :</b> ' + (C.pp ? _ebEsc(C.pp) : '<span style="color:#E65100">non renseigné</span>') + '</div>'
@@ -24495,23 +24524,24 @@ async function cbCharger(pfx) {
       }).join('') + '</table></details>'
       // liste du conseil
       + '<div style="overflow:auto;max-height:65vh;border:1px solid #CFD8DC;border-radius:8px"><table style="width:100%;border-collapse:collapse;background:#fff"><thead><tr style="background:#0D47A1;color:#fff;font-size:10.5px;position:sticky;top:0">'
-      + '<th style="padding:6px">N°</th><th style="padding:6px;text-align:left">Matricule</th><th style="padding:6px;text-align:left">Nom et prénoms</th><th style="padding:6px">Moy. gén.</th><th style="padding:6px">Rang</th><th style="padding:6px">Abs. (h)</th><th style="padding:6px;text-align:left">Distinction / sanction proposée</th><th style="padding:6px;text-align:left">Moyennes manquantes</th><th style="padding:6px">Bulletin</th></tr></thead><tbody>'
+      + '<th style="padding:6px">N°</th><th style="padding:6px;text-align:left">Matricule</th><th style="padding:6px;text-align:left">Nom et prénoms</th><th style="padding:6px">Moy. gén.</th><th style="padding:6px">Rang</th><th style="padding:6px">Abs. (h)</th><th style="padding:6px;text-align:left">Distinction</th><th style="padding:6px;text-align:left">Sanction</th><th style="padding:6px;text-align:left">Appréciation du conseil</th><th style="padding:6px;text-align:left">Moyennes manquantes</th><th style="padding:6px">Bulletin</th></tr></thead><tbody>'
       + C.eleves.map(function (e, i) {
         var coul = e.mg === null ? '#90A4AE' : e.mg >= 10 ? '#2E7D32' : '#C62828';
         return '<tr' + (e.man.length ? ' style="background:#FFF8E1"' : '') + '><td style="' + td + ';text-align:center">' + (i + 1) + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
           + '<td style="' + td + ';text-align:center;font-weight:800;color:' + coul + '">' + f2(e.mg) + '</td><td style="' + td + ';text-align:center">' + (e.rang ? e.rang + (e.rang === 1 ? 'er' : 'e') : '') + '</td>'
-          + '<td style="' + td + ';text-align:center">' + (e.abs || '') + '</td><td style="' + td + ';font-size:10.5px">' + _ebEsc(e.dist) + '</td>'
+          + '<td style="' + td + ';text-align:center">' + (e.abs || '') + '</td>' + _cbCellsDecision(pfx, C, e, i, td)
           + '<td style="' + td + ';font-size:10.5px;color:#E65100">' + _ebEsc(e.man.join(', ')) + '</td>'
           + '<td style="' + td + ';text-align:center"><button onclick="cbBulletins(\'' + pfx + '\',' + i + ')" style="padding:3px 8px;border:1px solid #0D47A1;background:#fff;color:#0D47A1;border-radius:6px;font-size:10.5px;cursor:pointer">👁️ Voir</button></td></tr>';
       }).join('') + '</tbody></table></div>'
-      + '<div style="font-size:0.75em;color:#607D8B;margin-top:6px">Moyennes publiées par les enseignants. Une ligne jaune = bulletin incomplet (moyenne générale provisoire, sans distinction). Les distinctions sont des propositions : la décision appartient au conseil de classe.</div>';
+      + _cbBarreConseil(pfx, C)
+      + '<div style="font-size:0.75em;color:#607D8B;margin-top:6px">Moyennes publiées par les enseignants. Une ligne jaune = bulletin incomplet (moyenne générale provisoire, sans distinction). Distinction, sanction et appréciation sont automatiques : TH ≥ 12, TH + Encouragement ≥ 14, TH + Félicitations ≥ 16, Avertissement travail &lt; 8,5, Blâme travail &lt; 6. Après le conseil, le Directeur valide la classe.</div>';
     zone.innerHTML = h;
   } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
 }
 
 function _cbBulletin(C, e) {
   return { nom: e.nom, mat: e.mat, classe: C.cl, effectif: C.st.eff, det: e.det, mg: e.mg, rang: e.rang, moyMax: C.st.max, moyMin: C.st.min,
-    moyC: C.st.moyC, absences: e.abs, distinction: e.dist, pp: C.pp,
+    moyC: C.st.moyC, absences: e.abs, distinction: _cbVal(e, 'dist') + ' ' + _cbVal(e, 'sanc'), appConseil: _cbVal(e, 'app'), pp: C.pp,
     sexe: e.id.sexe || '', naissance: e.id.naissance || '', lieu: e.id.lieu || '', nat: e.id.nat || '', statut: e.id.statut || '', redoublant: e.id.redoublant || '' };
 }
 // i = index d'un élève, ou rien = toute la classe
@@ -24536,9 +24566,65 @@ function cbPV(pfx) {
     + '<h3 style="text-align:center;margin:0">' + _ebEsc(_cbEntete(C.ec, C.et).ecoleLib) + '</h3><h2 style="text-align:center;margin:4px 0">CONSEIL DE CLASSE DU 1er TRIMESTRE 2026-2027 — ' + _ebEsc(C.cl) + '</h2>'
     + '<p style="font-size:11px">Effectif : <b>' + C.st.eff + '</b> · Moyenne de classe : <b>' + f2(C.st.moyC) + '</b> · Plus forte : <b>' + f2(C.st.max) + '</b> · Plus faible : <b>' + f2(C.st.min) + '</b> · Moyenne ≥ 10 : <b>' + C.st.sup10 + '</b> · Professeur principal : <b>' + _ebEsc(C.pp || '—') + '</b></p>'
     + '<table style="border-collapse:collapse;width:100%"><tr><th style="' + b + '">Rang</th><th style="' + b + '">Matricule</th><th style="' + b + '">Nom et prénoms</th><th style="' + b + '">Moy. gén.</th><th style="' + b + '">Abs. (h)</th><th style="' + b + '">Proposition</th><th style="' + b + ';width:22%">Décision du conseil</th></tr>'
-    + t.map(function (e) { return '<tr><td style="' + b + ';text-align:center">' + (e.rang || '') + '</td><td style="' + b + '">' + _ebEsc(e.mat) + '</td><td style="' + b + '">' + _ebEsc(e.nom) + '</td><td style="' + b + ';text-align:center">' + f2(e.mg) + '</td><td style="' + b + ';text-align:center">' + (e.abs || '') + '</td><td style="' + b + '">' + _ebEsc(e.man.length ? 'INCOMPLET' : e.dist) + '</td><td style="' + b + '"></td></tr>'; }).join('')
+    + t.map(function (e) { return '<tr><td style="' + b + ';text-align:center">' + (e.rang || '') + '</td><td style="' + b + '">' + _ebEsc(e.mat) + '</td><td style="' + b + '">' + _ebEsc(e.nom) + '</td><td style="' + b + ';text-align:center">' + f2(e.mg) + '</td><td style="' + b + ';text-align:center">' + (e.abs || '') + '</td><td style="' + b + '">' + _ebEsc(e.man.length ? 'INCOMPLET' : e.dist) + '</td><td style="' + b + '">' + _ebEsc(e.dec ? [e.dec.dist, e.dec.sanc, e.dec.app].filter(Boolean).join(' — ') : '') + '</td></tr>'; }).join('')
     + '</table><p style="margin-top:30px;font-size:11px">Le Professeur principal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Le Directeur des Études</p></body></html>');
   w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 500);
+}
+
+// ── Décisions du conseil (Directeur) : distinction, sanction, appréciation — onglet CONSEILS_T1 ──
+var CB_DIST = ['', 'TABLEAU D\'HONNEUR', 'TABLEAU D\'HONNEUR + ENCOURAGEMENT', 'TABLEAU D\'HONNEUR + FELICITATIONS'];
+var CB_SANC = ['', 'AVERTISSEMENT TRAVAIL', 'BLAME TRAVAIL'];
+var CB_APP = ['', 'Excellent travail', 'Tres bon travail', 'Bon travail', 'Travail acceptable', 'Peut mieux faire', 'Travail insuffisant', 'Travail tres insuffisant', 'Doit redoubler d\'efforts'];
+// valeur retenue : décision enregistrée, sinon proposition automatique
+function _cbVal(e, champ) {
+  if (e.dec) return e.dec[champ] || '';
+  if (champ === 'dist') return e.propDist || '';
+  if (champ === 'sanc') return e.propSanc || '';
+  return e.man.length ? '' : bulmConseil(e.mg);
+}
+function _cbCellsDecision(pfx, C, e, i, td) {
+  // 01/12/2026 — décisions AUTOMATIQUES (distinction, sanction, appréciation calculées sur la moyenne générale)
+  var c = function (v, coul) { return '<td style="' + td + ';font-size:10.5px' + (v && coul ? ';color:' + coul + ';font-weight:700' : '') + '">' + _ebEsc(v) + '</td>'; };
+  return c(_cbVal(e, 'dist'), '#2E7D32') + c(_cbVal(e, 'sanc'), '#C62828') + c(_cbVal(e, 'app'));
+}
+function _cbBarreConseil(pfx, C) {
+  var h = '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;font-size:0.8em;' + (C.valide ? 'background:#E8F5E9;color:#1B5E20' : 'background:#E3F2FD;color:#0D47A1') + '">'
+    + (C.valide ? '🔒 <b>Classe VALIDÉE</b> après le conseil' + (C.valPar ? ' par ' + _ebEsc(C.valPar) : '') + (C.valDate ? ' le ' + _ebEsc(C.valDate) : '') + ' — décisions verrouillées.'
+      : '📝 <b>Conseil en cours</b> — distinctions, sanctions et appréciations calculées automatiquement sur la moyenne générale.');
+  if (pfx === 'dir') {
+    if (!C.valide) h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="cbConseilEtat(\'' + pfx + '\',\'VALIDER\')" style="padding:8px 14px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🔒 Valider la classe</button></div>';
+    else h += '<div style="margin-top:6px"><button onclick="cbConseilEtat(\'' + pfx + '\',\'ROUVRIR\')" style="padding:6px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-weight:700;cursor:pointer">🔓 Rouvrir la classe</button></div>';
+  }
+  return h + '</div>';
+}
+async function _cbEnvoyer(payload) {
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return null; }
+  payload.type = 'CONSEIL'; payload.staffMatricule = c.matricule; payload.staffCode = c.code;
+  return await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
+}
+async function cbConseilEnregistrer(pfx) {
+  var C = CB.cls[pfx]; if (!C || C.valide) return;
+  var parMat = {};
+  document.querySelectorAll('#cbZone_' + pfx + ' select[data-cb]').forEach(function (s) {
+    var e = C.eleves[+s.dataset.i]; (parMat[e.mat] = parMat[e.mat] || { matricule: e.mat, nom: e.nom })[s.dataset.cb] = s.value;
+  });
+  var dec = Object.keys(parMat).map(function (k) { var x = parMat[k]; return { matricule: x.matricule, nom: x.nom, distinction: x.dist || '', sanction: x.sanc || '', appreciation: x.app || '' }; });
+  if (!dec.length) return;
+  var btn = document.getElementById('cbBtnEnr'); if (btn) { btn.disabled = true; btn.textContent = '⏳ Enregistrement…'; }
+  var r = await _cbEnvoyer({ op: 'ENREGISTRER', ecole: C.ec, classe: C.cl, decisions: dec });
+  if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les décisions du conseil'; }
+  if (r && r.ok) { showToast('✅ ' + (r.n || dec.length) + ' décision(s) enregistrée(s) — ' + C.cl, 'success'); delete CB.cache[C.ec]; setTimeout(function () { cbCharger(pfx); }, 800); }
+  else showToast('❌ ' + ((r && (r.error || r.message)) || 'pas de réponse du serveur'), 'error');
+}
+async function cbConseilEtat(pfx, op) {
+  var C = CB.cls[pfx]; if (!C) return;
+  if (op === 'VALIDER') {
+    var inc = C.eleves.filter(function (e) { return e.man.length; }).length;
+    if (!confirm('Valider la classe ' + C.cl + ' ?' + (inc ? '\n⚠️ ' + inc + ' bulletin(s) encore incomplet(s).' : '') + '\nLes décisions seront verrouillées.')) return;
+  } else if (!confirm('Rouvrir la classe ' + C.cl + ' pour modifier les décisions ?')) return;
+  var r = await _cbEnvoyer({ op: op, ecole: C.ec, classe: C.cl });
+  if (r && r.ok) { showToast(op === 'VALIDER' ? '🔒 ' + C.cl + ' validée' : '🔓 ' + C.cl + ' rouverte', 'success'); delete CB.cache[C.ec]; setTimeout(function () { cbCharger(pfx); }, 800); }
+  else showToast('❌ ' + ((r && (r.error || r.message)) || 'pas de réponse du serveur'), 'error');
 }
 
 </script>
