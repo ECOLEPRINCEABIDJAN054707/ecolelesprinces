@@ -20292,7 +20292,7 @@ async function mxOuvrir(force) {
   if (force) { MX.cache = {}; MX.conf = null; }
   zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement de la liste de conformité…</p>';
   try {
-    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
+    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:J6000')).filter(function (r) { return r[0]; });
     var ec = currentStaff.ecole, et = _mxEtab(), classes = {}, hors = [], parNiv = {}, horsCl = {};
     if (et === 'PSS') {   // 01/12/2026 — liste PSS : chaque classe telle qu'elle est dans PSS (Princes 1 + Princes 2), sans les absents de PSS
       var dS = await _mxDonneesEcole(ec), vusS = {};
@@ -20305,6 +20305,7 @@ async function mxOuvrir(force) {
     MX.conf.forEach(function (r) {
       if (et === 'PSS') return;
       if (String(r[3]) !== ec || (r[8] || 'PRINCES') !== et) return;
+      if (et === 'PRINCES 2' && r[9]) { var cJ = String(r[9]).trim(); classes[cJ] = (classes[cJ] || 0) + 1; var nJ = _mxNiv(cJ); parNiv[nJ] = (parNiv[nJ] || 0) + 1; return; }   // 01/12/2026 — classes MENA de Princes 2
       if (/HORS CLASSE/.test(r[4])) { hors.push(r); horsCl[r[4]] = (horsCl[r[4]] || 0) + 1; return; }
       classes[r[4]] = (classes[r[4]] || 0) + 1;
       var n = _mxNiv(r[4]); parNiv[n] = (parNiv[n] || 0) + 1;
@@ -20369,8 +20370,12 @@ async function _mxDonneesEcole(ec) {
 // Prépare une classe (ou un groupe hors classe) : élèves, matières, moyennes publiées et calculées
 function _mxPreparer(cl, d, ec, et) {
   var hors = /HORS CLASSE/.test(cl), niv = _mxNiv(cl);
-  var eleves;
-  if (et === 'PSS') {   // 01/12/2026 — liste de classe PSS (SYNTHESE), établissement d'après la liste de conformité
+  var eleves, classeP2 = et === 'PRINCES 2' && MX.conf.some(function (r) { return String(r[9] || '').trim() === cl; });
+  if (classeP2) {   // 01/12/2026 — classe MENA de Princes 2 (colonne J) : élèves venant de plusieurs classes PSS
+    eleves = MX.conf.filter(function (r) { return String(r[3]) === ec && (r[8] || 'PRINCES') === 'PRINCES 2' && String(r[9] || '').trim() === cl; })
+      .map(function (r) { return { matricule: String(r[0]).trim().toUpperCase(), nom: String(r[1] || ''), ecole: r[3], mena: r[5], origine: r[6], etab: 'PRINCES 2', classePSS: r[4] }; })
+      .sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+  } else if (et === 'PSS') {   // 01/12/2026 — liste de classe PSS (SYNTHESE), établissement d'après la liste de conformité
     var cf = {}, vu = {}; MX.conf.forEach(function (r) { cf[String(r[0]).trim().toUpperCase()] = r; });
     eleves = (d.syn || []).filter(function (r) { var m = String(r[1] || '').trim().toUpperCase(); if (String(r[0] || '').trim() !== cl || !m || vu[m]) return false; vu[m] = 1; return true; })
       .map(function (r) { var m = String(r[1]).trim().toUpperCase(), c = cf[m] || []; return { matricule: m, nom: String(r[2] || ''), ecole: ec, mena: c[5] || '', origine: c[6] || '', etab: c[8] || 'PRINCES' }; })
@@ -20378,7 +20383,7 @@ function _mxPreparer(cl, d, ec, et) {
   } else eleves = MX.conf.filter(function (r) { return String(r[3]) === ec && r[4] === cl && (!et || (r[8] || 'PRINCES') === et); })
     .map(function (r) { return { matricule: String(r[0]).trim().toUpperCase(), nom: String(r[1] || ''), ecole: r[3], mena: r[5], origine: r[6], etab: r[8] || 'PRINCES' }; })
     .sort(function (a, b) { return a.nom.localeCompare(b.nom); });
-  var dans = function (c) { return hors ? _mxNiv(c) === niv : String(c || '').trim() === cl; };
+  var dans = function (c) { return classeP2 ? _mxNiv(c) === niv : hors ? _mxNiv(c) === niv : String(c || '').trim() === cl; };
   // matières : celles de la classe (ou du niveau pour un groupe hors classe), clé commune ANG = ANGLAIS…
   var mats = {}, ordre = [];
   var ajoute = function (nom) { var k = _mxCle(nom); if (!k) return null; if (!mats[k]) { mats[k] = { nom: String(nom).trim(), cle: k }; ordre.push(k); } else if (String(nom).length > mats[k].nom.length) mats[k].nom = String(nom).trim(); return k; };
@@ -20412,7 +20417,7 @@ async function mxExporter(etab) {
   var code = etab === 'PRINCES 2' ? '240127' : '054707', lib = etab === 'PRINCES 2' ? 'CPP LES PRINCES 2' : 'CPP LES PRINCES';
   showToast('⏳ Préparation de l\'export MENA ' + code + ' (Princes, Anyama, Dabou)…', '');
   try {
-    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
+    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:J6000')).filter(function (r) { return r[0]; });
     var ecoles = {}; MX.conf.forEach(function (r) { if (r[3]) ecoles[String(r[3]).trim()] = 1; });
     var donnees = {};
     for (var ec in ecoles) {
@@ -20422,6 +20427,7 @@ async function mxExporter(etab) {
     // moyennes publiées par élève (clé de matière du bulletin : CF, OG, EO, ANG, MATH…)
     var tous = MX.conf.map(function (r) {
       var cl = String(r[4] || '').trim(), hors = /HORS CLASSE/.test(cl), niv = _mxNiv(cl) || _mxNiv(r[2]);
+      if ((r[8] || 'PRINCES') === 'PRINCES 2' && r[9]) { cl = String(r[9]).trim(); hors = false; niv = _mxNiv(cl) || niv; }   // 01/12/2026 — classe MENA Princes 2
       return { mat: String(r[0]).trim().toUpperCase(), nom: String(r[1] || ''), niv: niv, classe: cl, hors: hors, ecole: String(r[3] || '').trim(), etab: r[8] || 'PRINCES', p: {} };
     }).filter(function (e) { return e.niv; });
     var parMat = {}; tous.forEach(function (e) { parMat[e.ecole + '|' + e.mat] = e; });
@@ -20606,23 +20612,24 @@ async function mxEnregistrer() {
     var x = parseFloat(t);
     if (isNaN(x) || x < 0 || x > 20) { err.push(e.nom + ' (' + m.nom + ')'); return; }
     if (p && x === parseFloat(String(p.v).replace(',', '.'))) return;
-    (parMat[m.nom] = parMat[m.nom] || []).push({ matricule: e.matricule, nom: e.nom, moyenne: x });
+    var kM = m.nom + '\u0001' + (e.classePSS || C.classe);   // 01/12/2026 — classe MENA Princes 2 : on enregistre dans la classe PSS de l'élève
+    (parMat[kM] = parMat[kM] || []).push({ matricule: e.matricule, nom: e.nom, moyenne: x });
   });
   if (err.length) { showToast('Moyenne invalide (0 à 20) : ' + err.slice(0, 3).join(', '), 'error'); return; }
   var mats = Object.keys(parMat);
   if (!mats.length) { showToast('Aucune moyenne modifiée', 'warn'); return; }
   var total = mats.reduce(function (s, m) { return s + parMat[m].length; }, 0);
-  if (!confirm('Enregistrer ' + total + ' moyenne(s) du 1er trimestre en ' + C.classe + ' au nom de la Direction ?\n' + mats.map(function (m) { return '• ' + m + ' : ' + parMat[m].length; }).join('\n'))) return;
+  if (!confirm('Enregistrer ' + total + ' moyenne(s) du 1er trimestre en ' + C.classe + ' au nom de la Direction ?\n' + mats.map(function (m) { return '• ' + m.replace('\u0001', ' — ') + ' : ' + parMat[m].length; }).join('\n'))) return;
   var btn = document.getElementById('mxBtn'), msg = document.getElementById('mxMsg');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Enregistrement…'; }
   var ok = 0, refus = [];
   for (var i = 0; i < mats.length; i++) {
-    var m = mats[i];
-    var payload = { type: 'MOYENNES', ecole: currentStaff.ecole || '', trimestre: 'NOTES_T1', classe: C.classe, matiere: m,
+    var m = mats[i], pm = m.split('\u0001');
+    var payload = { type: 'MOYENNES', ecole: currentStaff.ecole || '', trimestre: 'NOTES_T1', classe: pm[1], matiere: pm[0],
                     enseignant: 'DIRECTION ' + c.matricule, date: new Date().toLocaleDateString('fr-FR'), moyennes: parMat[m] };
-    if (msg) msg.innerHTML = '⏳ ' + _ebEsc(m) + ' (' + (i + 1) + '/' + mats.length + ')…';
+    if (msg) msg.innerHTML = '⏳ ' + _ebEsc(pm[0] + ' — ' + pm[1]) + ' (' + (i + 1) + '/' + mats.length + ')…';
     var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
-    if (r && r.ok) ok += parMat[m].length; else refus.push(m + ' : ' + ((r && (r.message || r.error)) || 'pas de réponse du serveur'));
+    if (r && r.ok) ok += parMat[m].length; else refus.push(pm[0] + ' (' + pm[1] + ') : ' + ((r && (r.message || r.error)) || 'pas de réponse du serveur'));
   }
   if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les moyennes modifiées'; }
   if (msg) msg.innerHTML = '<span style="color:#2E7D32;font-weight:700">✅ ' + ok + ' moyenne(s) enregistrée(s).</span>' + (refus.length ? '<br><span style="color:#C62828">' + refus.map(_ebEsc).join('<br>') + '</span>' : '');
@@ -20665,7 +20672,7 @@ async function mxToutesClasses(format) {
   var ec = currentStaff.ecole, garde = window._MXC;
   showToast('⏳ Préparation des matrices de toutes les classes…', '');
   try {
-    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
+    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:J6000')).filter(function (r) { return r[0]; });
     var d = await _mxDonneesEcole(ec), cls = {}, et = _mxEtab() === 'PSS' ? 'PSS' : 'PRINCES';
     if (et === 'PSS') d.syn.forEach(function (r) { var c = String(r[0] || '').trim(); if (c && _mxNiv(c) && String(r[1] || '').trim()) cls[c] = 1; });
     else MX.conf.forEach(function (r) { if (String(r[3]) === ec && (r[8] || 'PRINCES') === 'PRINCES' && !/HORS CLASSE/.test(r[4])) cls[r[4]] = 1; });
