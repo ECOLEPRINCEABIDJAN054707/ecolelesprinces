@@ -763,6 +763,21 @@ table tr:nth-child(even){background:#F8FAFD}
     <div id="dirEBZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Chargement…</p></div>
   </div>
 </div>
+  <div class="section" id="dirSecMatrice">
+  <div class="sec-head sec-violet" onclick="toggleSec(this); mxOuvrir()" style="background:linear-gradient(135deg,#4A148C,#6A1B9A);color:#fff">
+    <h3>📊 Matrice des moyennes — 1er trimestre (liste de conformité)</h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="mxClasse" onchange="mxCharger()" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Choisir une classe —</option></select>
+      <button onclick="mxImprimer()" style="padding:7px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer la matrice</button>
+      <button onclick="mxExporter('PRINCES')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Moyennes CPP Les Princes (054707)</button>
+      <button onclick="mxExporter('PRINCES 2')" style="padding:7px 12px;background:#fff;color:#6A1B9A;border:1.5px solid #6A1B9A;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Moyennes CPP Les Princes 2 (240127)</button>
+      <button onclick="mxOuvrir(true)" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
+    </div>
+    <div id="mxZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
+  </div>
+</div>
   <div class="section" id="dirSecPointPaie">
   <div class="sec-head sec-vert" onclick="toggleSec(this); chargerPointPaie('dir', true)">
     <h3>💰 Point de paie des enseignants — jour et mois de paie</h3><span class="arr">▼</span>
@@ -20046,6 +20061,11 @@ async function chargerExamenBlanc(pfx, force) {
         + '<span>Saisie : <b style="color:' + (matOk === matTot && matTot ? '#2E7D32' : '#E65100') + '">' + matOk + '/' + matTot + ' matières</b> · '
         + (st.compl ? 'Admis : <b>' + st.admis + '/' + st.compl + '</b> (' + String(st.taux).replace('.', ',') + ' %)' : 'Résultats : en attente') + '</span></div>'
         + '<div id="' + idc + '" style="display:none;padding:8px 12px;font-size:0.8em">';
+      // 01/12/2026 — Directeur : saisir ou corriger les notes de l'examen blanc de cette classe (résultats recalculés)
+      if (pfx === 'dir') {
+        (window._ebCl = window._ebCl || {})[k] = { classe: cl, av: c.av, res: c.res, n: n };
+        h += '<button onclick="ebEditer(' + k + ')" style="width:100%;margin:2px 0 8px;padding:8px;background:#6A1B9A;color:#fff;border:none;border-radius:6px;font-weight:700;font-size:0.95em;cursor:pointer">✏️ Saisir / corriger les notes de cette classe</button>';
+      }
       if (aFaire.length) {
         h += '<div style="font-weight:700;color:#E65100;margin:4px 0">Notes à saisir</div>'
           + aFaire.map(function (a) {
@@ -20071,6 +20091,337 @@ async function chargerExamenBlanc(pfx, force) {
   } catch (e) {
     zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">Impossible de charger l\'examen blanc : ' + _ebEsc(e.message) + '</p>';
   }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 01/12/2026 — EXAMEN BLANC : le Directeur saisit ou corrige les notes d'une classe (toutes matières)
+// Grille élèves × matières, notes actuelles pré-remplies ; seules les cases modifiées partent au serveur
+// (NOTES, case D1 de l'onglet NOTES_EBn, parDirecteur : la correction est tracée), puis les résultats sont recalculés.
+// ══════════════════════════════════════════════════════════════════
+async function ebEditer(k) {
+  var info = (window._ebCl || {})[k]; if (!info) return;
+  var cl = info.classe, n = info.n;
+  var num = function (v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
+  // matières : avancement (hors « NON COMPTÉE ») puis celles trouvées dans le détail des résultats
+  var mats = [], coef = {};
+  info.av.forEach(function (a) { if (a[7] === 'NON COMPTÉE') return; var m = String(a[3] || '').trim(); if (m && !mats.some(function (x) { return _ebNorm(x) === _ebNorm(m); })) { mats.push(m); coef[m] = a[4]; } });
+  var notes = {}, eleves = [], vus = {};
+  info.res.forEach(function (r) {
+    var mat = String(r[0] || '').trim().toUpperCase(); if (!mat || vus[mat]) return;
+    vus[mat] = 1; eleves.push({ matricule: mat, nom: String(r[1] || '').trim() }); notes[mat] = {};
+    String(r[13] || '').split('|').forEach(function (p) {
+      var m = p.trim().match(/^(.*\S)\s+([\d.,]+)\s*\/\s*20\s*\(coef\s*([\d.,]+)\)/i); if (!m) return;
+      var nomM = mats.find(function (x) { return _ebNorm(x) === _ebNorm(m[1]); });
+      if (!nomM) { nomM = m[1].trim(); mats.push(nomM); coef[nomM] = m[3]; }
+      notes[mat][nomM] = num(m[2]);
+    });
+  });
+  // liste de la classe (onglet de classe) : élèves encore sans aucune note
+  try {
+    var lc = await _ebLireOnglet(SHEETS_IDS_2026_2027[currentStaff.ecole], cl);
+    lc.forEach(function (r) {
+      var mat = String(r[1] || '').trim().toUpperCase();
+      if (!mat || mat === 'MATRICULE' || vus[mat] || !/\d/.test(mat)) return;
+      vus[mat] = 1; eleves.push({ matricule: mat, nom: String(r[2] || '').trim() }); notes[mat] = {};
+    });
+  } catch (e) {}
+  eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+  window._ebEd = { classe: cl, n: n, mats: mats, eleves: eleves, notes: notes };
+  var anc = document.getElementById('ebEdFen'); if (anc) anc.remove();
+  var f = document.createElement('div'); f.id = 'ebEdFen';
+  f.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
+  var th = 'padding:5px 3px;font-size:10px;background:#4A148C;color:#fff;position:sticky;top:0';
+  var h = '<div style="background:#fff;border-radius:10px;max-width:1100px;width:100%;padding:14px;font-size:12px">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:14px;color:#4A148C">✏️ Examen blanc n°' + n + ' — ' + _ebEsc(cl) + '</b>'
+    + '<button onclick="document.getElementById(\'ebEdFen\').remove()" style="padding:6px 12px;border:1px solid #ccc;background:#fff;border-radius:6px;cursor:pointer">✕ Fermer</button></div>'
+    + '<div style="background:#F3E5F5;color:#4A148C;border-radius:6px;padding:8px;margin-bottom:8px">Tapez la note sur 20 dans la case (virgule ou point). Les cases modifiées passent en jaune. Seules elles sont enregistrées, avec le motif choisi ; les résultats de la classe sont ensuite recalculés.</div>'
+    + '<label style="display:block;margin-bottom:8px">Motif : <select id="ebEdMotif" style="padding:5px;border:1px solid #ccc;border-radius:6px"><option>Note manquante saisie par la Direction</option><option>Erreur de saisie</option><option>Erreur de correction</option><option>Réclamation de l\'élève acceptée</option><option>Copie retrouvée</option></select></label>'
+    + '<div style="overflow:auto;max-height:65vh;border:1px solid #ddd"><table style="border-collapse:collapse;width:100%"><thead><tr><th style="' + th + ';text-align:left">Élève</th>'
+    + mats.map(function (m) { return '<th style="' + th + '">' + _ebEsc(m) + (coef[m] ? '<br><span style="font-weight:normal">coef ' + _ebEsc(coef[m]) + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + eleves.map(function (e, i) {
+      return '<tr style="background:' + (i % 2 ? '#FAFAFA' : '#fff') + '"><td style="padding:3px 5px;border-bottom:1px solid #eee;white-space:nowrap"><b>' + _ebEsc(e.nom) + '</b><br><span style="font-size:10px;color:#888">' + _ebEsc(e.matricule) + '</span></td>'
+        + mats.map(function (m, j) {
+          var v = notes[e.matricule][m];
+          return '<td style="padding:2px;border-bottom:1px solid #eee;text-align:center"><input data-i="' + i + '" data-j="' + j + '" value="' + (v === null || v === undefined ? '' : String(v).replace('.', ',')) + '" inputmode="decimal" oninput="ebEdMarque(this)" style="width:46px;padding:3px;text-align:center;border:1px solid ' + (v === null || v === undefined ? '#EF9A9A' : '#ccc') + ';border-radius:4px;font-size:12px"></td>';
+        }).join('') + '</tr>';
+    }).join('')
+    + '</tbody></table></div>'
+    + '<div id="ebEdMsg" style="margin-top:8px;font-size:12px"></div>'
+    + '<button id="ebEdBtn" onclick="ebEdEnregistrer()" style="width:100%;margin-top:8px;padding:11px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer">💾 Enregistrer les notes modifiées et recalculer les résultats</button></div>';
+  f.innerHTML = h;
+  document.body.appendChild(f);
+}
+function ebEdMarque(inp) {
+  var E = window._ebEd; if (!E) return;
+  var e = E.eleves[+inp.dataset.i], m = E.mats[+inp.dataset.j], av = E.notes[e.matricule][m];
+  var v = String(inp.value || '').trim().replace(',', '.'), x = parseFloat(v);
+  var change = v !== '' && (isNaN(x) || av === null || av === undefined || x !== av);
+  inp.style.background = change ? ((isNaN(x) || x < 0 || x > 20) ? '#FFCDD2' : '#FFF59D') : '#fff';
+}
+async function ebEdEnregistrer() {
+  var E = window._ebEd; if (!E) return;
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
+  var motif = (document.getElementById('ebEdMotif') || {}).value || 'Correction Direction';
+  var parMat = {}, err = [];
+  document.querySelectorAll('#ebEdFen input[data-i]').forEach(function (inp) {
+    var e = E.eleves[+inp.dataset.i], m = E.mats[+inp.dataset.j], av = E.notes[e.matricule][m];
+    var v = String(inp.value || '').trim().replace(',', '.'); if (v === '') return;
+    var x = parseFloat(v);
+    if (isNaN(x) || x < 0 || x > 20) { err.push(e.nom + ' (' + m + ')'); return; }
+    if (av !== null && av !== undefined && x === av) return;
+    (parMat[m] = parMat[m] || []).push({ matricule: e.matricule, nom: e.nom, note: x, motif: motif });
+  });
+  if (err.length) { showToast('Note invalide (0 à 20) : ' + err.slice(0, 3).join(', '), 'error'); return; }
+  var mats = Object.keys(parMat);
+  if (!mats.length) { showToast('Aucune note modifiée', 'warn'); return; }
+  var total = mats.reduce(function (s, m) { return s + parMat[m].length; }, 0);
+  if (!confirm('Enregistrer ' + total + ' note(s) de l\'examen blanc n°' + E.n + ' en ' + E.classe + ' ?\n' + mats.map(function (m) { return '• ' + m + ' : ' + parMat[m].length; }).join('\n') + '\nMotif : ' + motif)) return;
+  var btn = document.getElementById('ebEdBtn'), msg = document.getElementById('ebEdMsg');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Enregistrement…'; }
+  var ok = 0, refus = [];
+  for (var i = 0; i < mats.length; i++) {
+    var m = mats[i];
+    var payload = { type: 'NOTES', ecole: currentStaff.ecole || '', trimestre: 'NOTES_EB' + E.n, classe: E.classe, matiere: m, numeroDevoir: 1, enseignant: '',
+                    date: new Date().toLocaleDateString('fr-FR'), parDirecteur: true, staffMatricule: c.matricule, staffCode: c.code, motif: motif, notes: parMat[m] };
+    if (msg) msg.innerHTML = '⏳ ' + _ebEsc(m) + ' (' + (i + 1) + '/' + mats.length + ')…';
+    var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
+    if (r && r.ok) { ok += r.nbNotes || 0; (r.refuses || []).forEach(function (x) { refus.push(m + ' : ' + x); }); }
+    else refus.push(m + ' : ' + ((r && (r.message || r.error)) || 'pas de réponse du serveur'));
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les notes modifiées et recalculer les résultats'; }
+  if (msg) msg.innerHTML = '<span style="color:#2E7D32;font-weight:700">✅ ' + ok + ' note(s) enregistrée(s).</span>' + (refus.length ? '<br><span style="color:#C62828">' + refus.map(_ebEsc).join('<br>') + '</span>' : '');
+  showToast(refus.length ? '⚠️ ' + ok + ' note(s) enregistrée(s), ' + refus.length + ' refus' : '✅ ' + ok + ' note(s) enregistrée(s) — résultats recalculés', refus.length ? 'error' : 'success');
+  if (ok) { _ebAdmCache = {}; setTimeout(function () { var fen = document.getElementById('ebEdFen'); if (fen && !refus.length) fen.remove(); chargerExamenBlanc('dir', true); }, 1500); }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 01/12/2026 — MATRICE DES MOYENNES DU 1er TRIMESTRE (Directeur) — élèves de la LISTE DE CONFORMITÉ
+// • élèves : onglet CONFORMITE_MENA (base CPP LES PRINCES) — classe de l'école, ou groupe « 6EME HORS CLASSE »…
+//   (élèves de la liste d'affectation MENA absents de nos classes) ; précision : école + sur la liste MENA OUI/NON
+// • colonnes : matières de la classe (ou du niveau pour un groupe hors classe) ; cases = moyenne du trimestre
+//   pré-remplie avec la moyenne publiée par le professeur (NOTES_T1_MOYENNES), sinon la moyenne calculée sur ses notes en grisé
+// • moyenne générale et rang calculés en direct (coefficients réglables, gardés sur cet ordinateur)
+// • enregistrement : seules les cases modifiées, au nom de la DIRECTION (onglet NOTES_T1_MOYENNES)
+// ══════════════════════════════════════════════════════════════════
+var MX = { cache: {}, conf: null };
+var MX_ABREV = { 'ANG': 'ANGLAIS', 'MATHS': 'MATHEMATIQUES', 'MATH': 'MATHEMATIQUES', 'HG': 'HISTOIRE-GEOGRAPHIE', 'H-G': 'HISTOIRE-GEOGRAPHIE', 'HIST-GEO': 'HISTOIRE-GEOGRAPHIE',
+  'PC': 'PHYSIQUE-CHIMIE', 'PHYSIQUE CHIMIE': 'PHYSIQUE-CHIMIE', 'FRS': 'FRANCAIS', 'FR': 'FRANCAIS', 'PHILO': 'PHILOSOPHIE', 'ESP': 'ESPAGNOL', 'LV2-ESP': 'ESPAGNOL', 'ALL': 'ALLEMAND', 'LV2-ALL': 'ALLEMAND' };
+function _mxCle(m) {
+  var t = String(m || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  t = MX_ABREV[t] || t;
+  return t.replace(/[^A-Z0-9]/g, '');
+}
+function _mxNiv(c) {
+  var t = String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(), m = /^([3-6])\s*EME/.exec(t);
+  if (m) return m[1] + 'EME';
+  if (/^(2NDE|2ND|SECONDE)/.test(t)) return '2NDE';
+  if (/^(1ERE|1RE|PREMIERE)/.test(t)) return '1ERE';
+  if (/^(TLE|TERM)/.test(t)) return 'TLE';
+  return '';
+}
+var MX_NIV = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'];
+async function _mxLire(sheetsId, plage) {
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sheetsId + '/values/' + encodeURIComponent(plage) + '?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE';
+  var r = await pssFetch(url);
+  if (!r.ok) throw new Error('lecture impossible (' + plage.split('!')[0] + ')');
+  var d = await r.json();
+  return d.values || [];
+}
+async function mxOuvrir(force) {
+  var zone = document.getElementById('mxZone'), sel = document.getElementById('mxClasse');
+  if (!zone || !sel || !currentStaff) return;
+  if (force) { MX.cache = {}; MX.conf = null; }
+  zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement de la liste de conformité…</p>';
+  try {
+    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
+    var ec = currentStaff.ecole, classes = {};
+    MX.conf.forEach(function (r) { if (String(r[3]) === ec) classes[r[4]] = (classes[r[4]] || 0) + 1; });
+    var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
+    var garde = sel.value;
+    sel.innerHTML = '<option value="">— Choisir une classe (' + liste.length + ') —</option>' + liste.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(c) + ' (' + classes[c] + ')' + (/HORS CLASSE/.test(c) ? ' ⚠️' : '') + '</option>'; }).join('');
+    if (garde && classes[garde]) { sel.value = garde; mxCharger(); }
+    else zone.innerHTML = liste.length ? '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Choisissez une classe. Les groupes « … HORS CLASSE ⚠️ » sont les élèves de la liste d\'affectation MENA absents de nos classes.</p>'
+      : '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">La liste de conformité n\'est pas encore dans la base (onglet CONFORMITE_MENA) : lancez BT1_CONFORMITE_DANS_BASE.</p>';
+  } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
+}
+async function _mxDonneesEcole(ec) {
+  if (MX.cache[ec]) return MX.cache[ec];
+  var id = SHEETS_IDS_2026_2027[ec];
+  var res = await Promise.all([_mxLire(id, 'NOTES_T1_MOYENNES!A2:G20000').catch(function () { return []; }), _mxLire(id, 'NOTES_T1!A2:K40000').catch(function () { return []; })]);
+  return (MX.cache[ec] = { moy: res[0], notes: res[1] });
+}
+// Prépare une classe (ou un groupe hors classe) : élèves, matières, moyennes publiées et calculées
+function _mxPreparer(cl, d, ec) {
+  var hors = /HORS CLASSE/.test(cl), niv = _mxNiv(cl);
+  var eleves = MX.conf.filter(function (r) { return String(r[3]) === ec && r[4] === cl; })
+    .map(function (r) { return { matricule: String(r[0]).trim().toUpperCase(), nom: String(r[1] || ''), ecole: r[3], mena: r[5], origine: r[6], etab: r[8] || 'PRINCES' }; })
+    .sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+  var dans = function (c) { return hors ? _mxNiv(c) === niv : String(c || '').trim() === cl; };
+  // matières : celles de la classe (ou du niveau pour un groupe hors classe), clé commune ANG = ANGLAIS…
+  var mats = {}, ordre = [];
+  var ajoute = function (nom) { var k = _mxCle(nom); if (!k) return null; if (!mats[k]) { mats[k] = { nom: String(nom).trim(), cle: k }; ordre.push(k); } else if (String(nom).length > mats[k].nom.length) mats[k].nom = String(nom).trim(); return k; };
+  var publie = {}, calcule = {}, idx = {};
+  eleves.forEach(function (e) { idx[e.matricule] = 1; });
+  d.moy.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[6] || ''); var m = String(r[0] || '').trim().toUpperCase(); if (k && idx[m] && r[3] !== '' && r[3] != null) (publie[m] = publie[m] || {})[k] = { v: r[3], par: r[4] }; });
+  d.notes.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[3] || ''); var m = String(r[0] || '').trim().toUpperCase(); var x = parseFloat(String(r[10]).replace(',', '.')); if (k && idx[m] && !isNaN(x)) (calcule[m] = calcule[m] || {})[k] = x; });
+  ordre.sort(function (a, b) { return mats[a].nom.localeCompare(mats[b].nom, 'fr'); });
+  return { classe: cl, niv: niv, hors: hors, eleves: eleves, mats: ordre.map(function (k) { return mats[k]; }), publie: publie, calcule: calcule };
+}
+async function mxCharger() {
+  var zone = document.getElementById('mxZone'), cl = (document.getElementById('mxClasse') || {}).value;
+  if (!zone || !cl) return;
+  zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement des moyennes de ' + _ebEsc(cl) + '…</p>';
+  try {
+    var d = await _mxDonneesEcole(currentStaff.ecole);
+    window._MXC = _mxPreparer(cl, d, currentStaff.ecole);
+    _mxDessiner();
+  } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
+}
+// 01/12/2026 — EXPORT DES MOYENNES PAR ÉTABLISSEMENT : CPP LES PRINCES (054707) et CPP LES PRINCES 2 (240127)
+// sont deux écoles différentes sur le même site : élèves mélangés dans les classes, mais un fichier séparé pour chaque
+// établissement au moment de l'import des moyennes. Une ligne par élève et par matière (toutes les classes de l'école).
+async function mxExporter(etab) {
+  if (!currentStaff) return;
+  var code = etab === 'PRINCES 2' ? '240127' : '054707', lib = etab === 'PRINCES 2' ? 'CPP LES PRINCES 2' : 'CPP LES PRINCES';
+  showToast('⏳ Préparation des moyennes de ' + lib + '…', '');
+  try {
+    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
+    var ec = currentStaff.ecole, d = await _mxDonneesEcole(ec), classes = {};
+    MX.conf.forEach(function (r) { if (String(r[3]) === ec && (r[8] || 'PRINCES') === etab) classes[r[4]] = 1; });
+    var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
+    var lignes = [['CODE ETABLISSEMENT', 'ETABLISSEMENT', 'MATRICULE', 'NOM ET PRENOMS', 'NIVEAU', 'CLASSE', 'MATIERE', 'MOYENNE T1', 'ETAT', 'SUR LISTE MENA']];
+    var nbEl = 0, manque = 0, nonPub = 0;
+    liste.forEach(function (cl) {
+      var C = _mxPreparer(cl, d, ec);
+      C.eleves.filter(function (e) { return e.etab === etab; }).forEach(function (e) {
+        nbEl++;
+        var pub = C.publie[e.matricule] || {}, cal = C.calcule[e.matricule] || {};
+        if (!C.mats.length) { lignes.push([code, lib, e.matricule, e.nom, C.niv, cl, '', '', 'AUCUNE MATIERE', e.mena]); manque++; return; }
+        C.mats.forEach(function (m) {
+          var p = pub[m.cle], c = cal[m.cle], v = '', etat = 'MANQUANTE';
+          if (p) { v = p.v; etat = 'PUBLIEE'; }
+          else if (c != null) { v = Math.round(c * 100) / 100; etat = 'CALCULEE NON PUBLIEE'; nonPub++; }
+          else manque++;
+          lignes.push([code, lib, e.matricule, e.nom, C.niv, cl, m.nom, v === '' ? '' : String(v).replace('.', ','), etat, e.mena]);
+        });
+      });
+    });
+    var csv = '﻿' + lignes.map(function (l) { return l.map(function (x) { x = String(x == null ? '' : x); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(';'); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'MOYENNES_T1_' + code + '_' + lib.replace(/\s+/g, '_') + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    showToast('✅ ' + lib + ' (' + code + ') : ' + nbEl + ' élève(s), ' + (lignes.length - 1) + ' ligne(s)' + (nonPub ? ', ' + nonPub + ' moyenne(s) non publiée(s)' : '') + (manque ? ', ' + manque + ' manquante(s)' : ''), (manque || nonPub) ? 'warn' : 'success');
+  } catch (e) { showToast('❌ Export impossible : ' + e.message, 'error'); }
+}
+function _mxCoef(k) { try { var v = parseFloat(localStorage.getItem('pss_coef_' + window._MXC.niv + '|' + k)); return isNaN(v) ? 1 : v; } catch (e) { return 1; } }
+function mxCoef(inp) { try { localStorage.setItem('pss_coef_' + window._MXC.niv + '|' + inp.dataset.k, String(inp.value).replace(',', '.')); } catch (e) {} mxRecalculer(); }
+function _mxDessiner() {
+  var C = window._MXC, zone = document.getElementById('mxZone');
+  if (!C.eleves.length) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Aucun élève dans ' + _ebEsc(C.classe) + '.</p>'; return; }
+  var th = 'padding:5px 3px;font-size:10px;background:#4A148C;color:#fff;position:sticky;top:0;z-index:1';
+  var nOui = C.eleves.filter(function (e) { return /^OUI/.test(e.mena); }).length, nP2 = C.eleves.filter(function (e) { return e.etab === 'PRINCES 2'; }).length;
+  var h = '<div style="background:#F3E5F5;color:#4A148C;border-radius:8px;padding:8px 10px;margin:4px 0 8px;font-size:0.78em">'
+    + '<b>' + _ebEsc(C.classe) + '</b> — ' + C.eleves.length + ' élève(s) · sur la liste MENA : <b>' + nOui + '</b> · absents de la liste MENA : <b>' + (C.eleves.length - nOui) + '</b>' + (nP2 ? ' · dont <b>' + nP2 + '</b> affecté(s) à CPP Les Princes 2 (240127)' : '')
+    + (C.hors ? '<br>⚠️ Élèves de la liste d\'affectation MENA absents de nos classes : saisissez leurs moyennes si vous les avez (matières du niveau ' + _ebEsc(C.niv) + ').' : '')
+    + '<br>Moyenne en noir = publiée par le professeur ou la Direction · en <span style="color:#9E9E9E">gris</span> = calculée sur ses notes, pas encore publiée (tapez-la pour la valider) · <span style="background:#FFF59D">jaune</span> = modifiée.</div>';
+  if (!C.mats.length) h += '<p style="font-size:0.8em;color:#E65100">Aucune matière trouvée pour cette classe dans les notes du 1er trimestre.</p>';
+  h += '<div style="overflow:auto;max-height:70vh;border:1px solid #ddd"><table id="mxTable" style="border-collapse:collapse;width:100%;font-size:0.8em"><thead><tr>'
+    + '<th style="' + th + ';text-align:left">Élève</th><th style="' + th + '">École</th><th style="' + th + '">Liste MENA</th>'
+    + C.mats.map(function (m) { return '<th style="' + th + '">' + _ebEsc(m.nom) + '<br><input data-k="' + m.cle + '" value="' + _mxCoef(m.cle) + '" onchange="mxCoef(this)" title="coefficient" style="width:30px;font-size:10px;text-align:center;border:none;border-radius:3px;margin-top:2px"></th>'; }).join('')
+    + '<th style="' + th + '">Moy. gén.</th><th style="' + th + '">Rang</th></tr></thead><tbody>'
+    + C.eleves.map(function (e, i) {
+      var pub = C.publie[e.matricule] || {}, cal = C.calcule[e.matricule] || {};
+      return '<tr style="background:' + (i % 2 ? '#FAFAFA' : '#fff') + '"><td style="padding:3px 5px;border-bottom:1px solid #eee;white-space:nowrap"><b>' + _ebEsc(e.nom) + '</b><br><span style="font-size:10px;color:#888">' + _ebEsc(e.matricule) + '</span></td>'
+        + '<td style="padding:3px;border-bottom:1px solid #eee;font-size:10px;text-align:center">' + _ebEsc(String(e.ecole).replace('CPP ', '')) + '</td>'
+        + '<td style="padding:3px;border-bottom:1px solid #eee;font-size:10px;text-align:center;font-weight:700;color:' + (/^OUI/.test(e.mena) ? '#2E7D32' : '#C62828') + '">' + _ebEsc(e.mena) + (e.etab === 'PRINCES 2' ? '<br><span style="color:#6A1B9A">PRINCES 2</span>' : '') + '</td>'
+        + C.mats.map(function (m, j) {
+          var p = pub[m.cle], c = cal[m.cle], v = p ? String(p.v).replace('.', ',') : '';
+          return '<td style="padding:2px;border-bottom:1px solid #eee;text-align:center"><input data-i="' + i + '" data-j="' + j + '" value="' + _ebEsc(v) + '"' + (!p && c != null ? ' placeholder="' + String(Math.round(c * 100) / 100).replace('.', ',') + '"' : '')
+            + ' title="' + (p ? 'publiée par ' + _ebEsc(p.par || '') : (c != null ? 'calculée sur les notes, non publiée' : 'aucune moyenne')) + '" inputmode="decimal" oninput="mxMarque(this)" style="width:44px;padding:3px;text-align:center;border:1px solid ' + (p ? '#ccc' : '#EF9A9A') + ';border-radius:4px;font-size:12px"></td>';
+        }).join('')
+        + '<td id="mxMG' + i + '" style="padding:3px;border-bottom:1px solid #eee;text-align:center;font-weight:700;color:#4A148C"></td><td id="mxRg' + i + '" style="padding:3px;border-bottom:1px solid #eee;text-align:center"></td></tr>';
+    }).join('') + '</tbody></table></div>'
+    + '<div id="mxMsg" style="margin-top:8px;font-size:0.8em"></div>'
+    + '<button id="mxBtn" onclick="mxEnregistrer()" style="width:100%;margin-top:8px;padding:11px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:0.88em;cursor:pointer">💾 Enregistrer les moyennes modifiées</button>';
+  zone.innerHTML = h;
+  mxRecalculer();
+}
+function _mxVal(inp) { var t = String(inp.value || '').trim(); if (t === '') t = String(inp.placeholder || ''); var x = parseFloat(t.replace(',', '.')); return isNaN(x) ? null : x; }
+function mxMarque(inp) {
+  var C = window._MXC, e = C.eleves[+inp.dataset.i], m = C.mats[+inp.dataset.j], p = (C.publie[e.matricule] || {})[m.cle];
+  var t = String(inp.value || '').trim().replace(',', '.'), x = parseFloat(t);
+  var change = t !== '' && (!p || x !== parseFloat(String(p.v).replace(',', '.')));
+  inp.style.background = change ? ((isNaN(x) || x < 0 || x > 20) ? '#FFCDD2' : '#FFF59D') : '#fff';
+  mxRecalculer();
+}
+function mxRecalculer() {
+  var C = window._MXC; if (!C) return;
+  var coefs = C.mats.map(function (m) { var el = document.querySelector('#mxTable input[data-k="' + m.cle + '"]'); var v = el ? parseFloat(String(el.value).replace(',', '.')) : 1; return isNaN(v) ? 0 : v; });
+  var mg = C.eleves.map(function (e, i) {
+    var s = 0, c = 0;
+    C.mats.forEach(function (m, j) { var inp = document.querySelector('#mxTable input[data-i="' + i + '"][data-j="' + j + '"]'); var x = inp ? _mxVal(inp) : null; if (x !== null && coefs[j] > 0) { s += x * coefs[j]; c += coefs[j]; } });
+    return c ? Math.round(s / c * 100) / 100 : null;
+  });
+  var tri = mg.map(function (v, i) { return { v: v, i: i }; }).filter(function (x) { return x.v !== null; }).sort(function (a, b) { return b.v - a.v; });
+  var rang = {}; tri.forEach(function (x, k) { rang[x.i] = (k > 0 && x.v === tri[k - 1].v) ? rang[tri[k - 1].i] : k + 1; });
+  mg.forEach(function (v, i) {
+    var a = document.getElementById('mxMG' + i), b = document.getElementById('mxRg' + i);
+    if (a) a.textContent = v === null ? '—' : String(v.toFixed(2)).replace('.', ',');
+    if (b) b.textContent = rang[i] ? rang[i] + (rang[i] === 1 ? 'er' : 'e') : '—';
+  });
+  C.mg = mg; C.rang = rang;
+}
+async function mxEnregistrer() {
+  var C = window._MXC; if (!C) return;
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
+  var parMat = {}, err = [];
+  document.querySelectorAll('#mxTable input[data-i]').forEach(function (inp) {
+    var e = C.eleves[+inp.dataset.i], m = C.mats[+inp.dataset.j], p = (C.publie[e.matricule] || {})[m.cle];
+    var t = String(inp.value || '').trim().replace(',', '.'); if (t === '') return;
+    var x = parseFloat(t);
+    if (isNaN(x) || x < 0 || x > 20) { err.push(e.nom + ' (' + m.nom + ')'); return; }
+    if (p && x === parseFloat(String(p.v).replace(',', '.'))) return;
+    (parMat[m.nom] = parMat[m.nom] || []).push({ matricule: e.matricule, nom: e.nom, moyenne: x });
+  });
+  if (err.length) { showToast('Moyenne invalide (0 à 20) : ' + err.slice(0, 3).join(', '), 'error'); return; }
+  var mats = Object.keys(parMat);
+  if (!mats.length) { showToast('Aucune moyenne modifiée', 'warn'); return; }
+  var total = mats.reduce(function (s, m) { return s + parMat[m].length; }, 0);
+  if (!confirm('Enregistrer ' + total + ' moyenne(s) du 1er trimestre en ' + C.classe + ' au nom de la Direction ?\n' + mats.map(function (m) { return '• ' + m + ' : ' + parMat[m].length; }).join('\n'))) return;
+  var btn = document.getElementById('mxBtn'), msg = document.getElementById('mxMsg');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Enregistrement…'; }
+  var ok = 0, refus = [];
+  for (var i = 0; i < mats.length; i++) {
+    var m = mats[i];
+    var payload = { type: 'MOYENNES', ecole: currentStaff.ecole || '', trimestre: 'NOTES_T1', classe: C.classe, matiere: m,
+                    enseignant: 'DIRECTION ' + c.matricule, date: new Date().toLocaleDateString('fr-FR'), moyennes: parMat[m] };
+    if (msg) msg.innerHTML = '⏳ ' + _ebEsc(m) + ' (' + (i + 1) + '/' + mats.length + ')…';
+    var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
+    if (r && r.ok) ok += parMat[m].length; else refus.push(m + ' : ' + ((r && (r.message || r.error)) || 'pas de réponse du serveur'));
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les moyennes modifiées'; }
+  if (msg) msg.innerHTML = '<span style="color:#2E7D32;font-weight:700">✅ ' + ok + ' moyenne(s) enregistrée(s).</span>' + (refus.length ? '<br><span style="color:#C62828">' + refus.map(_ebEsc).join('<br>') + '</span>' : '');
+  showToast(refus.length ? '⚠️ ' + ok + ' moyenne(s), ' + refus.length + ' refus' : '✅ ' + ok + ' moyenne(s) enregistrée(s)', refus.length ? 'error' : 'success');
+  if (ok) { delete MX.cache[currentStaff.ecole]; setTimeout(mxCharger, 1200); }
+}
+function mxImprimer() {
+  var C = window._MXC; if (!C) { showToast('Choisissez d\'abord une classe', 'error'); return; }
+  var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+  var th = 'style="border:1px solid #000;padding:3px;background:#EDE7F6;font-size:9.5px"', td = 'style="border:1px solid #000;padding:2px 3px;font-size:10.5px;text-align:center"';
+  var lignes = C.eleves.map(function (e, i) {
+    return '<tr><td ' + td + '>' + (i + 1) + '</td><td style="border:1px solid #000;padding:2px 4px;font-size:10.5px"><b>' + _ebEsc(e.nom) + '</b><br><span style="font-size:9px">' + _ebEsc(e.matricule) + ' · ' + _ebEsc(String(e.ecole).replace('CPP ', '')) + ' · MENA : ' + _ebEsc(e.mena) + (e.etab === 'PRINCES 2' ? ' (PRINCES 2)' : '') + '</span></td>'
+      + C.mats.map(function (m, j) { var inp = document.querySelector('#mxTable input[data-i="' + i + '"][data-j="' + j + '"]'); var x = inp ? _mxVal(inp) : null; return '<td ' + td + '>' + (x === null ? '—' : String(x).replace('.', ',')) + '</td>'; }).join('')
+      + '<td ' + td + '><b>' + (C.mg[i] === null ? '—' : String(C.mg[i].toFixed(2)).replace('.', ',')) + '</b></td><td ' + td + '>' + (C.rang[i] || '—') + '</td></tr>';
+  }).join('');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Matrice des moyennes — ' + _ebEsc(C.classe) + '</title><style>body{font-family:Arial;margin:8px}tr{page-break-inside:avoid}thead{display:table-header-group}@media print{.np{display:none}@page{size:A4 landscape;margin:7mm}}</style></head><body>'
+    + '<div class="np" style="padding:8px;background:#eee;margin-bottom:8px"><button onclick="window.print()" style="padding:8px 16px;background:#000;color:#fff;border:none;border-radius:4px">🖨️ Imprimer</button></div>'
+    + '<div style="text-align:center;font-weight:bold;font-size:14px">' + _ebEsc((typeof ECOLE_LABELS !== 'undefined' && ECOLE_LABELS[currentStaff.ecole]) || currentStaff.ecole) + '</div>'
+    + '<div style="text-align:center;font-weight:bold;font-size:15px;margin:3px 0 8px">MATRICE DES MOYENNES — 1er TRIMESTRE 2026-2027 — ' + _ebEsc(C.classe) + '</div>'
+    + '<table style="width:100%;border-collapse:collapse"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Élève</th>' + C.mats.map(function (m) { var el = document.querySelector('#mxTable input[data-k="' + m.cle + '"]'); return '<th ' + th + '>' + _ebEsc(m.nom) + '<br>coef ' + _ebEsc(el ? el.value : 1) + '</th>'; }).join('')
+    + '<th ' + th + '>Moy. gén.</th><th ' + th + '>Rang</th></tr></thead><tbody>' + lignes + '</tbody></table>'
+    + '<div style="text-align:right;margin-top:14px;font-size:12px">La Directrice<br><br><br>____________________</div></body></html>');
+  w.document.close();
 }
 
 // ── 01/12/2026 — Impression des résultats de l'examen blanc, classe par classe (rang, moyenne, résultat, mention) ──
