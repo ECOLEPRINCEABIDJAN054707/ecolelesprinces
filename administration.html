@@ -24658,21 +24658,25 @@ async function cbCharger(pfx) {
 function _cbRendre(pfx, N) {
   var f2 = function (x) { return x === null || x === undefined ? '—' : x.toFixed(2).replace('.', ','); };
   var card = function (t, v, c) { return '<div style="flex:1;min-width:95px;background:#fff;border:1.5px solid ' + c + ';border-radius:8px;padding:6px;text-align:center"><div style="font-size:0.7em;color:#607D8B">' + t + '</div><div style="font-size:1.05em;font-weight:800;color:' + c + '">' + v + '</div></div>'; };
-  var td = 'padding:5px 6px;border-bottom:1px solid #ECEFF1;font-size:11.5px', tri = (_cbZ(pfx, 'Tri') || {}).value || 'classe';
+  var td = 'padding:5px 6px;border-bottom:1px solid #ECEFF1;font-size:11.5px', tri = (_cbZ(pfx, 'Tri') || {}).value || 'classe', filtre = (_cbZ(pfx, 'Filtre') || {}).value || '';
+  var voit = function (e) { return !filtre || (filtre !== '__HORS' && e._C.lib === filtre); }, rang = 0;
   var h = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">'
     + card('Effectif ' + N.niv, N.st.eff + (N.hors.length ? ' (dont ' + N.hors.length + ' absents PSS)' : ''), '#0D47A1')
     + card('Bulletins complets', N.st.complets + ' / ' + N.eleves.length, N.st.complets === N.eleves.length ? '#2E7D32' : '#E65100')
     + card('Moyenne du niveau', f2(N.st.moy), '#0D47A1') + card('Plus forte', f2(N.st.max), '#2E7D32') + card('Plus faible', f2(N.st.min), '#C62828')
     + card('Moyenne ≥ 10', N.st.sup10 + (N.st.avec ? ' (' + Math.round(N.st.sup10 * 100 / N.st.avec) + ' %)' : ''), '#6A1B9A') + '</div>'
     + _cbTableauClasses(pfx, N)
-    + '<div style="display:flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:0.8em"><b>Liste unique du niveau ' + _ebEsc(N.niv) + '</b> — trier par '
+    + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 4px;font-size:0.8em"><b>Liste du niveau ' + _ebEsc(N.niv) + '</b> — classe '
+    + '<select id="cbFiltre_' + pfx + '" onchange="_cbRendre(\'' + pfx + '\', CB.cls[\'' + pfx + '\'])" style="padding:3px;border:1.5px solid #0D47A1;border-radius:6px;font-size:0.95em;font-weight:700;color:#0D47A1"><option value="">Toutes les classes</option>'
+    + N.classes.map(function (C) { return '<option value="' + _ebEsc(C.lib) + '"' + (C.lib === filtre ? ' selected' : '') + '>' + _ebEsc(C.lib) + '</option>'; }).join('') + (N.hors.length ? '<option value="__HORS"' + (filtre === '__HORS' ? ' selected' : '') + '>Absents de PSS</option>' : '') + '</select> — trier par '
     + '<select id="cbTri_' + pfx + '" onchange="cbCharger(\'' + pfx + '\')" style="padding:3px;border:1px solid #B0BEC5;border-radius:6px;font-size:0.95em">'
     + [['classe', 'classe'], ['nom', 'nom'], ['moyenne', 'moyenne générale']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === tri ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
     + '<div style="overflow:auto;max-height:65vh;border:1px solid #CFD8DC;border-radius:8px"><table style="width:100%;border-collapse:collapse;background:#fff"><thead><tr style="background:#0D47A1;color:#fff;font-size:10.5px;position:sticky;top:0">'
     + '<th style="padding:6px">N°</th><th style="padding:6px;text-align:left">Matricule</th><th style="padding:6px;text-align:left">Nom et prénoms</th><th style="padding:6px">Classe</th><th style="padding:6px">Moy. gén.</th><th style="padding:6px">Rang classe</th><th style="padding:6px">Abs. (h)</th><th style="padding:6px;text-align:left">Distinction</th><th style="padding:6px;text-align:left">Sanction</th><th style="padding:6px;text-align:left">Appréciation du conseil</th><th style="padding:6px;text-align:left">Moyennes manquantes</th><th style="padding:6px">Bulletin</th></tr></thead><tbody>'
     + N.eleves.map(function (e, i) {
+      if (!voit(e)) return ''; rang++;
       var coul = e.mg === null ? '#90A4AE' : e.mg >= 10 ? '#2E7D32' : '#C62828';
-      return '<tr' + (e.man.length ? ' style="background:#FFF8E1"' : '') + '><td style="' + td + ';text-align:center">' + (i + 1) + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
+      return '<tr' + (e.man.length ? ' style="background:#FFF8E1"' : '') + '><td style="' + td + ';text-align:center">' + rang + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
         + '<td style="' + td + ';text-align:center;font-size:10.5px">' + _ebEsc(e._C.lib) + '</td>'
         + '<td style="' + td + ';text-align:center;font-weight:800;color:' + coul + '">' + f2(e.mg) + '</td><td style="' + td + ';text-align:center">' + (e.rang ? e.rang + (e.rang === 1 ? 'er' : 'e') + ' / ' + e._C.st.eff : '') + '</td>'
         + '<td style="' + td + ';text-align:center">' + (e.abs || '') + '</td>' + _cbCellsDecision(pfx, e._C, e, i, td)
@@ -24680,7 +24684,8 @@ function _cbRendre(pfx, N) {
         + '<td style="' + td + ';text-align:center"><button onclick="cbBulletins(\'' + pfx + '\',' + i + ')" style="padding:3px 8px;border:1px solid #0D47A1;background:#fff;color:#0D47A1;border-radius:6px;font-size:10.5px;cursor:pointer">👁️ Voir</button></td></tr>';
     }).join('')
     + N.hors.map(function (e, i) {
-      return '<tr style="background:#FFF3E0"><td style="' + td + ';text-align:center">' + (N.eleves.length + i + 1) + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
+      if (filtre && filtre !== '__HORS') return ''; rang++;
+      return '<tr style="background:#FFF3E0"><td style="' + td + ';text-align:center">' + rang + '</td><td style="' + td + '">' + _ebEsc(e.mat) + '</td><td style="' + td + '">' + _ebEsc(e.nom) + '</td>'
         + '<td style="' + td + ';text-align:center;font-size:10.5px;color:#E65100" colspan="8">⚠️ Inscrit MENA absent de PSS — aucune note, pas de bulletin (figure sans moyenne dans l\'export MENA)</td><td style="' + td + '"></td></tr>';
     }).join('') + '</tbody></table></div>'
     + '<div style="font-size:0.75em;color:#607D8B;margin-top:6px">Moyennes publiées par les enseignants. Ligne jaune = bulletin incomplet. Distinction, sanction et appréciation automatiques : TH ≥ 12, TH + Encouragement ≥ 14, TH + Félicitations ≥ 16, Avertissement travail &lt; 8,5, Blâme travail &lt; 6. Rang = rang dans la classe entière.</div>';
@@ -24697,7 +24702,7 @@ function _cbTableauClasses(pfx, N) {
       else if (pfx === 'dir') act = C.valide
         ? '<button onclick="cbPublier(\'' + pfx + '\',' + k + ')" style="padding:3px 8px;background:#6A1B9A;color:#fff;border:none;border-radius:6px;font-size:10.5px;cursor:pointer">📤 Publier</button> <button onclick="cbConseilEtat(\'' + pfx + '\',' + k + ',\'ROUVRIR\')" style="padding:3px 8px;background:#fff;color:#E65100;border:1px solid #E65100;border-radius:6px;font-size:10.5px;cursor:pointer">🔓</button>'
         : '<button onclick="cbConseilEtat(\'' + pfx + '\',' + k + ',\'VALIDER\')" style="padding:3px 8px;background:#2E7D32;color:#fff;border:none;border-radius:6px;font-size:10.5px;cursor:pointer">🔒 Valider</button>';
-      return '<tr><td style="' + td + ';font-weight:700">' + _ebEsc(C.lib) + '</td><td style="' + td + ';text-align:center">' + C.eleves.length + (C.st.eff !== C.eleves.length ? ' / ' + C.st.eff : '') + '</td>'
+      return '<tr><td style="' + td + ';font-weight:700"><a href="javascript:void(0)" onclick="var f=document.getElementById(\'cbFiltre_' + pfx + '\');if(f){f.value=' + _ebEsc(JSON.stringify(C.lib)).replace(/"/g, '&quot;') + ';_cbRendre(\'' + pfx + '\',CB.cls[\'' + pfx + '\']);f.scrollIntoView({block:\'center\'});}" style="color:#0D47A1">' + _ebEsc(C.lib) + ' 🔍</a></td><td style="' + td + ';text-align:center">' + C.eleves.length + (C.st.eff !== C.eleves.length ? ' / ' + C.st.eff : '') + '</td>'
         + '<td style="' + td + ';text-align:center;color:' + (comp === C.eleves.length ? '#2E7D32' : '#E65100') + ';font-weight:700">' + comp + '</td><td style="' + td + ';text-align:center">' + f2(C.st.moyC) + '</td>'
         + '<td style="' + td + '">' + _ebEsc(C.pp || '—') + '</td><td style="' + td + '">' + (C.valide ? '🔒 validée' : '📝 en cours') + '</td><td style="' + td + ';text-align:center;white-space:nowrap">' + act + '<div id="cbPub_' + pfx + '_' + k + '" style="font-size:10px"></div></td></tr>';
     }).join('') + '</tbody></table></div>';
