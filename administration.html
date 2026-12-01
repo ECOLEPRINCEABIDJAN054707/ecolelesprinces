@@ -24417,34 +24417,60 @@ async function _cbDonnees(ec) {
     var a = _cbMin(x[11]), b = _cbMin(x[12]);
     abs[mat] = (abs[mat] || 0) + (a !== null && b !== null && b > a ? (b - a) / 60 : 1);
   });
-  return (CB.cache[ec] = { syn: r[0], moy: r[1], notes: r[2], abs: abs, etab: etab, aEtab: r[4].length > 0, idt: idt, cons: cons, etatCl: etatCl });
+  return (CB.cache[ec] = { syn: r[0], moy: r[1], notes: r[2], abs: abs, etab: etab, aEtab: r[4].length > 0, conf: r[4], idt: idt, cons: cons, etatCl: etatCl });
 }
 
+// 01/12/2026 — 3 sous-sections à CPP LES PRINCES :
+//   PRINCES   = élèves de CPP LES PRINCES uniquement (054707, classes PSS)
+//   MENA      = liste MENA 054707 complète : CPP LES PRINCES + CPP ANYAMA + CPP DABOU + inscrits MENA absents de PSS
+//   PRINCES 2 = élèves de CPP LES PRINCES 2 (240127)
+var CB_ONGLETS = [['PRINCES', '🏫 CPP Les Princes (054707)'], ['MENA', '📋 Princes + Anyama + Dabou + absents de PSS'], ['PRINCES 2', '🏫 CPP Les Princes 2 (240127)']];
+function cbOnglet(pfx, v) { var s = _cbZ(pfx, 'Etab'); if (s) s.value = v; _cbZ(pfx, 'Classe').value = ''; cbOuvrir(pfx); }
+function _cbMode(pfx, d) { var s = _cbZ(pfx, 'Etab'); return d.aEtab ? ((s && s.value) || 'PRINCES') : ''; }
 async function cbOuvrir(pfx, force) {
   if (!currentStaff) return;
   var ec = currentStaff.ecole, zone = _cbZ(pfx, 'Zone'), sel = _cbZ(pfx, 'Classe'), selE = _cbZ(pfx, 'Etab');
-  if (force) delete CB.cache[ec];
+  if (force) CB.cache = {};
   zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement des listes et des moyennes…</p>';
   try {
     var d = await _cbDonnees(ec);
-    if (selE) selE.style.display = d.aEtab ? '' : 'none';
-    var et = d.aEtab ? (selE.value || 'PRINCES') : '';
-    var classes = {}, vus = {};
-    d.syn.forEach(function (r) {
-      var cl = String(r[0] || '').trim(), mat = String(r[1] || '').trim().toUpperCase(), niv = _mxNiv(cl);
-      if (!cl || !mat || !niv || vus[mat]) return; vus[mat] = 1;
-      if (et && (d.etab[mat] || 'PRINCES') !== et) return;
-      classes[cl] = (classes[cl] || 0) + 1;
+    if (selE) { if (!selE.querySelector('option[value="MENA"]')) selE.innerHTML = CB_ONGLETS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join(''); selE.style.display = 'none'; }
+    var mode = _cbMode(pfx, d), groupes = {}, libs = {}, nivs = {}, vus = {}, parEc = {};
+    if (mode === 'MENA') {
+      d.conf.forEach(function (r) {
+        if ((r[8] || 'PRINCES') !== 'PRINCES') return;
+        var e = String(r[3] || '').trim(), cl = String(r[4] || '').trim(), n = _mxNiv(cl) || _mxNiv(r[2]); if (!cl || !n) return;
+        var hors = /HORS CLASSE/.test(cl), k = (hors ? 'HORS' : e) + '||' + cl;
+        groupes[k] = (groupes[k] || 0) + 1; nivs[k] = n;
+        libs[k] = hors ? '⚠️ ' + n + ' — absents de PSS' : (e === ec ? cl : cl + ' — ' + e.replace(/^CPP /, ''));
+        var t = hors ? 'absents de PSS' : e; parEc[t] = (parEc[t] || 0) + 1;
+      });
+    } else {
+      d.syn.forEach(function (r) {
+        var cl = String(r[0] || '').trim(), mat = String(r[1] || '').trim().toUpperCase(), n = _mxNiv(cl);
+        if (!cl || !mat || !n || vus[mat]) return; vus[mat] = 1;
+        if (mode && (d.etab[mat] || 'PRINCES') !== mode) return;
+        groupes[cl] = (groupes[cl] || 0) + 1; nivs[cl] = n; libs[cl] = cl;
+      });
+    }
+    var liste = Object.keys(groupes).sort(function (a, b) {
+      var r = function (k) { return /^HORS/.test(k) ? 2 : (mode === 'MENA' && k.indexOf(ec + '||') !== 0 ? 1 : 0); };
+      return MX_NIV.indexOf(nivs[a]) - MX_NIV.indexOf(nivs[b]) || r(a) - r(b) || libs[a].localeCompare(libs[b], 'fr', { numeric: true });
     });
-    var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
-    var eff = liste.reduce(function (s, c) { return s + classes[c]; }, 0), garde = sel.value;
+    var eff = liste.reduce(function (s2, c) { return s2 + groupes[c]; }, 0), garde = sel.value;
     sel.innerHTML = '<option value="">— Choisir une classe (' + liste.length + ') —</option>' + MX_NIV.map(function (n) {
-      var cl = liste.filter(function (c) { return _mxNiv(c) === n; }); if (!cl.length) return '';
-      return '<optgroup label="' + n + '">' + cl.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(c) + ' (' + classes[c] + ')</option>'; }).join('') + '</optgroup>';
+      var cl = liste.filter(function (c) { return nivs[c] === n; }); if (!cl.length) return '';
+      return '<optgroup label="' + n + '">' + cl.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(libs[c]) + ' (' + groupes[c] + ')</option>'; }).join('') + '</optgroup>';
     }).join('');
-    _cbZ(pfx, 'Resume').innerHTML = '<div style="background:#0D47A1;color:#fff;border-radius:8px;padding:10px 12px;margin:4px 0 8px;font-size:0.82em"><b>🎓 '
-      + _ebEsc(et ? _mxLibEtab(et) : ec) + '</b> — <b>' + liste.length + '</b> classe(s) du secondaire · <b>' + eff + '</b> élève(s) dans PSS</div>';
-    if (garde && classes[garde]) { sel.value = garde; cbCharger(pfx); }
+    var onglets = d.aEtab ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px">' + CB_ONGLETS.map(function (o) {
+      var on = o[0] === mode;
+      return '<button onclick="cbOnglet(\'' + pfx + '\',\'' + o[0] + '\')" style="flex:1;min-width:180px;padding:9px 10px;border-radius:8px;font-weight:700;font-size:0.8em;cursor:pointer;'
+        + (on ? 'background:#0D47A1;color:#fff;border:2px solid #0D47A1' : 'background:#fff;color:#0D47A1;border:2px solid #90CAF9') + '">' + o[1] + '</button>';
+    }).join('') + '</div>' : '';
+    var titre = mode === 'MENA' ? 'Liste MENA 054707 complète' : mode ? _mxLibEtab(mode) : ec;
+    _cbZ(pfx, 'Resume').innerHTML = onglets + '<div style="background:#0D47A1;color:#fff;border-radius:8px;padding:10px 12px;margin:0 0 8px;font-size:0.82em"><b>🎓 ' + _ebEsc(titre) + '</b> — <b>' + liste.length + '</b> classe(s) · <b>' + eff + '</b> élève(s)'
+      + (mode === 'MENA' ? '<div style="margin-top:3px;opacity:.9">' + Object.keys(parEc).map(function (k) { return _ebEsc(k) + ' : ' + parEc[k]; }).join(' · ') + '</div>' : '') + '</div>';
+    if (garde && groupes[garde]) { sel.value = garde; cbCharger(pfx); }
     else zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Choisissez une classe.</p>';
   } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
 }
@@ -24497,17 +24523,28 @@ function _cbCalculer(ec, cl, et) {
     e.propDist = /TABLEAU/.test(e.dist) ? e.dist : ''; e.propSanc = /AVERT|BLAME/.test(e.dist) ? e.dist : '';
     e.dec = d.cons[cl + '|' + e.mat] || null;
   });
-  if (et) { M.forEach(function (m) { m.pubEt = 0; }); eleves = eleves.filter(function (e) { return e.etab === et; }); }
+  var tous = eleves.slice();
+  if (et) { eleves = eleves.filter(function (e) { return e.etab === et; }); }
   st.effEt = eleves.length;
   var ec2 = d.etatCl[cl] || {};
-  return { ec: ec, cl: cl, et: et, niv: niv, eleves: eleves, mats: M, st: st, valide: ec2.etat === 'VALIDE', valPar: ec2.par || '', valDate: ec2.date || '', pp: (ec === 'CPP LES PRINCES' ? CB_PP[_ebNorm(cl)] : '') || '' };
+  return { ec: ec, cl: cl, et: et, niv: niv, eleves: eleves, tous: tous, mats: M, st: st, valide: ec2.etat === 'VALIDE', valPar: ec2.par || '', valDate: ec2.date || '', pp: (ec === 'CPP LES PRINCES' ? CB_PP[_ebNorm(cl)] : '') || '' };
 }
 
 async function cbCharger(pfx) {
   var cl = _cbZ(pfx, 'Classe').value, zone = _cbZ(pfx, 'Zone'); if (!cl) return;
   try {
-    var ec = currentStaff.ecole, d = await _cbDonnees(ec), selE = _cbZ(pfx, 'Etab');
-    var C = CB.cls[pfx] = _cbCalculer(ec, cl, d.aEtab ? (selE.value || 'PRINCES') : '');
+    var ec = currentStaff.ecole, d = await _cbDonnees(ec), mode = _cbMode(pfx, d), C;
+    if (mode === 'MENA') {
+      var p = cl.split('||'), ecSrc = p[0], clSrc = p[1];
+      var liste = d.conf.filter(function (r) { return (r[8] || 'PRINCES') === 'PRINCES' && String(r[4] || '').trim() === clSrc && (ecSrc === 'HORS' || String(r[3] || '').trim() === ecSrc); });
+      if (ecSrc === 'HORS') { CB.cls[pfx] = null; zone.innerHTML = _cbHors(liste, clSrc); return; }
+      var surListe = {}; liste.forEach(function (r) { surListe[String(r[0]).trim().toUpperCase()] = 1; });
+      if (ecSrc !== ec) await _cbDonnees(ecSrc);
+      C = _cbCalculer(ecSrc, clSrc, '');
+      C.eleves = C.eleves.filter(function (e) { return surListe[e.mat]; }); C.st.effEt = C.eleves.length;
+      C.lecture = ecSrc !== ec; C.et = 'PRINCES';
+      CB.cls[pfx] = C;
+    } else C = CB.cls[pfx] = _cbCalculer(ec, cl, mode);
     var f2 = function (x) { return x === null || x === undefined ? '—' : x.toFixed(2).replace('.', ','); };
     var card = function (t, v, c) { return '<div style="flex:1;min-width:95px;background:#fff;border:1.5px solid ' + c + ';border-radius:8px;padding:6px;text-align:center"><div style="font-size:0.7em;color:#607D8B">' + t + '</div><div style="font-size:1.05em;font-weight:800;color:' + c + '">' + v + '</div></div>'; };
     var td = 'padding:5px 6px;border-bottom:1px solid #ECEFF1;font-size:11.5px';
@@ -24591,11 +24628,12 @@ function _cbBarreConseil(pfx, C) {
   var h = '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;font-size:0.8em;' + (C.valide ? 'background:#E8F5E9;color:#1B5E20' : 'background:#E3F2FD;color:#0D47A1') + '">'
     + (C.valide ? '🔒 <b>Classe VALIDÉE</b> après le conseil' + (C.valPar ? ' par ' + _ebEsc(C.valPar) : '') + (C.valDate ? ' le ' + _ebEsc(C.valDate) : '') + ' — décisions verrouillées.'
       : '📝 <b>Conseil en cours</b> — distinctions, sanctions et appréciations calculées automatiquement sur la moyenne générale.');
+  if (C.lecture) return h + '<div style="margin-top:4px">👁️ Consultation : les décisions et les bulletins de cette classe sont faits par la direction de ' + _ebEsc(C.ec) + '.</div></div>';
   if (pfx === 'dir') {
     if (!C.valide) h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="cbConseilEtat(\'' + pfx + '\',\'VALIDER\')" style="padding:8px 14px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🔒 Valider la classe</button></div>';
-    else h += '<div style="margin-top:6px"><button onclick="cbConseilEtat(\'' + pfx + '\',\'ROUVRIR\')" style="padding:6px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-weight:700;cursor:pointer">🔓 Rouvrir la classe</button></div>';
+    else h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button onclick="cbPublier(\'' + pfx + '\')" style="padding:8px 14px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📤 Publier les bulletins (PDF dans Drive) — toute la classe</button><button onclick="cbConseilEtat(\'' + pfx + '\',\'ROUVRIR\')" style="padding:6px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-weight:700;cursor:pointer">🔓 Rouvrir la classe</button></div>';
   }
-  return h + '</div>';
+  return h + '<div id="cbPub_' + pfx + '" style="margin-top:6px"></div></div>';
 }
 async function _cbEnvoyer(payload) {
   var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return null; }
@@ -24625,6 +24663,48 @@ async function cbConseilEtat(pfx, op) {
   var r = await _cbEnvoyer({ op: op, ecole: C.ec, classe: C.cl });
   if (r && r.ok) { showToast(op === 'VALIDER' ? '🔒 ' + C.cl + ' validée' : '🔓 ' + C.cl + ' rouverte', 'success'); delete CB.cache[C.ec]; setTimeout(function () { cbCharger(pfx); }, 800); }
   else showToast('❌ ' + ((r && (r.error || r.message)) || 'pas de réponse du serveur'), 'error');
+}
+
+// ── Publication : PDF de chaque bulletin dans Drive (serveur), toute la classe (Princes 1 et Princes 2) ──
+async function cbPublier(pfx) {
+  var C = CB.cls[pfx]; if (!C || !C.valide) return;
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
+  var liste = C.tous || C.eleves, inc = liste.filter(function (e) { return e.man.length; }).length;
+  if (!confirm('Publier ' + liste.length + ' bulletin(s) de ' + C.cl + ' en PDF dans Drive ?' + (inc ? '\n⚠️ ' + inc + ' bulletin(s) incomplet(s) (moyennes manquantes) seront publiés tels quels.' : '') + '\nUne republication remplace les anciens PDF.')) return;
+  var zone = document.getElementById('cbPub_' + pfx), faits = 0, err = [], dossier = '';
+  var base = { trimestre: '1er TRIMESTRE', annee: '2026-2027', dateFait: '14/12/2026', logo: '__LOGO__', emb: '__EMBLEME__' };
+  for (var i = 0; i < liste.length; i += 5) {
+    var lot = liste.slice(i, i + 5).map(function (e) {
+      var cfg = Object.assign({}, _cbEntete(C.ec, e.etab || C.et), base);
+      return { matricule: e.mat, nom: e.nom, etab: e.etab || '', html: bulmHtml(_cbBulletin(C, e), cfg).replace('<head>', '<head><style>@page{size:A4;margin:9mm}</style>') };
+    });
+    if (zone) zone.innerHTML = '<div style="background:#F3E5F5;color:#4A148C;border-radius:8px;padding:8px;font-size:0.8em">⏳ Publication ' + Math.min(i + 5, liste.length) + ' / ' + liste.length + '…</div>';
+    var r = null;
+    try {
+      var resp = await pssFetch(APPS_SCRIPT_POINTAGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({
+        type: 'BULLETIN_PDF', staffMatricule: c.matricule, staffCode: c.code, ecole: C.ec, classe: C.cl, bulletins: lot, logo: CB_LOGO, embleme: CB_EMBLEME }) });
+      r = await resp.json();
+    } catch (x) { r = { ok: false, error: 'pas de réponse du serveur' }; }
+    if (r && r.n) faits += r.n;
+    if (r && r.dossier) dossier = r.dossier;
+    if (!r || !r.ok) err = err.concat((r && r.erreurs && r.erreurs.length) ? r.erreurs : [(r && r.error) || 'erreur']);
+    if (r && r.error && !r.n) break;   // refus global (classe non validée, droits…) : on arrête
+  }
+  if (zone) zone.innerHTML = '<div style="background:' + (err.length ? '#FFF3E0;color:#E65100' : '#E8F5E9;color:#1B5E20') + ';border-radius:8px;padding:8px;font-size:0.8em">'
+    + (faits ? '✅ <b>' + faits + ' / ' + liste.length + '</b> bulletin(s) publié(s) en PDF.' : '❌ Aucun bulletin publié.')
+    + (dossier ? ' <a href="' + _ebEsc(dossier) + '" target="_blank">📁 Ouvrir le dossier Drive</a>' : '')
+    + (err.length ? '<br>' + err.slice(0, 8).map(_ebEsc).join('<br>') : '') + '</div>';
+  showToast(err.length ? '⚠️ ' + faits + ' publié(s), ' + err.length + ' problème(s)' : '✅ ' + faits + ' bulletin(s) publié(s)', err.length ? 'warn' : 'success');
+}
+
+// Inscrits MENA absents de PSS (groupe « HORS CLASSE ») : pas de notes, donc pas de bulletin
+function _cbHors(liste, cl) {
+  var td = 'padding:5px 6px;border-bottom:1px solid #ECEFF1;font-size:11.5px', n = _mxNiv(cl);
+  return '<div style="background:#FFF3E0;color:#E65100;border-radius:8px;padding:10px 12px;margin:6px 0;font-size:0.82em"><b>⚠️ ' + _ebEsc(n) + ' — inscrits sur la liste MENA 054707 mais absents de PSS : ' + liste.length + ' élève(s)</b><br>Aucune note dans PSS, donc pas de bulletin. Ils figurent sans moyenne dans l\'export MENA (Matrice des moyennes → 📥 Export MENA 054707).</div>'
+    + '<table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #FFCC80"><thead><tr style="background:#E65100;color:#fff;font-size:10.5px"><th style="padding:6px">N°</th><th style="padding:6px;text-align:left">Matricule</th><th style="padding:6px;text-align:left">Nom et prénoms</th><th style="padding:6px">Niveau</th></tr></thead><tbody>'
+    + liste.slice().sort(function (a, b) { return String(a[1]).localeCompare(String(b[1])); }).map(function (r, i) {
+      return '<tr><td style="' + td + ';text-align:center">' + (i + 1) + '</td><td style="' + td + '">' + _ebEsc(r[0]) + '</td><td style="' + td + '">' + _ebEsc(r[1]) + '</td><td style="' + td + ';text-align:center">' + _ebEsc(n) + '</td></tr>';
+    }).join('') + '</tbody></table>';
 }
 
 </script>
