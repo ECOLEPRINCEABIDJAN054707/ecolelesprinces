@@ -1045,7 +1045,7 @@ function demarrerSession() {
 // ne répond pas, l'ancienne lecture directe sert de secours (elle sera retirée à la fermeture des bases).
 // ══════════════════════════════════════════════
 const LECTURE_DELAI_MS = 15000;
-function _lireServeur(quoi, extra) {
+function _lireServeur(quoi, extra, delaiMs) {
   return new Promise(resolve => {
     if (!user || !user.code || !user.nom) { resolve(null); return; }
     const cb = 'lp_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
@@ -1059,7 +1059,7 @@ function _lireServeur(quoi, extra) {
       if (script.parentNode) script.parentNode.removeChild(script);
       resolve(d);
     };
-    const minuterie = setTimeout(() => fin(null, true), LECTURE_DELAI_MS);
+    const minuterie = setTimeout(() => fin({ ok: false, delai: true }, true), delaiMs || LECTURE_DELAI_MS);
     window[cb] = d => fin(d, false);
     script.onerror = () => fin(null, false);
     const params = new URLSearchParams(Object.assign({ callback: cb, type: 'LIRE_PROF', ecole: user.ecole, nom: user.nom, code: user.code, quoi: quoi }, extra || {}));
@@ -5019,8 +5019,21 @@ async function ouvrirCarnet() {
   if (!/^NOTES_(T[1-3]|S[12])$/.test(trimestre)) { showToast('Le carnet concerne les trimestres et semestres (pas les examens blancs)', 'error'); return; }
   zone.style.display = 'block';
   zone.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px">⏳ Chargement de toutes vos notes…</p>';
-  const d = await _lireServeur('CARNET', { classe, matiere, trimestre });
-  if (!d || !d.ok) { zone.innerHTML = '<p style="text-align:center;color:var(--red);padding:20px">❌ ' + esc((d && d.message) || 'Lecture impossible (serveur pas à jour ?)') + '</p>'; return; }
+  // 01/12/2026 — période de calcul : le serveur est très sollicité → 40 s, puis un 2e essai de 60 s
+  let d = await _lireServeur('CARNET', { classe, matiere, trimestre }, 40000);
+  if (!d || (d.delai && !d.ok)) {
+    zone.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px">⏳ Le serveur est très sollicité, nouvel essai…</p>';
+    d = await _lireServeur('CARNET', { classe, matiere, trimestre }, 60000);
+  }
+  if (!d || !d.ok) {
+    const pourquoi = !d ? 'Connexion impossible : vérifiez internet puis réessayez.'
+      : d.delai ? 'Le serveur met trop de temps à répondre. Réessayez dans une minute.'
+      : d.refuse ? 'Accès refusé : déconnectez-vous puis reconnectez-vous.'
+      : (d.message || 'Lecture impossible');
+    zone.innerHTML = '<p style="text-align:center;color:var(--red);padding:20px">❌ ' + esc(pourquoi) + ' <span style="color:var(--text2);font-size:11px">(' + esc(classe) + ' · ' + esc(matiere) + ')</span></p>'
+      + '<button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="ouvrirCarnet()">🔄 Réessayer</button>';
+    return;
+  }
   CARNET = d;
   _carPreparer();
   _carDessiner();
