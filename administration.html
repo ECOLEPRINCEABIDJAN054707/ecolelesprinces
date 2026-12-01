@@ -20240,10 +20240,10 @@ async function mxOuvrir(force) {
   zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement de la liste de conformité…</p>';
   try {
     if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
-    var ec = currentStaff.ecole, et = _mxEtab(), classes = {}, hors = [], parNiv = {};
+    var ec = currentStaff.ecole, et = _mxEtab(), classes = {}, hors = [], parNiv = {}, horsCl = {};
     MX.conf.forEach(function (r) {
       if (String(r[3]) !== ec || (r[8] || 'PRINCES') !== et) return;
-      if (/HORS CLASSE/.test(r[4])) { hors.push(r); return; }
+      if (/HORS CLASSE/.test(r[4])) { hors.push(r); horsCl[r[4]] = (horsCl[r[4]] || 0) + 1; return; }
       classes[r[4]] = (classes[r[4]] || 0) + 1;
       var n = _mxNiv(r[4]); parNiv[n] = (parNiv[n] || 0) + 1;
     });
@@ -20254,7 +20254,10 @@ async function mxOuvrir(force) {
       + '<b>🏫 ' + _ebEsc(_mxLibEtab(et)) + '</b> — <b>' + liste.length + '</b> classe(s) · effectif dans PSS : <b>' + eff + '</b> · inscrits en ligne absents de PSS : <b>' + hors.length + '</b>'
       + '<div style="margin-top:4px;font-size:0.92em;opacity:.9">' + MX_NIV.filter(function (n) { return parNiv[n]; }).map(function (n) { return n + ' : ' + parNiv[n]; }).join(' · ') + '</div></div>';
     var garde = sel.value;
-    sel.innerHTML = '<option value="">— Choisir une classe (' + liste.length + ') —</option>' + liste.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(c) + ' (' + classes[c] + ')</option>'; }).join('');
+    var listeH = Object.keys(horsCl).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)); });
+    sel.innerHTML = '<option value="">— Choisir une classe (' + liste.length + ') —</option>' + liste.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(c) + ' (' + classes[c] + ')</option>'; }).join('')
+      + (listeH.length ? '<optgroup label="⚠️ Inscrits MENA absents de PSS">' + listeH.map(function (c) { return '<option value="' + _ebEsc(c) + '">' + _ebEsc(_mxNiv(c)) + ' — inscrits MENA absents de PSS (' + horsCl[c] + ')</option>'; }).join('') + '</optgroup>' : '');
+    classes = Object.assign({}, classes, horsCl);
     _mxAbsents(hors, et);
     if (garde && classes[garde]) { sel.value = garde; mxCharger(); }
     else zone.innerHTML = liste.length ? '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Choisissez une classe de ' + _ebEsc(_mxLibEtab(et)) + '.</p>'
@@ -20335,20 +20338,21 @@ async function mxExporter(etab) {
     var ec = currentStaff.ecole, d = await _mxDonneesEcole(ec), classes = {};
     MX.conf.forEach(function (r) { if (String(r[3]) === ec && (r[8] || 'PRINCES') === etab) classes[r[4]] = 1; });
     var liste = Object.keys(classes).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
-    var lignes = [['CODE ETABLISSEMENT', 'ETABLISSEMENT', 'MATRICULE', 'NOM ET PRENOMS', 'NIVEAU', 'CLASSE', 'MATIERE', 'MOYENNE T1', 'ETAT', 'SUR LISTE MENA']];
+    var lignes = [['CODE ETABLISSEMENT', 'ETABLISSEMENT', 'MATRICULE', 'NOM ET PRENOMS', 'NIVEAU', 'CLASSE', 'MATIERE', 'MOYENNE T1']];
     var nbEl = 0, manque = 0, nonPub = 0;
     liste.forEach(function (cl) {
       var C = _mxPreparer(cl, d, ec, etab);
       C.eleves.filter(function (e) { return e.etab === etab; }).forEach(function (e) {
         nbEl++;
         var pub = C.publie[e.matricule] || {}, cal = C.calcule[e.matricule] || {};
-        if (!C.mats.length) { lignes.push([code, lib, e.matricule, e.nom, C.niv, cl, '', '', 'AUCUNE MATIERE', e.mena]); manque++; return; }
+        var clX = C.hors ? C.niv : cl;
+        if (!C.mats.length) { lignes.push([code, lib, e.matricule, e.nom, C.niv, clX, '', '']); manque++; return; }
         C.mats.forEach(function (m) {
           var p = pub[m.cle], c = cal[m.cle], v = '', etat = 'MANQUANTE';
           if (p) { v = p.v; etat = 'PUBLIEE'; }
           else if (c != null) { v = Math.round(c * 100) / 100; etat = 'CALCULEE NON PUBLIEE'; nonPub++; }
           else manque++;
-          lignes.push([code, lib, e.matricule, e.nom, C.niv, cl, m.nom, v === '' ? '' : String(v).replace('.', ','), etat, e.mena]);
+          lignes.push([code, lib, e.matricule, e.nom, C.niv, clX, m.nom, v === '' ? '' : String(v).replace('.', ',')]);
         });
       });
     });
@@ -20360,8 +20364,37 @@ async function mxExporter(etab) {
     showToast('✅ ' + lib + ' (' + code + ') : ' + nbEl + ' élève(s), ' + (lignes.length - 1) + ' ligne(s)' + (nonPub ? ', ' + nonPub + ' moyenne(s) non publiée(s)' : '') + (manque ? ', ' + manque + ' manquante(s)' : ''), (manque || nonPub) ? 'warn' : 'success');
   } catch (e) { showToast('❌ Export impossible : ' + e.message, 'error'); }
 }
-function _mxCoef(k) { try { var v = parseFloat(localStorage.getItem('pss_coef_' + window._MXC.niv + '|' + k)); return isNaN(v) ? 1 : v; } catch (e) { return 1; } }
-function mxCoef(inp) { try { localStorage.setItem('pss_coef_' + window._MXC.niv + '|' + inp.dataset.k, String(inp.value).replace(',', '.')); } catch (e) {} mxRecalculer(); }
+// 01/12/2026 — GRILLE DES COEFFICIENTS (1er cycle, note MENA 2021 / BEPC) — français en 3 sous-matières
+// 6ème-5ème : français 3 = Composition 1 + Orthographe-grammaire 1 + Expression orale 1
+// 4ème-3ème : français 4 = Composition 2 + Orthographe-grammaire 1 + Expression orale 1
+// 2nd cycle : grille à compléter (en attendant : 1, modifiable par la Directrice)
+var MX_COEFS = {
+  '6EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
+  '5EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
+  '4EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
+  '3EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 }
+};
+function _mxFamille(k) {
+  if (/^COMP/.test(k)) return 'CF';
+  if (/^ORTH/.test(k)) return 'OG';
+  if (/^EX.*ORAL|^EXPRESSION/.test(k)) return 'EO';
+  if (/^FRANCAIS$|^FRS$/.test(k)) return 'FR';
+  if (/^MATH/.test(k)) return 'MATH';
+  if (/^ANG/.test(k)) return 'ANG';
+  if (/^HISTOIRE|^HG$|^HISTGEO/.test(k)) return 'HG';
+  if (/^SVT$|^SCIENCESDELAVIE/.test(k)) return 'SVT';
+  if (/^PHYSIQUE|^PC$|^SCIENCESPHYSIQUES/.test(k)) return 'PC';
+  if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return 'EDHC';
+  if (/^ESPAGNOL|^ALLEMAND|^LV2|^ARABE/.test(k)) return 'LV2';
+  if (/^EPS$|^EDUCATIONPHYSIQUE/.test(k)) return 'EPS';
+  return '';
+}
+function _mxCoefGrille(niv, k) { var g = MX_COEFS[niv], f = _mxFamille(k); return g && f && g[f] != null ? g[f] : 1; }
+function _mxCoef(k) {
+  try { var v = parseFloat(localStorage.getItem('pss_coef2_' + window._MXC.niv + '|' + k)); if (!isNaN(v)) return v; } catch (e) {}
+  return _mxCoefGrille(window._MXC.niv, k);
+}
+function mxCoef(inp) { try { localStorage.setItem('pss_coef2_' + window._MXC.niv + '|' + inp.dataset.k, String(inp.value).replace(',', '.')); } catch (e) {} mxRecalculer(); }
 function _mxDessiner() {
   // 01/12/2026 — même présentation que « Mes notes du trimestre » de l'espace Enseignant + statistiques de la classe
   var C = window._MXC, zone = document.getElementById('mxZone');
@@ -20370,7 +20403,7 @@ function _mxDessiner() {
   var td = 'padding:4px 2px;text-align:center;border-bottom:1px solid #ECEFF1;font-size:11px';
   var nOui = C.eleves.filter(function (e) { return /^OUI/.test(e.mena); }).length, nP2 = C.eleves.filter(function (e) { return e.etab === 'PRINCES 2'; }).length;
   var h = '<div style="background:#E3F2FD;border-radius:8px;padding:10px 12px;margin:4px 0 10px;font-size:0.8em;color:#0D47A1">'
-    + '<b>📊 Moyennes du 1er trimestre · ' + _ebEsc(C.classe) + ' · ' + _ebEsc(_mxLibEtab(C.etab)) + '</b> — ' + C.eleves.length + ' élève(s)'
+    + '<b>📊 Moyennes du 1er trimestre · ' + _ebEsc(C.hors ? C.niv + ' — inscrits MENA absents de PSS' : C.classe) + ' · ' + _ebEsc(_mxLibEtab(C.etab)) + '</b> — ' + C.eleves.length + ' élève(s)'
     + '<br>Sur la liste MENA : <b>' + nOui + '</b> · absents de la liste MENA : <b>' + (C.eleves.length - nOui) + '</b>' + (nP2 ? ' · dont <b>' + nP2 + '</b> affecté(s) à CPP Les Princes 2 (240127)' : '')
     + (C.hors ? '<br>⚠️ Élèves de la liste d\'affectation MENA absents de nos classes : saisissez leurs moyennes si vous les avez (matières du niveau ' + _ebEsc(C.niv) + ').' : '')
     + '<br>⬜ Case rouge = moyenne manquante · <span style="color:#9E9E9E">gris</span> = calculée sur les notes, pas encore publiée · <span style="background:#FFF59D">jaune</span> = corrigée'
@@ -20386,7 +20419,8 @@ function _mxDessiner() {
       return '<tr><td style="padding:4px 6px;border-bottom:1px solid #ECEFF1;font-size:11px;max-width:170px">' + _ebEsc(e.nom)
         + '<div style="font-size:9px;color:#78909C">' + _ebEsc(e.matricule) + ' · ' + _ebEsc(String(e.ecole).replace('CPP ', ''))
         + ' · <span style="font-weight:700;color:' + (/^OUI/.test(e.mena) ? '#2E7D32' : '#C62828') + '">MENA ' + _ebEsc(e.mena) + '</span>'
-        + (e.etab === 'PRINCES 2' ? ' <span style="background:#F3E5F5;color:#6A1B9A;border-radius:4px;padding:0 3px;font-weight:700">PRINCES 2</span>' : '') + '</div></td>'
+        + (e.etab === 'PRINCES 2' ? ' <span style="background:#F3E5F5;color:#6A1B9A;border-radius:4px;padding:0 3px;font-weight:700">PRINCES 2</span>' : '')
+        + (/absent/i.test(e.origine || '') ? ' <span style="background:#FFE0B2;color:#E65100;border-radius:4px;padding:0 3px;font-weight:700">ABSENT DE PSS</span>' : '') + '</div></td>'
         + C.mats.map(function (m, j) {
           var p = pub[m.cle], c = cal[m.cle], v = p ? String(p.v).replace('.', ',') : '';
           return '<td style="' + td + (p || c != null ? '' : ';background:#FFEBEE') + '"><input data-i="' + i + '" data-j="' + j + '" value="' + _ebEsc(v) + '"' + (!p && c != null ? ' placeholder="' + String(Math.round(c * 100) / 100).replace('.', ',') + '"' : '')
@@ -20489,32 +20523,32 @@ async function mxEnregistrer() {
 }
 // En-tête, statistiques et tableau de la matrice (commun à l'export Excel et à l'export PDF)
 function _mxTableExport(pourExcel) {
-  var C = window._MXC, f2 = function (x) { return x === null || x === undefined ? '' : String((Math.round(x * 100) / 100).toFixed(2)).replace('.', ','); };
+  var C = window._MXC, clExp = C.hors ? C.niv : C.classe, f2 = function (x) { return x === null || x === undefined ? '' : String((Math.round(x * 100) / 100).toFixed(2)).replace('.', ','); };
   var b = 'border:1px solid #000;', th = 'style="' + b + 'padding:3px;background:#D6E4F0;font-size:9.5px;font-weight:bold;text-align:center"', td = 'style="' + b + 'padding:2px 3px;font-size:10.5px;text-align:center"', tdg = 'style="' + b + 'padding:2px 4px;font-size:10.5px;text-align:left"';
   var S = C.stats || {}, g = S.g;
   var ecoleLib = (typeof ECOLE_LABELS !== 'undefined' && ECOLE_LABELS[currentStaff.ecole]) || currentStaff.ecole;
   var h = '<table style="border-collapse:collapse;width:100%">'
     + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-weight:bold;font-size:14px">' + _ebEsc(ecoleLib) + '</td></tr>'
-    + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-weight:bold;font-size:15px">MATRICE DES MOYENNES — 1er TRIMESTRE 2026-2027 — ' + _ebEsc(C.classe) + ' — ' + _ebEsc(_mxLibEtab(C.etab).toUpperCase()) + '</td></tr>'
+    + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-weight:bold;font-size:15px">MATRICE DES MOYENNES — 1er TRIMESTRE 2026-2027 — ' + _ebEsc(clExp) + ' — ' + _ebEsc(_mxLibEtab(C.etab).toUpperCase()) + '</td></tr>'
     + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-size:11px">Effectif : ' + C.eleves.length + ' · avec moyenne : ' + (g ? g.n : 0) + ' · moyenne de la classe : ' + (g ? f2(g.moy) : '—')
     + ' · plus forte : ' + (g ? f2(g.max) : '—') + ' · plus faible : ' + (g ? f2(g.min) : '—') + ' · moyenne ≥ 10 : ' + (g ? g.sup10 + ' (' + Math.round(g.sup10 / g.n * 100) + ' %)' : '—') + ' · moyennes manquantes : ' + (S.manque || 0) + '</td></tr>'
     + (pourExcel ? '<tr><td></td></tr>' : '') + '</table>'
-    + '<table style="border-collapse:collapse;width:100%;margin-top:6px"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th><th ' + th + '>Établissement</th>'
+    + '<table style="border-collapse:collapse;width:100%;margin-top:6px"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th>'
     + C.mats.map(function (m, j) { return '<th ' + th + '>' + _ebEsc(m.nom) + '<br>coef ' + _ebEsc(String(C.coefs ? C.coefs[j] : 1).replace('.', ',')) + '</th>'; }).join('')
     + '<th ' + th + '>Moy. gén.</th><th ' + th + '>Rang</th></tr></thead><tbody>'
     + C.eleves.map(function (e, i) {
-      return '<tr><td ' + td + '>' + (i + 1) + '</td><td ' + td + '>' + _ebEsc(e.matricule) + '</td><td ' + tdg + '>' + _ebEsc(e.nom) + '</td><td ' + td + '>' + (e.etab === 'PRINCES 2' ? 'PRINCES 2 (240127)' : 'PRINCES (054707)') + '</td>'
+      return '<tr><td ' + td + '>' + (i + 1) + '</td><td ' + td + '>' + _ebEsc(e.matricule) + '</td><td ' + tdg + '>' + _ebEsc(e.nom) + '</td>'
         + C.val[i].map(function (x) { return '<td ' + td + '>' + f2(x) + '</td>'; }).join('')
         + '<td ' + td + '><b>' + f2(C.mg[i]) + '</b></td><td ' + td + '>' + (C.rang[i] ? C.rang[i] + (C.rang[i] === 1 ? 'er' : 'e') : '') + '</td></tr>';
     }).join('')
     + [['Moyenne de la classe', 'moy'], ['Plus forte', 'max'], ['Plus faible', 'min']].map(function (l) {
-      return '<tr><td colspan="4" ' + tdg + '><b>' + l[0] + '</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + (s ? f2(s[l[1]]) : '') + '</td>'; }).join('') + '<td ' + td + '><b>' + (g ? f2(g[l[1]]) : '') + '</b></td><td ' + td + '></td></tr>';
+      return '<tr><td colspan="3" ' + tdg + '><b>' + l[0] + '</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + (s ? f2(s[l[1]]) : '') + '</td>'; }).join('') + '<td ' + td + '><b>' + (g ? f2(g[l[1]]) : '') + '</b></td><td ' + td + '></td></tr>';
     }).join('')
-    + '<tr><td colspan="4" ' + tdg + '><b>Moyenne ≥ 10</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + (s ? Math.round(s.sup10 / s.n * 100) + ' %' : '') + '</td>'; }).join('') + '<td ' + td + '><b>' + (g ? Math.round(g.sup10 / g.n * 100) + ' %' : '') + '</b></td><td ' + td + '></td></tr>'
+    + '<tr><td colspan="3" ' + tdg + '><b>Moyenne ≥ 10</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + (s ? Math.round(s.sup10 / s.n * 100) + ' %' : '') + '</td>'; }).join('') + '<td ' + td + '><b>' + (g ? Math.round(g.sup10 / g.n * 100) + ' %' : '') + '</b></td><td ' + td + '></td></tr>'
     + '</tbody></table>';
   return h;
 }
-function _mxNomFichier() { return 'MATRICE_MOYENNES_T1_' + (window._MXC.etab === 'PRINCES 2' ? 'PRINCES2_' : 'PRINCES1_') + String(window._MXC.classe).replace(/[^A-Za-z0-9]+/g, '_'); }
+function _mxNomFichier() { var C = window._MXC; return 'MATRICE_MOYENNES_T1_' + (C.etab === 'PRINCES 2' ? 'PRINCES2_' : 'PRINCES1_') + String(C.hors ? C.niv + '_COMPLEMENT' : C.classe).replace(/[^A-Za-z0-9]+/g, '_'); }
 // Export Excel : fichier .xls (tableau) qui s'ouvre directement dans Excel
 function mxExcel() {
   var C = window._MXC; if (!C) { showToast('Choisissez d\'abord une classe', 'error'); return; }
