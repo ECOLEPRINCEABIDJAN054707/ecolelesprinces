@@ -773,6 +773,8 @@ table tr:nth-child(even){background:#F8FAFD}
       <select id="mxClasse" onchange="mxCharger()" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Choisir une classe —</option></select>
       <button onclick="mxExporter('PRINCES')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Export MENA 054707 (Princes + Anyama + Dabou + absents PSS)</button>
       <button onclick="mxExporter('PRINCES 2')" style="padding:7px 12px;background:#fff;color:#6A1B9A;border:1.5px solid #6A1B9A;border-radius:8px;font-size:0.8em;cursor:pointer">📥 Export MENA 240127 (Princes 2)</button>
+      <button onclick="mxToutesClasses('xls')" style="padding:7px 12px;background:#fff;color:#1F4E79;border:1.5px solid #1F4E79;border-radius:8px;font-size:0.8em;cursor:pointer">📊 Matrices de toutes les classes CPP Les Princes (Excel)</button>
+      <button onclick="mxToutesClasses('pdf')" style="padding:7px 12px;background:#fff;color:#B71C1C;border:1.5px solid #B71C1C;border-radius:8px;font-size:0.8em;cursor:pointer">📄 Matrices de toutes les classes (PDF)</button>
       <button onclick="mxOuvrir(true)" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
     <div id="mxEcoleResume" style="padding:0 14px"></div>
@@ -20640,6 +20642,61 @@ function _mxTableExport(pourExcel) {
   return h;
 }
 function _mxNomFichier() { var C = window._MXC; return 'MATRICE_MOYENNES_T1_' + (C.etab === 'PRINCES 2' ? 'PRINCES2_' : 'PRINCES1_') + String(C.hors ? C.niv + '_COMPLEMENT' : C.classe).replace(/[^A-Za-z0-9]+/g, '_'); }
+// 01/12/2026 — MATRICES DE TOUTES LES CLASSES de CPP LES PRINCES uniquement (élèves 054707 de l'école, sans Princes 2,
+// sans Anyama / Dabou ni absents de PSS) : un tableau par classe, en un seul fichier Excel ou un seul PDF (une page par classe).
+// Moyennes : publiées, sinon calculées (comme à l'écran) ; coefficients de la grille ; rang sur la classe entière (Princes 1 + 2).
+async function mxToutesClasses(format) {
+  if (!currentStaff) return;
+  var ec = currentStaff.ecole, garde = window._MXC;
+  showToast('⏳ Préparation des matrices de toutes les classes…', '');
+  try {
+    if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:I6000')).filter(function (r) { return r[0]; });
+    var d = await _mxDonneesEcole(ec), cls = {};
+    MX.conf.forEach(function (r) { if (String(r[3]) === ec && (r[8] || 'PRINCES') === 'PRINCES' && !/HORS CLASSE/.test(r[4])) cls[r[4]] = 1; });
+    var liste = Object.keys(cls).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
+    if (!liste.length) { showToast('Aucune classe trouvée', 'error'); return; }
+    var num = function (v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
+    var st = function (arr) { var t = arr.filter(function (x) { return x !== null; }); if (!t.length) return null;
+      var som = t.reduce(function (a, b) { return a + b; }, 0); return { n: t.length, moy: som / t.length, max: Math.max.apply(null, t), min: Math.min.apply(null, t), sup10: t.filter(function (x) { return x >= 10; }).length }; };
+    var blocs = liste.map(function (cl) {
+      var T = _mxPreparer(cl, d, ec, null);   // toute la classe (Princes 1 + 2) pour le rang
+      window._MXC = T;
+      var coefs = T.mats.map(function (m) { return _mxCoef(m.cle); });
+      var valDe = function (e) { var p = T.publie[e.matricule] || {}, c = T.calcule[e.matricule] || {};
+        return T.mats.map(function (m) { return p[m.cle] ? num(p[m.cle].v) : (c[m.cle] != null ? Math.round(c[m.cle] * 100) / 100 : null); }); };
+      var mgDe = function (v) { var s = 0, c = 0; v.forEach(function (x, j) { if (x !== null && coefs[j] > 0) { s += x * coefs[j]; c += coefs[j]; } }); return c ? Math.round(s / c * 100) / 100 : null; };
+      var tous = T.eleves.map(function (e) { var v = valDe(e); return { e: e, v: v, mg: mgDe(v) }; });
+      var tri = tous.filter(function (x) { return x.mg !== null; }).sort(function (a, b) { return b.mg - a.mg; });
+      tri.forEach(function (x, k) { x.rang = (k > 0 && x.mg === tri[k - 1].mg) ? tri[k - 1].rang : k + 1; });
+      var miens = tous.filter(function (x) { return x.e.etab === 'PRINCES'; });
+      var C = { classe: cl, etab: 'PRINCES', niv: T.niv, hors: false, mats: T.mats, publie: T.publie, calcule: T.calcule,
+        eleves: miens.map(function (x) { return x.e; }), val: miens.map(function (x) { return x.v; }), mg: miens.map(function (x) { return x.mg; }), coefs: coefs, rang: {} };
+      miens.forEach(function (x, i) { if (x.rang) C.rang[i] = x.rang; });
+      var manque = 0; C.val.forEach(function (l) { l.forEach(function (x) { if (x === null) manque++; }); });
+      C.stats = { parMat: C.mats.map(function (m, j) { return st(C.val.map(function (l) { return l[j]; })); }), g: st(C.mg), manque: manque };
+      window._MXC = C;
+      return _mxTableExport(format === 'xls');
+    });
+    window._MXC = garde;
+    var nom = 'MATRICES_MOYENNES_T1_CPP_LES_PRINCES_TOUTES_CLASSES';
+    if (format === 'xls') {
+      var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body style="font-family:Arial">'
+        + blocs.join('<br><br>') + '</body></html>';
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + html], { type: 'application/vnd.ms-excel;charset=utf-8' }));
+      a.download = nom + '.xls';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      showToast('✅ ' + liste.length + ' matrice(s) dans un seul fichier Excel', 'success');
+    } else {
+      var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+      w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + nom + '</title><style>body{font-family:Arial;margin:8px}tr{page-break-inside:avoid}thead{display:table-header-group}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}@media print{.np{display:none}@page{size:A4 landscape;margin:7mm}}</style></head><body>'
+        + '<div class="np" style="padding:8px;background:#eee;margin-bottom:8px;font-size:12px"><button onclick="window.print()" style="padding:8px 16px;background:#000;color:#fff;border:none;border-radius:4px">📄 Imprimer / Enregistrer en PDF</button> &nbsp;' + liste.length + ' classe(s), une page par classe.</div>'
+        + blocs.map(function (b) { return '<div class="pg">' + b + '<div style="text-align:right;margin-top:14px;font-size:12px">La Directrice<br><br><br>____________________</div></div>'; }).join('')
+        + '</body></html>');
+      w.document.close();
+    }
+  } catch (e) { window._MXC = garde; showToast('❌ ' + e.message, 'error'); }
+}
 // Export Excel : fichier .xls (tableau) qui s'ouvre directement dans Excel
 function mxExcel() {
   var C = window._MXC; if (!C) { showToast('Choisissez d\'abord une classe', 'error'); return; }
