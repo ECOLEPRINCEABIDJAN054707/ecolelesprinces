@@ -785,7 +785,7 @@ table tr:nth-child(even){background:#F8FAFD}
   <!-- 03/12/2026 — ÉLÈVES SANS NOTES T1 + contacts des parents (même liste que l'espace PP) -->
   <div class="section" id="dirSecSansNotes">
   <div class="sec-head" onclick="toggleSec(this); sndOuvrir()" style="background:linear-gradient(135deg,#B3261E,#D84315);color:#fff">
-    <h3>📋 Élèves sans notes — 1er trimestre (appels aux parents)</h3><span class="arr">▼</span>
+    <h3>📋 Notes manquantes — 1er trimestre (appels aux parents)</h3><span class="arr">▼</span>
   </div>
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -24864,90 +24864,10 @@ async function cbPublier(pfx, k) {
 }
 
 
-// ═══ 03/12/2026 — DIRECTEUR : élèves sans notes T1 (même calcul que l'espace PP) + contacts des parents pour les appels ═══
+// ═══ 03/12/2026 — DIRECTEUR : notes manquantes T1 (3 devoirs + 3 interrogations) + contacts des parents ═══
 var SND = { data: null, ecole: '', maj: '' };
-var SND_LIB = { CF: 'Français — Composition', OG: 'Français — Orthographe-grammaire', EO: 'Français — Expression orale', FR: 'Français',
-  MATH: 'Mathématiques', ANG: 'Anglais', HG: 'Histoire-géographie', SVT: 'SVT', PC: 'Physique-chimie', EDHC: 'EDHC',
-  ESPAGNOL: 'Espagnol', ALLEMAND: 'Allemand', ARABE: 'Arabe', LV2: 'LV2', EPS: 'EPS', PHILO: 'Philosophie', ARTS: 'Arts plastiques' };
-var SND_ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
-function _sndCle(c) { return String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
-function _sndMat(nom) {
-  var ab = { 'ANG': 'ANGLAIS', 'MATHS': 'MATHEMATIQUES', 'MATH': 'MATHEMATIQUES', 'HG': 'HISTOIREGEO', 'H-G': 'HISTOIREGEO', 'PC': 'PHYSIQUE', 'FRS': 'FRANCAIS', 'FR': 'FRANCAIS', 'ESP': 'ESPAGNOL', 'ALL': 'ALLEMAND' };
-  var t = String(nom || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); t = ab[t] || t;
-  var k = t.replace(/[^A-Z0-9]/g, '');
-  if (/^COMP/.test(k)) return 'CF'; if (/^ORTH/.test(k)) return 'OG'; if (/^EX.*ORAL|^EXPRESSION/.test(k)) return 'EO';
-  if (/^FRANCAIS/.test(k)) return 'FR'; if (/^PHILO/.test(k)) return 'PHILO'; if (/^MATH/.test(k)) return 'MATH';
-  if (/^ANG/.test(k)) return 'ANG'; if (/^HIST|^HG$|^GEO/.test(k)) return 'HG'; if (/^SVT|^SCIENCESDELAVIE/.test(k)) return 'SVT';
-  if (/^PHYS|^PC$|^SCIENCESPHYS/.test(k)) return 'PC'; if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return 'EDHC';
-  if (/ESP/.test(k)) return 'ESPAGNOL'; if (/ALL/.test(k)) return 'ALLEMAND'; if (/^ARABE/.test(k)) return 'ARABE';
-  if (/^EPS$|^EDUCATIONPHYSIQUE/.test(k)) return 'EPS'; if (/^ARTS/.test(k)) return 'ARTS'; if (/^CONDUITE/.test(k)) return 'CONDUITE';
-  if (/^LV2$/.test(k)) return 'LV2';
-  return k;
-}
-function _sndTel(x) {
-  var d = String(x == null ? '' : x).replace(/\D/g, '');
-  if (d.length === 13 && d.indexOf('225') === 0) d = d.slice(3);
-  if (d.length === 9) d = '0' + d;
-  return d.length === 10 ? d : '';
-}
-function _sndTelAff(d) { return d ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : ''; }
 function _sndEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function _sndCalculer(D) {
-  var up = function (x) { return String(x == null ? '' : x).trim().toUpperCase(); };
-  var idx = function (hd, n) { return (hd || []).map(up).indexOf(n); };
-  var PP = (typeof CB_PP !== 'undefined' && SND.ecole === 'CPP LES PRINCES') ? CB_PP : {};
-  var hS = D.syn[0] || [], iLv2 = idx(hS, 'LV2'), iT1 = idx(hS, 'TEL1'), iT2 = idx(hS, 'TEL2'), iT3 = idx(hS, 'TEL3');
-  var classes = {}, eleveDe = {};
-  D.syn.slice(1).forEach(function (r) {
-    var cle = _sndCle(r[0]); if (!cle || !r[1]) return;
-    var c = classes[cle] || (classes[cle] = { cle: cle, lib: String(r[0]).trim(), eleves: [], att: {} });
-    var e = { mat: up(r[1]), nom: String(r[2] || '').trim(), lv2: iLv2 >= 0 ? _sndMat(r[iLv2]) : '',
-      tels: [iT1, iT2, iT3].map(function (i) { return i >= 0 ? _sndTel(r[i]) : ''; }).filter(function (t, k, a) { return t && a.indexOf(t) === k; }) };
-    c.eleves.push(e); eleveDe[e.mat] = 1;
-  });
-  var aNote = {};
-  D.notes.forEach(function (r) {
-    var m = up(r[0]); if (!eleveDe[m]) return;
-    if (r.slice(4, 10).some(function (x) { return x !== '' && x !== null && x !== undefined; })) aNote[m + '|' + _sndMat(r[3])] = 1;
-  });
-  var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
-  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && r[iMo] !== '' && r[iMo] != null) aNote[m + '|' + _sndMat(r[iMa])] = 1; });
-  var hE = D.edt[0] || [], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE');
-  D.edt.slice(1).forEach(function (r) {
-    var c = classes[_sndCle(r[eC])]; if (!c) return;
-    var m = _sndMat(r[eM]); if (!m || m === 'CONDUITE') return;
-    var college = /^[3-6]EME/.test(c.cle);
-    ((m === 'FR' && college) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (c.att[k] = c.att[k] || {})[String(r[eN] || '').trim()] = 1; });
-  });
-  var res = [];
-  Object.keys(classes).forEach(function (cle) {
-    var c = classes[cle]; if (!Object.keys(c.att).length) return;      // classe sans emploi du temps (primaire…) : ignorée
-    c.eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
-    var lv2s = Object.keys(c.att).filter(function (k) { return /^(ESPAGNOL|ALLEMAND|ARABE|LV2)$/.test(k); });
-    var aUneLv2 = function (e) { return lv2s.concat(['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2']).some(function (k) { return aNote[e.mat + '|' + k]; }); };
-    c.eleves.forEach(function (e) { e.manque = []; });
-    c.mats = Object.keys(c.att).sort(function (a, b) { var x = SND_ORDRE.indexOf(a), y = SND_ORDRE.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).map(function (k) {
-      var concernes = c.eleves.filter(function (e) {
-        if (lv2s.indexOf(k) < 0) return true;
-        if (e.lv2 && lv2s.indexOf(e.lv2) >= 0) return e.lv2 === k;
-        return k === lv2s[0];
-      });
-      var manq = concernes.filter(function (e) {
-        if (lv2s.indexOf(k) >= 0 && !(e.lv2 && lv2s.indexOf(e.lv2) >= 0)) return !aUneLv2(e);
-        return !aNote[e.mat + '|' + k];
-      });
-      manq.forEach(function (e) { e.manque.push(SND_LIB[k] || k); });
-      return { k: k, lib: SND_LIB[k] || k, profs: Object.keys(c.att[k]).join(' / '), total: concernes.length, manq: manq };
-    });
-    c.pp = PP[cle] || '';
-    c.totalManq = c.mats.reduce(function (s, m) { return s + m.manq.length; }, 0);
-    c.nbEleves = c.eleves.filter(function (e) { return e.manque.length; }).length;
-    res.push(c);
-  });
-  var niv = function (cle) { var m = /^(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE)/.exec(cle); return m ? ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'].indexOf(m[1]) : 9; };
-  res.sort(function (a, b) { return niv(a.cle) - niv(b.cle) || a.lib.localeCompare(b.lib, 'fr', { numeric: true }); });
-  return res;
-}
+function _sndTelAff(d) { return d ? d.replace(/(\d{2})(?=\d)/g, '$1 ') : ''; }
 function _sndTelsHtml(e) {
   return e.tels.length ? e.tels.map(function (t) { return '<a href="tel:' + t + '" style="color:#0D47A1;font-weight:700;text-decoration:none;white-space:nowrap">📞 ' + _sndTelAff(t) + '</a>'; }).join('<br>')
     : '<span style="color:#B3261E">aucun numéro</span>';
@@ -24961,40 +24881,45 @@ function sndAfficher() {
   if (!cle) {
     var tot = SND.data.reduce(function (s, c) { return s + c.totalManq; }, 0), ok = SND.data.filter(function (c) { return !c.totalManq; }).length;
     h += '<div style="margin:8px 0;font-size:0.85em"><b>' + tot + '</b> note(s) manquante(s) · <b>' + ok + '</b> classe(s) complète(s) sur ' + SND.data.length + ' · à jour à ' + SND.maj + '</div>';
-    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr><th ' + th + '>Classe</th><th ' + th + '>PP</th><th ' + th + '>Élèves sans note</th><th ' + th + '>Matières incomplètes</th></tr>';
-    SND.data.forEach(function (c) {
-      var inc = c.mats.filter(function (m) { return m.manq.length; }).map(function (m) { return _sndEsc(m.lib) + ' (' + m.manq.length + ')'; }).join(', ');
-      h += '<tr style="cursor:pointer" onclick="document.getElementById(\'sndClasse\').value=\'' + c.cle + '\';sndAfficher()"><td ' + td + '><b>' + _sndEsc(c.lib) + '</b></td><td ' + td + '>' + _sndEsc(c.pp || '—') + '</td><td ' + td + '>' + (c.nbEleves ? '<b style="color:#B3261E">' + c.nbEleves + '</b> / ' + c.eleves.length : '✅') + '</td><td ' + td + '>' + (inc || '✅ complète') + '</td></tr>';
+    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr><th ' + th + '>Classe</th><th ' + th + '>PP</th><th ' + th + '>Matières incomplètes</th><th ' + th + '>Élèves à appeler</th></tr>';
+    SND.data.filter(function (c) { return c.totalManq; }).forEach(function (c) {
+      var inc = c.mats.map(function (m) { return _sndEsc(m.lib) + ' (' + _sndEsc(m.profs) + ')'; }).join(', ');
+      h += '<tr style="cursor:pointer" onclick="document.getElementById(\'sndClasse\').value=\'' + c.cle + '\';sndAfficher()"><td ' + td + '><b>' + _sndEsc(c.lib) + '</b></td><td ' + td + '>' + _sndEsc(c.pp || '—') + '</td><td ' + td + '>' + inc + '</td><td ' + td + '>' + (c.nbEleves ? '<b style="color:#B3261E">' + c.nbEleves + '</b>' : '—') + '</td></tr>';
     });
-    z.innerHTML = h + '</table></div><p style="font-size:0.75em;color:var(--gris)">Cliquez sur une classe pour la liste d’appel.</p>';
+    var complets = SND.data.filter(function (c) { return !c.totalManq; }).map(function (c) { return c.lib; });
+    z.innerHTML = h + '</table></div>' + (complets.length ? '<div style="font-size:0.8em;color:#1E6B34;background:#E8F5E9;border-radius:8px;padding:7px 9px;margin-top:8px">✅ Classes complètes : ' + _sndEsc(complets.join(', ')) + '</div>' : '')
+      + '<p style="font-size:0.75em;color:var(--gris)">Cliquez sur une classe pour le détail. Règle : 3 devoirs et 3 interrogations par matière.</p>';
     return;
   }
   var c = SND.data.find(function (x) { return x.cle === cle; }); if (!c) { z.innerHTML = ''; return; }
-  h += '<div style="margin:8px 0;font-size:0.85em"><b>' + _sndEsc(c.lib) + '</b>' + (c.pp ? ' · PP : <b>' + _sndEsc(c.pp) + '</b>' : '') + ' · <b style="color:#B3261E">' + c.nbEleves + '</b> élève(s) sans note sur ' + c.eleves.length + ' · ' + c.totalManq + ' note(s) manquante(s) · à jour à ' + SND.maj + '</div>';
+  h += '<div style="margin:8px 0;font-size:0.85em"><b>' + _sndEsc(c.lib) + '</b>' + (c.pp ? ' · PP : <b>' + _sndEsc(c.pp) + '</b>' : '') + ' · ' + c.totalManq + ' note(s) manquante(s) · ' + c.nbEleves + ' élève(s) à appeler · à jour à ' + SND.maj + '</div>';
+  if (!c.totalManq) { z.innerHTML = h + '<p>✅ Aucune note manquante dans cette classe.</p>'; return; }
   if (mode === 'eleve') {
     var els = c.eleves.filter(function (e) { return e.manque.length; });
-    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr><th ' + th + '>N°</th><th ' + th + '>Élève</th><th ' + th + '>Matières sans note</th><th ' + th + '>Contacts parents</th></tr>';
+    h += '<div style="font-size:0.78em;color:var(--gris);margin-bottom:6px">Élèves auxquels il manque une note dans une évaluation déjà faite par le prof (absence, oubli). Les évaluations que le prof n’a pas encore faites figurent dans la vue « Par matière ».</div>';
+    h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><tr><th ' + th + '>N°</th><th ' + th + '>Élève</th><th ' + th + '>Notes manquantes</th><th ' + th + '>Contacts parents</th></tr>';
     els.forEach(function (e, n) {
-      h += '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '><b>' + _sndEsc(e.nom) + '</b><br><span style="color:var(--gris)">' + _sndEsc(e.mat) + '</span></td><td ' + td + '>' + _sndEsc(e.manque.join(', ')) + '</td><td ' + td + '>' + _sndTelsHtml(e) + '</td></tr>';
+      h += '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '><b>' + _sndEsc(e.nom) + '</b><br><span style="color:var(--gris)">' + _sndEsc(e.mat) + '</span></td><td ' + td + '>' + e.manque.map(_sndEsc).join('<br>') + '</td><td ' + td + '>' + _sndTelsHtml(e) + '</td></tr>';
     });
-    h += '</table></div>' + (els.length ? '' : '<p>✅ Tous les élèves ont au moins une note dans chaque matière.</p>');
+    h += '</table></div>' + (els.length ? '' : '<p>Aucun élève à appeler : ce qui manque, ce sont des évaluations pas encore faites par les profs (voir « Par matière »).</p>');
   } else {
     c.mats.forEach(function (m) {
-      if (!m.manq.length) return;
-      h += '<div style="border:1px solid #E3E8EF;border-radius:10px;padding:9px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + _sndEsc(m.lib) + '</b><span style="color:#B3261E;font-weight:700;font-size:0.85em">' + m.manq.length + ' élève(s) sans note / ' + m.total + '</span></div>'
-        + '<div style="font-size:0.8em;color:var(--gris);margin:2px 0 6px">Prof : ' + _sndEsc(m.profs || '—') + '</div><table style="border-collapse:collapse;width:100%">';
-      m.manq.forEach(function (e, n) { h += '<tr><td ' + td + '>' + (n + 1) + '. ' + _sndEsc(e.nom) + '</td><td ' + td + '>' + _sndTelsHtml(e) + '</td></tr>'; });
-      h += '</table></div>';
+      h += '<div style="border:1px solid #E3E8EF;border-radius:10px;padding:9px 10px;margin-bottom:8px"><b>' + _sndEsc(m.lib) + '</b> — Prof : ' + _sndEsc(m.profs || '—');
+      if (m.classeManq.length) h += '<div style="font-size:0.82em;margin-top:4px"><b style="color:#B3261E">Toute la classe</b> (' + m.total + ' élèves) : ' + (m.classeManq.length === 6 ? 'aucune note' : _sndEsc(m.classeManq.join(', '))) + '</div>';
+      if (m.eleves.length) {
+        h += '<table style="border-collapse:collapse;width:100%;margin-top:6px">';
+        m.eleves.forEach(function (x, n) { h += '<tr><td ' + td + '>' + (n + 1) + '. ' + _sndEsc(x.e.nom) + '</td><td ' + td + ' style="color:#B3261E">' + _sndEsc(x.l.join(', ')) + '</td><td ' + td + '>' + _sndTelsHtml(x.e) + '</td></tr>'; });
+        h += '</table>';
+      }
+      h += '</div>';
     });
-    var faits = c.mats.filter(function (m) { return !m.manq.length; }).map(function (m) { return m.lib; });
-    if (faits.length) h += '<div style="font-size:0.8em;color:#1E6B34;background:#E8F5E9;border-radius:8px;padding:7px 9px">✅ Complètes : ' + _sndEsc(faits.join(', ')) + '</div>';
   }
   z.innerHTML = h;
 }
 function sndImprimer() {
   var z = document.getElementById('sndZone'); if (!z || !z.innerHTML) return;
   var w = window.open('', '_blank'); if (!w) return;
-  w.document.write('<html><head><meta charset="utf-8"><title>Élèves sans notes — liste d’appel</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}a{color:#111;text-decoration:none}</style></head><body><h2 style="margin:0 0 4px">Élèves sans notes — 1er trimestre — liste d’appel</h2><div style="color:#B3261E;font-weight:700;font-size:12px;margin-bottom:10px">DOCUMENT INTERNE — NE PAS AFFICHER</div>' + z.innerHTML + '</body></html>');
+  w.document.write('<html><head><meta charset="utf-8"><title>Notes manquantes — liste d’appel</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%}a{color:#111;text-decoration:none}</style></head><body><h2 style="margin:0 0 4px">Notes manquantes — 1er trimestre</h2><div style="color:#B3261E;font-weight:700;font-size:12px;margin-bottom:10px">DOCUMENT INTERNE — NE PAS AFFICHER</div>' + z.innerHTML + '</body></html>');
   w.document.close(); setTimeout(function () { w.print(); }, 400);
 }
 async function sndOuvrir(force) {
@@ -25007,15 +24932,107 @@ async function sndOuvrir(force) {
   z.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Lecture des notes dans PSS…</p>';
   try {
     var r = await Promise.all([_mxLire(id, 'SYNTHESE!A1:AB'), _mxLire(id, 'NOTES_T1!A2:J'), _mxLire(id, 'NOTES_T1_MOYENNES!A1:G'), _mxLire(id, 'EDT_PAR_PROF!A1:G')]);
-    SND.data = _sndCalculer({ syn: r[0], notes: r[1], moy: r[2], edt: r[3] });
+    SND.data = _evCalculer({ syn: r[0], notes: r[1], moy: r[2], edt: r[3] }, { pp: (typeof CB_PP !== 'undefined' && SND.ecole === 'CPP LES PRINCES') ? CB_PP : {} });
     SND.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     if (sel) {
       var v = sel.value;
-      sel.innerHTML = '<option value="">📊 Toutes les classes (résumé)</option>' + SND.data.map(function (c) { return '<option value="' + c.cle + '">' + _sndEsc(c.lib) + (c.nbEleves ? ' — ' + c.nbEleves + ' élève(s) sans note' : ' — ✅') + '</option>'; }).join('');
+      sel.innerHTML = '<option value="">📊 Toutes les classes (résumé)</option>' + SND.data.map(function (c) { return '<option value="' + c.cle + '">' + _sndEsc(c.lib) + (c.totalManq ? ' — ' + c.totalManq + ' note(s) manquante(s)' : ' — ✅') + '</option>'; }).join('');
       sel.value = v;
     }
     sndAfficher();
   } catch (e) { z.innerHTML = '<p style="padding:10px;color:#B3261E">❌ ' + _sndEsc(e.message || e) + '</p>'; }
+}
+
+// ── Cœur commun (03/12/2026) : évaluations manquantes par classe et par matière — 3 devoirs (cases E-G) + 3 interrogations (H-J) ──
+var EVAL_LIB = ['Devoir 1', 'Devoir 2', 'Devoir 3', 'Interrogation 1', 'Interrogation 2', 'Interrogation 3'];
+function _evCalculer(D, opts) {
+  var up = function (x) { return String(x == null ? '' : x).trim().toUpperCase(); };
+  var idx = function (hd, n) { return (hd || []).map(up).indexOf(n); };
+  var vide = function (x) { return x === '' || x === null || x === undefined; };
+  var hS = D.syn[0] || [], iLv2 = idx(hS, 'LV2'), iT = ['TEL1', 'TEL2', 'TEL3'].map(function (n) { return idx(hS, n); });
+  var classes = {}, eleveDe = {};
+  D.syn.slice(1).forEach(function (r) {
+    var cle = _evCle(r[0]); if (!cle || !r[1]) return;
+    if (opts.classe && cle !== opts.classe) return;
+    var c = classes[cle] || (classes[cle] = { cle: cle, lib: String(r[0]).trim(), eleves: [], att: {} });
+    var e = { mat: up(r[1]), nom: String(r[2] || '').trim(), lv2: iLv2 >= 0 ? _evMat(r[iLv2]) : '',
+      tels: iT.map(function (i) { return i >= 0 ? _evTel(r[i]) : ''; }).filter(function (t, k, a) { return t && a.indexOf(t) === k; }) };
+    c.eleves.push(e); eleveDe[e.mat] = cle;
+  });
+  // cases remplies par élève et par matière, et évaluations faites par classe
+  var rempli = {}, faite = {};
+  D.notes.forEach(function (r) {
+    var m = up(r[0]), cle = eleveDe[m]; if (!cle) return;
+    var k = _evMat(r[3]), o = (rempli[m + '|' + k] = rempli[m + '|' + k] || [0, 0, 0, 0, 0, 0]);
+    var f = (faite[cle + '|' + k] = faite[cle + '|' + k] || [0, 0, 0, 0, 0, 0]);
+    for (var c = 0; c < 6; c++) if (!vide(r[4 + c])) { o[c] = 1; f[c] = 1; }
+  });
+  var publie = {};
+  var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
+  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && !vide(r[iMo])) publie[m + '|' + _evMat(r[iMa])] = 1; });
+  var hE = D.edt[0] || [], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE');
+  D.edt.slice(1).forEach(function (r) {
+    var c = classes[_evCle(r[eC])]; if (!c) return;
+    var m = _evMat(r[eM]); if (!m || m === 'CONDUITE') return;
+    ((m === 'FR' && /^[3-6]EME/.test(c.cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (c.att[k] = c.att[k] || {})[String(r[eN] || '').trim()] = 1; });
+  });
+  var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
+  var res = [];
+  Object.keys(classes).forEach(function (cle) {
+    var c = classes[cle]; if (!Object.keys(c.att).length) return;
+    c.eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+    var lv2s = Object.keys(c.att).filter(function (k) { return /^(ESPAGNOL|ALLEMAND|ARABE|LV2)$/.test(k); });
+    var aUneLv2 = function (e) { return ['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2'].some(function (k) { return rempli[e.mat + '|' + k] || publie[e.mat + '|' + k]; }); };
+    c.eleves.forEach(function (e) { e.manque = []; });
+    c.mats = Object.keys(c.att).sort(function (a, b) { var x = ORDRE.indexOf(a), y = ORDRE.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).map(function (k) {
+      var concernes = c.eleves.filter(function (e) {
+        if (lv2s.indexOf(k) < 0) return true;
+        if (e.lv2 && lv2s.indexOf(e.lv2) >= 0) return e.lv2 === k;
+        return k === lv2s[0] && !aUneLv2(e);
+      });
+      var f = faite[cle + '|' + k] || [0, 0, 0, 0, 0, 0];
+      var classeManq = [0, 1, 2, 3, 4, 5].filter(function (i) { return !f[i]; }).map(function (i) { return EVAL_LIB[i]; });
+      var eleves = [];
+      concernes.forEach(function (e) {
+        if (publie[e.mat + '|' + k]) return;                          // moyenne publiée : rien à réclamer à l'élève
+        var o = rempli[e.mat + '|' + k] || [0, 0, 0, 0, 0, 0];
+        var l = [0, 1, 2, 3, 4, 5].filter(function (i) { return f[i] && !o[i]; }).map(function (i) { return EVAL_LIB[i]; });
+        if (l.length) { eleves.push({ e: e, l: l }); e.manque.push((SND_LIB_EV[k] || k) + ' : ' + l.join(', ')); }
+      });
+      var nb = classeManq.length * concernes.length + eleves.reduce(function (s, x) { return s + x.l.length; }, 0);
+      return { k: k, lib: SND_LIB_EV[k] || k, profs: Object.keys(c.att[k]).join(' / '), total: concernes.length, classeManq: classeManq, eleves: eleves, nb: nb };
+    }).filter(function (m) { return m.nb > 0; });
+    c.pp = (opts.pp || {})[cle] || '';
+    c.totalManq = c.mats.reduce(function (s, m) { return s + m.nb; }, 0);
+    c.nbEleves = c.eleves.filter(function (e) { return e.manque.length; }).length;
+    res.push(c);
+  });
+  var niv = function (cle) { var m = /^(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE)/.exec(cle); return m ? ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'].indexOf(m[1]) : 9; };
+  res.sort(function (a, b) { return niv(a.cle) - niv(b.cle) || a.lib.localeCompare(b.lib, 'fr', { numeric: true }); });
+  return res;
+}
+var SND_LIB_EV = { CF: 'Français — Composition', OG: 'Français — Orthographe-grammaire', EO: 'Français — Expression orale', FR: 'Français',
+  MATH: 'Mathématiques', ANG: 'Anglais', HG: 'Histoire-géographie', SVT: 'SVT', PC: 'Physique-chimie', EDHC: 'EDHC',
+  ESPAGNOL: 'Espagnol', ALLEMAND: 'Allemand', ARABE: 'Arabe', LV2: 'LV2', EPS: 'EPS', PHILO: 'Philosophie', ARTS: 'Arts plastiques' };
+function _evCle(c) { return String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
+function _evMat(nom) {
+  var ab = { 'ANG': 'ANGLAIS', 'MATHS': 'MATHEMATIQUES', 'MATH': 'MATHEMATIQUES', 'HG': 'HISTOIREGEO', 'H-G': 'HISTOIREGEO', 'PC': 'PHYSIQUE', 'FRS': 'FRANCAIS', 'FR': 'FRANCAIS', 'ESP': 'ESPAGNOL', 'ALL': 'ALLEMAND' };
+  var t = String(nom || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); t = ab[t] || t;
+  var k = t.replace(/[^A-Z0-9]/g, '');
+  if (/^COMP/.test(k)) return 'CF'; if (/^ORTH/.test(k)) return 'OG'; if (/^EX.*ORAL|^EXPRESSION/.test(k)) return 'EO';
+  if (/^FRANCAIS/.test(k)) return 'FR'; if (/^PHILO/.test(k)) return 'PHILO'; if (/^MATH/.test(k)) return 'MATH';
+  if (/^ANG/.test(k)) return 'ANG'; if (/^HIST|^HG$|^GEO/.test(k)) return 'HG'; if (/^SVT|^SCIENCESDELAVIE/.test(k)) return 'SVT';
+  if (/^PHYS|^PC$|^SCIENCESPHYS/.test(k)) return 'PC'; if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return 'EDHC';
+  if (/ESP/.test(k)) return 'ESPAGNOL'; if (/ALL/.test(k)) return 'ALLEMAND'; if (/^ARABE/.test(k)) return 'ARABE';
+  if (/^EPS$|^EDUCATIONPHYSIQUE/.test(k)) return 'EPS'; if (/^ARTS/.test(k)) return 'ARTS'; if (/^CONDUITE/.test(k)) return 'CONDUITE';
+  if (/^LV2$/.test(k)) return 'LV2';
+  return k;
+}
+function _evTel(x) {
+  var d = String(x == null ? '' : x).replace(/\D/g, '');
+  if (d.length === 13 && d.indexOf('225') === 0) d = d.slice(3);
+  if (d.length === 9) d = '0' + d;
+  return d.length === 10 ? d : '';
 }
 
 </script>
