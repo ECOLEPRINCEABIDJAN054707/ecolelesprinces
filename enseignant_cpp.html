@@ -4200,6 +4200,7 @@ afficherCompositions();
 // matricule ou un nom à la place du N° est acceptée et passe en FRAUDE. Vérifier, puis Enregistrer.
 // Serveur : EXAMEN_BLANC_ORGA.gs (EBO_MES_SURV) et EXAMEN_BLANC_CORRECTIONS.gs (EBO_CORR_MES_COPIES, EBO_CORR_SAISIR).
 var _eboSurvCharge = 0, EBO_LOTS = [], EBO_SAISIE = null;
+var EBO_FIN = '2026-11-03';   // 03/12/2026 — examen blanc n°1 terminé (notes avant le 03/11) : sections masquées après cette date
 function _eboE(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function _eboAuj() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function _eboJsonp(params, rappel, delai) {
@@ -4215,6 +4216,7 @@ function _eboJsonp(params, rappel, delai) {
 function eboMesSurveillances(force) {
   var z = document.getElementById('eboMesSurvZone');
   if (!z || typeof user === 'undefined' || !user || !user.nom) return;
+  if (_eboAuj() > EBO_FIN) { z.innerHTML = ''; var zc0 = document.getElementById('eboCopiesZone'); if (zc0) zc0.innerHTML = ''; return; }   // 03/12/2026 — passé
   if (!force && Date.now() - _eboSurvCharge < 10 * 60000) return;      // au plus une lecture toutes les 10 minutes
   _eboSurvCharge = Date.now();
   if (force) { z.innerHTML = ''; var zc = document.getElementById('eboCopiesZone'); if (zc) zc.innerHTML = ''; }
@@ -4258,6 +4260,7 @@ function eboMesSurvHtml(l) {
 function eboMesCopies() {
   var z = document.getElementById('eboCopiesZone');
   if (!z || typeof user === 'undefined' || !user || !user.nom) return;
+  if (_eboAuj() > EBO_FIN) { z.innerHTML = ''; return; }   // 03/12/2026 — passé
   _eboJsonp({ type: 'EBO_CORR_MES_COPIES', ecole: user.ecole || '', enseignant: user.nom }, function (r) {
     if (!r || !r.ok) return;
     EBO_LOTS = r.lots || [];
@@ -4823,7 +4826,10 @@ async function chargerDevoirsExamenEns() {
     if (!rp || !rp.ok || !(rp.epreuves || []).length) continue;
     var rm = await _dxJsonp({ type: 'DEVEX_MES_EPREUVES', ecole: c.ecole, nom: c.nom, code: user.code });
     var miens = {}; ((rm && rm.ok && rm.epreuves) || []).forEach(function (e) { miens[e.id] = true; });
-    blocs.push({ ecole: c.ecole, epreuves: rp.epreuves, miens: miens });
+    var _aujDx = new Date(); _aujDx.setHours(0, 0, 0, 0);   // 03/12/2026 — seules les épreuves à venir
+    var _avenir = rp.epreuves.filter(function (e) { var m = String(e.date).match(/(\d{2})\/(\d{2})\/(\d{4})/); return !m || new Date(+m[3], +m[2] - 1, +m[1]) >= _aujDx; });
+    if (!_avenir.length) continue;
+    blocs.push({ ecole: c.ecole, epreuves: _avenir, miens: miens });
   }
   if (!blocs.length) { z.innerHTML = ''; return; }
   var auj = new Date(); auj.setHours(0, 0, 0, 0);
@@ -4860,6 +4866,7 @@ async function chargerDevoirsExamenEns() {
 // ============================================================
 async function chargerMesSurvBT() {
   var z = document.getElementById('ebtSurvZoneEns'); if (!z || !user) return;
+  if (_eboAuj() > EB_TECHPRO.fin) { z.innerHTML = ''; return; }   // 03/12/2026 — examen passé
   var comptes = _dxComptes();
   if (!comptes.some(function (c) { return c.ecole === 'CPP PRO' || c.ecole === 'CPP TECH'; })) { z.innerHTML = ''; return; }
   var noms = comptes.map(function (c) { return c.nom; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
@@ -4911,7 +4918,9 @@ async function chargerMesCopiesBT() {
   if (!_dxComptes().some(function (c) { return c.ecole === 'CPP PRO' || c.ecole === 'CPP TECH'; })) { z.innerHTML = ''; return; }
   var r = await _dxJsonp({ type: 'EBT_N_MES_COPIES', comptes: _ebtComptesTxt() });
   if (!r || !r.ok || !(r.lots || []).length) { z.innerHTML = ''; return; }
-  EBT_LOTS = r.lots; _ebtAfficherCopies();
+  EBT_LOTS = r.lots;
+  if (EBT_LOTS.every(function (l) { return l.nbSaisies >= l.tables.length; }) && _eboAuj() > EB_TECHPRO.fin) { z.innerHTML = ''; return; }   // 03/12/2026 — tout est saisi et l'examen est passé
+  _ebtAfficherCopies();
 }
 function _ebtAfficherCopies() {
   var z = document.getElementById('ebtCopiesZoneEns'); if (!z) return;
