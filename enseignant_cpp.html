@@ -5320,29 +5320,23 @@ function _ppsnMessage(i) {
 function _ppsnRendre() {
   var z = document.getElementById('ppSansNotesZone'); if (!z) return;
   var R = PPSN.data;
-  var second = /^(2NDE|1ERE|TLE)/.test(PPSN.classe), conseil = second ? '09/12/2026' : '12/12/2026';
   var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
     + '<div onclick="var b=this.nextElementSibling;b.style.display=b.style.display===\'none\'?\'block\':\'none\'" style="background:#1F4E79;color:#fff;padding:12px 14px;cursor:pointer">'
     + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.libClasse : PPSN.libClasse) + ' (PP) — élèves sans notes</b>'
-    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' note(s) manquante(s)' : '✅ Toutes les matières ont des notes') + ' · à jour à ' + PPSN.maj + '</div>' : '') + '</div>'
-    + '<div style="padding:10px 12px">';
-  h += '<div style="background:#FFF4E5;border:1px solid #F5C27A;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px;line-height:1.45">⏰ Prévenez chaque professeur concerné : les notes doivent être saisies et publiées <b>avant le ' + PPSN_DATE_LIMITE + '</b> (verrouillage). Conseil de classe : <b>' + conseil + '</b>. La matrice de la classe vous sera remise par la Directrice.</div>';
-  h += '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
-  if (!R) { h += '<div style="font-size:13px;color:#555">Chargement…</div>'; }
+    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' note(s) manquante(s)' : 'Aucun élève sans note') + ' · à jour à ' + PPSN.maj + '</div>' : '') + '</div>'
+    + '<div style="padding:10px 12px">'
+    + '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
+  if (!R) h += '<div style="font-size:13px;color:#555">Chargement…</div>';
   else {
-    var faits = [];
-    R.mats.forEach(function (m, i) {
-      if (!m.manq.length) { faits.push(m.lib); return; }
-      var toute = m.manq.length === m.total;
-      h += '<div style="border:1px solid #E3E8EF;border-radius:10px;padding:9px 10px;margin-bottom:8px">'
-        + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px">' + _ppsnEsc(m.lib) + '</b>'
-        + '<span style="font-size:12px;font-weight:700;color:#B3261E;white-space:nowrap">' + m.manq.length + ' élève(s) sans note / ' + m.total + '</span></div>'
-        + '<div style="font-size:12px;color:#555;margin:2px 0 6px">Prof : ' + _ppsnEsc(m.profs || '—') + '</div>'
-        + (toute ? '<div style="font-size:12px;color:#B3261E;font-weight:700;margin-bottom:4px">Toute la classe est sans note.</div>' : '')
-        + '<div style="font-size:12px;line-height:1.5">' + m.manq.map(function (e, n) { return (n + 1) + '. ' + _ppsnEsc(e.nom); }).join('<br>') + '</div>'
-        + '<button onclick="_ppsnMessage(' + i + ')" style="margin-top:8px;padding:8px 10px;border:none;background:#1E8E3E;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📲 Prévenir le prof (WhatsApp)</button></div>';
+    var th = 'style="background:#1F4E79;color:#fff;padding:6px;text-align:left;font-size:12px"', td = 'style="border-bottom:1px solid #E3E8EF;padding:5px 6px;font-size:12px;vertical-align:top"';
+    R.mats.forEach(function (m) {
+      if (!m.manq.length) return;
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px">'
+        + '<tr><th ' + th + ' colspan="2">' + _ppsnEsc(m.lib) + ' — Prof : ' + _ppsnEsc(m.profs || '—') + ' — ' + m.manq.length + ' élève(s)</th></tr>'
+        + m.manq.map(function (e, n) { return '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; }).join('')
+        + '</table>';
     });
-    if (faits.length) h += '<div style="font-size:12px;color:#1E6B34;background:#E8F5E9;border-radius:8px;padding:7px 9px">✅ Complètes : ' + _ppsnEsc(faits.join(', ')) + '</div>';
+    if (!R.totalManq) h += '<div style="font-size:13px">Aucun élève sans note.</div>';
   }
   z.innerHTML = h + '</div></div>';
 }
