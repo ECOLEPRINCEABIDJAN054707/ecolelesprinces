@@ -940,7 +940,8 @@ function seConnecter() {
   if (!code) { showToast("Entrez votre code d'accès", 'error'); return; }
 
   const btn = document.getElementById('btnConnecter');
-  btn.disabled = true; btn.textContent = '⏳ Vérification...';
+  if (btn.disabled) return;   // 03/12/2026 — pas de double clic pendant la vérification
+  btn.disabled = true; btn.textContent = '⏳ Vérification… patientez (jusqu’à 1 min)';
 
   const cbName = 'cb_' + Date.now();
   const script = document.createElement('script');
@@ -948,8 +949,8 @@ function seConnecter() {
   const timeout = setTimeout(() => {
     if (reponseRecue) return;
     cleanup(); btn.disabled = false; btn.textContent = 'Se connecter →';
-    showToast('Serveur inaccessible — vérifiez votre connexion', 'error');
-  }, 15000);
+    showToast('Serveur très chargé — patientez 1 minute puis réessayez une seule fois', 'error');
+  }, 60000);   // 03/12/2026 — serveur chargé : 60 s au lieu de 15 s (sinon on abandonne une réponse qui arrive, et on relance un appel de plus)
 
   function cleanup() { delete window[cbName]; try { document.body.removeChild(script); } catch(e){} clearTimeout(timeout); }
 
