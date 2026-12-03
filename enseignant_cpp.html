@@ -338,6 +338,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
   <div id="ebtCopiesZoneEns" style="padding:0 16px 6px"></div>   <!-- 10/11/2026 — Mes copies à corriger examen blanc TECH / PRO -->
   <div id="eboCopiesZone" style="padding:0 16px 6px"></div>
   <div id="compoZoneEns" style="padding:0 16px 6px"></div>
+  <div id="ppSansNotesZone" style="padding:0 16px 6px"></div>   <!-- 03/12/2026 — PP : élèves sans notes de sa classe -->
   <div id="devexZoneEns" style="padding:0 16px 6px"></div>   <!-- 08/11/2026 — Programme des devoirs des classes d'examen -->
   <div class="section-label" style="display:none">▶ Démarrer un cours</div>
  <div style="padding:0 16px 16px;display:none">
@@ -1015,6 +1016,7 @@ function demarrerSession() {
   _majSelecteurEcole();   // 21/10/2026 — espace unique plusieurs écoles
   if (typeof afficherCompositions === 'function') afficherCompositions();
   if (typeof chargerDevoirsExamenEns === 'function') setTimeout(chargerDevoirsExamenEns, 900);   // 08/11/2026
+  if (typeof chargerPpSansNotes === 'function') setTimeout(chargerPpSansNotes, 1300);   // 03/12/2026 — PP : élèves sans notes
   if (typeof chargerMesSurvBT === 'function') setTimeout(chargerMesSurvBT, 1200);   // 10/11/2026 — surveillances examen blanc TECH / PRO
   if (typeof chargerMesCopiesBT === 'function') setTimeout(chargerMesCopiesBT, 1500);   // 10/11/2026 — copies à corriger examen blanc TECH / PRO
   document.getElementById('bilanMoisLabel').textContent = getMoisLabel();
@@ -5202,6 +5204,163 @@ async function enregistrerCarnet() {
   hideLoader();
   showToast(refus.length ? '⚠️ ' + ok + ' note(s) enregistrée(s), refus : ' + refus.slice(0, 3).join(', ') : '✅ ' + ok + ' note(s) enregistrée(s)', refus.length ? 'error' : 'success');
   ouvrirCarnet();
+}
+
+
+// ═══ 03/12/2026 — PROFESSEUR PRINCIPAL : élèves sans notes de sa classe (T1), lu en direct dans PSS ═══
+var PPSN_PP = { // professeurs principaux CPP LES PRINCES (liste de la Direction, 01/12/2026)
+  '6EMEEX1':'DAKOURI','6EMEEX2':'EKOUE RODOLPH','6EMEEX3':'TOKOU PIERRE','6EME3':'KOFFI LEON','6EME7':'KAMENAN MIREILLE','6EME4':'BADOU MARIE',
+  '6EME5':'YAO GENEVIEVE','6EME6':'EHUA','5EMEEX1':'KOFFI KOUAKOU SERGE','5EMEEX2':'KOUAKOU AMOIN FLORENCE','5EME3':'ZOKOU KOUDOU','5EME4':'GBADIERE CARELLE',
+  '5EME5':'DOUMBIA','5EME6':'SANGARE','5EME7':'N\'GUETTA YA ANGE AIMEE','4EMEEX1':'OBIECHI OKEINDI','4EMEEX2':'COTCHI AGNI PAULE',
+  '4EME3':'BONI CHRISTINE','4EME4':'AKE ASSI','4EME5':'GNAHOURE BAGO','4EME6':'VONLE MEDE','4EME7':'BILAMAN BILE',
+  '3EMEEX1':'CHONOU PRISCA','3EMEEX2':'KOUELLO IVON MARDOCHEE','3EME3':'GUEDE ARMAND','3EME4':'ABOUA ASSI CLOVIS',
+  '3EME5':'N\'DAH ADJENON SYLVIN','3EME6':'YAVO INGRID','3EME7':'AHIPPO','3EME8':'KOUACO ROBINE',
+  '2NDEA1':'N\'DORY','2NDEA2':'OUEYA CHARLEMAGNE','2NDECEX':'NIANGORAN LEONDRE','2NDEC2':'BALLO','2NDEC3':'KONAN YA',
+  '1EREA2EX':'KRA','1EREA22':'KOUAKOU N\'GUESSAN INNOCENT','1EREA23':'KAMBOU OLIVIER','1ERECEX':'N\'GUESSAN SERGE','1ERED1':'KOUADIO PATRICE',
+  '1ERED2':'MORY ABOUDOULAYE','1ERED3':'KEAROU ANGE','TLEAEX':'SERELE PACOME','TLEA22':'KANGA BEDA','TLEA23':'KOFFI BODOUIN',
+  'TLECEX':'KONAN KOUASSI','TLEDEX':'KAOUA POYA YOUSSEF','TLED2':'AKOU JEAN','TLED3':'SOGODOGO','TLED4':'KOISSI WILFRIED'
+};
+var PPSN_ECOLE = 'CPP LES PRINCES', PPSN_DATE_LIMITE = '07/12/2026';
+var PPSN_LIB = { CF: 'Français — Composition', OG: 'Français — Orthographe-grammaire', EO: 'Français — Expression orale', FR: 'Français',
+  MATH: 'Mathématiques', ANG: 'Anglais', HG: 'Histoire-géographie', SVT: 'SVT', PC: 'Physique-chimie', EDHC: 'EDHC',
+  ESPAGNOL: 'Espagnol', ALLEMAND: 'Allemand', ARABE: 'Arabe', LV2: 'LV2', EPS: 'EPS', PHILO: 'Philosophie', ARTS: 'Arts plastiques' };
+var PPSN = { classe: '', libClasse: '', data: null, maj: '' };
+function _ppsnCle(c) { return String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
+function _ppsnMots(s) { return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean); }
+function _ppsnLev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  var d = []; for (var i = 0; i <= a.length; i++) d[i] = [i];
+  for (var j = 1; j <= b.length; j++) d[0][j] = j;
+  for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// le nom du PP (liste Direction) correspond-il au nom du compte ? chaque mot du PP doit se retrouver (petites fautes tolérées)
+function _ppsnEstPP(nomCompte, nomPP) {
+  var u = _ppsnMots(nomCompte), p = _ppsnMots(nomPP);
+  if (!u.length || !p.length) return false;
+  return p.every(function (w) { return u.some(function (x) { var L = Math.max(w.length, x.length), tol = L >= 7 ? 2 : L >= 4 ? 1 : 0; return x === w || _ppsnLev(x, w) <= tol; }); });
+}
+function _ppsnMat(nom) {
+  var ab = { 'ANG': 'ANGLAIS', 'MATHS': 'MATHEMATIQUES', 'MATH': 'MATHEMATIQUES', 'HG': 'HISTOIREGEO', 'H-G': 'HISTOIREGEO', 'PC': 'PHYSIQUE', 'FRS': 'FRANCAIS', 'FR': 'FRANCAIS', 'ESP': 'ESPAGNOL', 'ALL': 'ALLEMAND' };
+  var t = String(nom || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); t = ab[t] || t;
+  var k = t.replace(/[^A-Z0-9]/g, '');
+  if (/^COMP/.test(k)) return 'CF'; if (/^ORTH/.test(k)) return 'OG'; if (/^EX.*ORAL|^EXPRESSION/.test(k)) return 'EO';
+  if (/^FRANCAIS/.test(k)) return 'FR'; if (/^PHILO/.test(k)) return 'PHILO'; if (/^MATH/.test(k)) return 'MATH';
+  if (/^ANG/.test(k)) return 'ANG'; if (/^HIST|^HG$|^GEO/.test(k)) return 'HG'; if (/^SVT|^SCIENCESDELAVIE/.test(k)) return 'SVT';
+  if (/^PHYS|^PC$|^SCIENCESPHYS/.test(k)) return 'PC'; if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return 'EDHC';
+  if (/ESP/.test(k)) return 'ESPAGNOL'; if (/ALL/.test(k)) return 'ALLEMAND'; if (/^ARABE/.test(k)) return 'ARABE';
+  if (/^EPS$|^EDUCATIONPHYSIQUE/.test(k)) return 'EPS'; if (/^ARTS/.test(k)) return 'ARTS'; if (/^CONDUITE/.test(k)) return 'CONDUITE';
+  if (/^LV2$/.test(k)) return 'LV2';
+  return k;
+}
+function _ppsnNomCompte() {
+  if (!user) return '';
+  if (Array.isArray(user.comptes) && user.comptes.length) { var c = user.comptes.find(function (x) { return x.ecole === PPSN_ECOLE; }); return c ? c.nom : ''; }
+  return user.ecole === PPSN_ECOLE ? user.nom : '';
+}
+async function _ppsnLire() {
+  var id = SHEETS_IDS_2026_2027[PPSN_ECOLE];
+  var rg = ['SYNTHESE!A1:AB', 'NOTES_T1!A2:J', 'NOTES_T1_MOYENNES!A1:G', 'EDT_PAR_PROF!A1:G'];
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE&' + rg.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&');
+  var rep = await fetch(url); if (!rep.ok) throw new Error('lecture impossible (' + rep.status + ')');
+  var j = await rep.json(), v = (j.valueRanges || []).map(function (x) { return x.values || []; });
+  return { syn: v[0], notes: v[1], moy: v[2], edt: v[3] };
+}
+function _ppsnCalculer(D, cle) {
+  var up = function (x) { return String(x == null ? '' : x).trim().toUpperCase(); };
+  var idx = function (hd, n) { return (hd || []).map(up).indexOf(n); };
+  var iLv2 = idx(D.syn[0], 'LV2'), eleves = [], libClasse = '';
+  D.syn.slice(1).forEach(function (r) {
+    if (_ppsnCle(r[0]) !== cle || !r[1]) return;
+    libClasse = libClasse || String(r[0]).trim();
+    eleves.push({ mat: up(r[1]), nom: String(r[2] || '').trim(), lv2: iLv2 >= 0 ? _ppsnMat(r[iLv2]) : '' });
+  });
+  eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+  var aNote = {}, lesMats = {};
+  eleves.forEach(function (e) { lesMats[e.mat] = 1; });
+  D.notes.forEach(function (r) {
+    var m = up(r[0]); if (!lesMats[m]) return;
+    if (r.slice(4, 10).some(function (x) { return x !== '' && x !== null && x !== undefined; })) aNote[m + '|' + _ppsnMat(r[3])] = 1;
+  });
+  var hM = D.moy[0], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
+  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (lesMats[m] && r[iMo] !== '' && r[iMo] != null) aNote[m + '|' + _ppsnMat(r[iMa])] = 1; });
+  var hE = D.edt[0], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE'), att = {};
+  var college = /^[3-6]EME/.test(cle);
+  D.edt.slice(1).forEach(function (r) {
+    if (_ppsnCle(r[eC]) !== cle) return;
+    var m = _ppsnMat(r[eM]); if (!m || m === 'CONDUITE') return;
+    ((m === 'FR' && college) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (att[k] = att[k] || {})[String(r[eN] || '').trim()] = 1; });
+  });
+  var lv2s = Object.keys(att).filter(function (k) { return /^(ESPAGNOL|ALLEMAND|ARABE|LV2)$/.test(k); });
+  var aUneLv2 = function (e) { return Object.keys(aNote).some(function (x) { return x.indexOf(e.mat + '|') === 0 && /\|(ESPAGNOL|ALLEMAND|ARABE|LV2)$/.test(x); }); };
+  var ordre = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
+  var mats = Object.keys(att).sort(function (a, b) { var x = ordre.indexOf(a), y = ordre.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).map(function (k) {
+    var concernes = eleves.filter(function (e) {
+      if (lv2s.indexOf(k) < 0) return true;
+      if (e.lv2 && lv2s.indexOf(e.lv2) >= 0) return e.lv2 === k;
+      return k === lv2s[0];                       // LV2 non renseignée : comptée une seule fois
+    });
+    var manq = concernes.filter(function (e) {
+      if (lv2s.indexOf(k) >= 0 && !(e.lv2 && lv2s.indexOf(e.lv2) >= 0)) return !aUneLv2(e);
+      return !aNote[e.mat + '|' + k];
+    });
+    return { k: k, lib: PPSN_LIB[k] || k, profs: Object.keys(att[k]).join(' / '), total: concernes.length, manq: manq };
+  });
+  return { libClasse: libClasse || cle, nb: eleves.length, mats: mats, totalManq: mats.reduce(function (s, m) { return s + m.manq.length; }, 0) };
+}
+function _ppsnEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function _ppsnMessage(i) {
+  var R = PPSN.data, m = R && R.mats[i]; if (!m) return;
+  var liste = m.manq.map(function (e, n) { return (n + 1) + '. ' + e.nom; }).join('\n');
+  var txt = 'Bonjour ' + m.profs + ',\nJe suis le professeur principal de la ' + R.libClasse + '.\nEn ' + m.lib + ', ' + m.manq.length + ' élève(s) n\'ont encore aucune note au 1er trimestre :\n' + liste +
+    '\nMerci de saisir et publier les notes dans PSS avant le ' + PPSN_DATE_LIMITE + ' (verrouillage des notes), pour le conseil de classe.\nMerci.';
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+function _ppsnRendre() {
+  var z = document.getElementById('ppSansNotesZone'); if (!z) return;
+  var R = PPSN.data;
+  var second = /^(2NDE|1ERE|TLE)/.test(PPSN.classe), conseil = second ? '09/12/2026' : '12/12/2026';
+  var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
+    + '<div onclick="var b=this.nextElementSibling;b.style.display=b.style.display===\'none\'?\'block\':\'none\'" style="background:#1F4E79;color:#fff;padding:12px 14px;cursor:pointer">'
+    + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.libClasse : PPSN.libClasse) + ' (PP) — élèves sans notes</b>'
+    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' note(s) manquante(s)' : '✅ Toutes les matières ont des notes') + ' · à jour à ' + PPSN.maj + '</div>' : '') + '</div>'
+    + '<div style="padding:10px 12px">';
+  h += '<div style="background:#FFF4E5;border:1px solid #F5C27A;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px;line-height:1.45">⏰ Prévenez chaque professeur concerné : les notes doivent être saisies et publiées <b>avant le ' + PPSN_DATE_LIMITE + '</b> (verrouillage). Conseil de classe : <b>' + conseil + '</b>. La matrice de la classe vous sera remise par la Directrice.</div>';
+  h += '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
+  if (!R) { h += '<div style="font-size:13px;color:#555">Chargement…</div>'; }
+  else {
+    var faits = [];
+    R.mats.forEach(function (m, i) {
+      if (!m.manq.length) { faits.push(m.lib); return; }
+      var toute = m.manq.length === m.total;
+      h += '<div style="border:1px solid #E3E8EF;border-radius:10px;padding:9px 10px;margin-bottom:8px">'
+        + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:14px">' + _ppsnEsc(m.lib) + '</b>'
+        + '<span style="font-size:12px;font-weight:700;color:#B3261E;white-space:nowrap">' + m.manq.length + ' élève(s) sans note / ' + m.total + '</span></div>'
+        + '<div style="font-size:12px;color:#555;margin:2px 0 6px">Prof : ' + _ppsnEsc(m.profs || '—') + '</div>'
+        + (toute ? '<div style="font-size:12px;color:#B3261E;font-weight:700;margin-bottom:4px">Toute la classe est sans note.</div>' : '')
+        + '<div style="font-size:12px;line-height:1.5">' + m.manq.map(function (e, n) { return (n + 1) + '. ' + _ppsnEsc(e.nom); }).join('<br>') + '</div>'
+        + '<button onclick="_ppsnMessage(' + i + ')" style="margin-top:8px;padding:8px 10px;border:none;background:#1E8E3E;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📲 Prévenir le prof (WhatsApp)</button></div>';
+    });
+    if (faits.length) h += '<div style="font-size:12px;color:#1E6B34;background:#E8F5E9;border-radius:8px;padding:7px 9px">✅ Complètes : ' + _ppsnEsc(faits.join(', ')) + '</div>';
+  }
+  z.innerHTML = h + '</div></div>';
+}
+async function chargerPpSansNotes() {
+  var z = document.getElementById('ppSansNotesZone'); if (!z || !user) return;
+  var nom = _ppsnNomCompte(); if (!nom) { z.innerHTML = ''; return; }
+  var cle = Object.keys(PPSN_PP).find(function (c) { return _ppsnEstPP(nom, PPSN_PP[c]); });
+  if (!cle) { z.innerHTML = ''; return; }                       // pas professeur principal : rien n'est affiché
+  PPSN.classe = cle; PPSN.libClasse = PPSN.libClasse || cle;
+  _ppsnRendre();
+  try {
+    var D = await _ppsnLire();
+    PPSN.data = _ppsnCalculer(D, cle); PPSN.libClasse = PPSN.data.libClasse;
+    PPSN.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    _ppsnRendre();
+  } catch (e) {
+    z.innerHTML = '<div style="background:#FFEBEE;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px">🎓 Élèves sans notes : ' + _ppsnEsc(e.message || e) + ' — <a href="#" onclick="chargerPpSansNotes();return false">réessayer</a></div>';
+  }
 }
 
 </script>
