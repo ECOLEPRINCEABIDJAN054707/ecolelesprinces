@@ -5321,9 +5321,10 @@ function _ppsnCalculer(D, cle) {
 function _ppsnEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function _ppsnMessage(i) {
   var R = PPSN.data, m = R && R.mats[i]; if (!m) return;
-  var liste = m.manq.map(function (e, n) { return (n + 1) + '. ' + e.nom; }).join('\n');
-  var txt = 'Bonjour ' + m.profs + ',\nJe suis le professeur principal de la ' + R.libClasse + '.\nEn ' + m.lib + ', ' + m.manq.length + ' élève(s) n\'ont encore aucune note au 1er trimestre :\n' + liste +
-    '\nMerci de saisir et publier les notes dans PSS avant le ' + PPSN_DATE_LIMITE + ' (verrouillage des notes), pour le conseil de classe.\nMerci.';
+  var toute = m.manq.length === m.total;
+  var liste = toute ? '' : ' :\n' + m.manq.map(function (e, n) { return (n + 1) + '. ' + e.nom; }).join('\n');
+  var txt = 'Bonjour ' + m.profs + ',\nJe suis le professeur principal de la ' + R.libClasse + '.\nEn ' + m.lib + ', ' + (toute ? 'toute la classe (' + m.total + ' élèves) n\'a encore aucune note' : m.manq.length + ' élève(s) n\'ont encore aucune note') + ' au 1er trimestre' + liste +
+    '\nMerci de compléter et publier ces notes dans PSS avant le ' + PPSN_DATE_LIMITE + ' (verrouillage des notes), avant le conseil de classe du ' + (/^(2NDE|1ERE|TLE)/.test(PPSN.classe) ? '09/12/2026' : '12/12/2026') + '.\nMerci.';
   window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 function _ppsnRendre() {
@@ -5332,17 +5333,21 @@ function _ppsnRendre() {
   var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
     + '<div onclick="var b=this.nextElementSibling;b.style.display=b.style.display===\'none\'?\'block\':\'none\'" style="background:#1F4E79;color:#fff;padding:12px 14px;cursor:pointer">'
     + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.libClasse : PPSN.libClasse) + ' (PP) — élèves sans notes</b>'
-    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' note(s) manquante(s)' : 'Aucun élève sans note') + ' · à jour à ' + PPSN.maj + '</div>' : '') + '</div>'
+    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' note(s) manquante(s)' : 'Aucun élève sans note') + ' · à jour à ' + PPSN.maj + '</div>' : '')
+    + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Professeur principal : rencontrez les professeurs ci-dessous et signalez-leur les notes qui manquent dans votre classe. Ils doivent les compléter avant le ' + PPSN_DATE_LIMITE + ', avant le conseil de classe du ' + (/^(2NDE|1ERE|TLE)/.test(PPSN.classe) ? '09/12/2026' : '12/12/2026') + '.</div>' + '</div>'
     + '<div style="padding:10px 12px">'
     + '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
   if (!R) h += '<div style="font-size:13px;color:#555">Chargement…</div>';
   else {
     var th = 'style="background:#1F4E79;color:#fff;padding:6px;text-align:left;font-size:12px"', td = 'style="border-bottom:1px solid #E3E8EF;padding:5px 6px;font-size:12px;vertical-align:top"';
-    R.mats.forEach(function (m) {
+    R.mats.forEach(function (m, i) {
       if (!m.manq.length) return;
       h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px">'
-        + '<tr><th ' + th + ' colspan="2">' + _ppsnEsc(m.lib) + ' — Prof : ' + _ppsnEsc(m.profs || '—') + ' — ' + m.manq.length + ' élève(s)</th></tr>'
-        + m.manq.map(function (e, n) { return '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; }).join('')
+        + '<tr><th ' + th + ' colspan="2"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + _ppsnEsc(m.lib) + ' — Prof : ' + _ppsnEsc(m.profs || '—') + ' — ' + (m.manq.length === m.total ? 'toute la classe' : m.manq.length + ' élève(s)') + '</span>'
+        + '</div></th></tr>'
+        + (m.manq.length === m.total
+          ? '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">Toute la classe</b> (' + m.total + ' élèves) — aucune note</td></tr>'
+          : m.manq.map(function (e, n) { return '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; }).join(''))
         + '</table>';
     });
     if (!R.totalManq) h += '<div style="font-size:13px">Aucun élève sans note.</div>';
