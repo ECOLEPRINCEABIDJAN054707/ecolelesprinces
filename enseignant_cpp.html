@@ -5270,7 +5270,7 @@ function _ppsnNomCompte() {
 }
 async function _ppsnLire() {
   var id = SHEETS_IDS_2026_2027[PPSN_ECOLE];
-  var rg = ['SYNTHESE!A1:AB', 'NOTES_T1!A2:J', 'NOTES_T1_MOYENNES!A1:G', 'EDT_PAR_PROF!A1:G'];
+  var rg = ['SYNTHESE!A1:AB', 'NOTES_T1!A2:K', 'NOTES_T1_MOYENNES!A1:G', 'EDT_PAR_PROF!A1:G'];
   var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE&' + rg.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&');
   var rep = await fetch(url); if (!rep.ok) throw new Error('lecture impossible (' + rep.status + ')');
   var j = await rep.json(), v = (j.valueRanges || []).map(function (x) { return x.values || []; });
@@ -5334,18 +5334,18 @@ function _ppsnRendre() {
   var conseil = /^(2NDE|1ERE|TLE)/.test(PPSN.classe) ? '09/12/2026' : '12/12/2026';
   var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
     + '<div onclick="var b=this.nextElementSibling;b.style.display=b.style.display===\'none\'?\'block\':\'none\'" style="background:#1F4E79;color:#fff;padding:12px 14px;cursor:pointer">'
-    + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.lib : PPSN.libClasse) + ' (PP) — notes manquantes</b>'
-    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + R.totalManq + ' note(s) manquante(s) · à jour à ' + PPSN.maj + '</div>' : '')
-    + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Professeur principal : rencontrez les professeurs ci-dessous et signalez-leur les notes qui manquent dans votre classe (minimum 3 devoirs et 3 interrogations par matière). Ils doivent les compléter avant le ' + PPSN_DATE_LIMITE + ', avant le conseil de classe du ' + conseil + '.</div></div>'
+    + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.lib : PPSN.libClasse) + ' (PP) — moyennes manquantes</b>'
+    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + R.totalManq + ' moyenne(s) manquante(s) · à jour à ' + PPSN.maj + '</div>' : '')
+    + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Professeur principal : rencontrez les professeurs ci-dessous et signalez-leur les élèves qui n’ont pas encore de moyenne dans leur matière. Ils doivent les compléter avant le ' + PPSN_DATE_LIMITE + ', avant le conseil de classe du ' + conseil + '.</div></div>'
     + '<div style="padding:10px 12px">'
     + '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
   if (!R) h += '<div style="font-size:13px;color:#555">Chargement…</div>';
   else {
     var th = 'style="background:#1F4E79;color:#fff;padding:6px;text-align:left;font-size:12px"', td = 'style="border-bottom:1px solid #E3E8EF;padding:5px 6px;font-size:12px;vertical-align:top"';
     R.mats.forEach(function (m) {
-      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th + ' colspan="3">' + _ppsnEsc(m.lib) + ' — Prof : ' + _ppsnEsc(m.profs || '—') + '</th></tr>';
-      if (m.classeManq.length) h += '<tr><td ' + td + ' colspan="3"><b style="color:#B3261E">Toute la classe</b> (' + m.total + ' élèves) : ' + (m.classeManq.length === 6 ? 'aucune note' : _ppsnEsc(m.classeManq.join(', '))) + '</td></tr>';
-      m.eleves.forEach(function (x, n) { h += '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(x.e.nom) + '</td><td ' + td + ' style="color:#B3261E">' + _ppsnEsc(x.l.join(', ')) + '</td></tr>'; });
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th + ' colspan="2">' + _ppsnEsc(m.lib) + ' — Prof : ' + _ppsnEsc(m.profs || '—') + ' — ' + (m.toute ? 'toute la classe' : m.nb + ' élève(s)') + '</th></tr>';
+      if (m.toute) h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">Toute la classe</b> (' + m.total + ' élèves) — aucune moyenne</td></tr>';
+      else m.manq.forEach(function (e, n) { h += '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; });
       h += '</table>';
     });
   }
@@ -5365,16 +5365,15 @@ async function chargerPpSansNotes() {
     PPSN.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     _ppsnRendre();
   } catch (e) {
-    z.innerHTML = '<div style="background:#FFEBEE;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px">🎓 Notes manquantes : ' + _ppsnEsc(e.message || e) + ' — <a href="#" onclick="chargerPpSansNotes();return false">réessayer</a></div>';
+    z.innerHTML = '<div style="background:#FFEBEE;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px">🎓 Moyennes manquantes : ' + _ppsnEsc(e.message || e) + ' — <a href="#" onclick="chargerPpSansNotes();return false">réessayer</a></div>';
   }
 }
 
-// ── Cœur commun (03/12/2026) : évaluations manquantes par classe et par matière — 3 devoirs (cases E-G) + 3 interrogations (H-J) ──
-var EVAL_LIB = ['Devoir 1', 'Devoir 2', 'Devoir 3', 'Interrogation 1', 'Interrogation 2', 'Interrogation 3'];
+// ── Cœur commun (03/12/2026) : MOYENNES manquantes par élève et par matière — comme la matrice (publiée, ou calculée sur les notes) ──
 function _evCalculer(D, opts) {
   var up = function (x) { return String(x == null ? '' : x).trim().toUpperCase(); };
   var idx = function (hd, n) { return (hd || []).map(up).indexOf(n); };
-  var vide = function (x) { return x === '' || x === null || x === undefined; };
+  var nombre = function (x) { if (x === '' || x === null || x === undefined) return false; var n = parseFloat(String(x).replace(',', '.')); return !isNaN(n); };
   var hS = D.syn[0] || [], iLv2 = idx(hS, 'LV2'), iT = ['TEL1', 'TEL2', 'TEL3'].map(function (n) { return idx(hS, n); });
   var classes = {}, eleveDe = {};
   D.syn.slice(1).forEach(function (r) {
@@ -5385,17 +5384,12 @@ function _evCalculer(D, opts) {
       tels: iT.map(function (i) { return i >= 0 ? _evTel(r[i]) : ''; }).filter(function (t, k, a) { return t && a.indexOf(t) === k; }) };
     c.eleves.push(e); eleveDe[e.mat] = cle;
   });
-  // cases remplies par élève et par matière, et évaluations faites par classe
-  var rempli = {}, faite = {};
-  D.notes.forEach(function (r) {
-    var m = up(r[0]), cle = eleveDe[m]; if (!cle) return;
-    var k = _evMat(r[3]), o = (rempli[m + '|' + k] = rempli[m + '|' + k] || [0, 0, 0, 0, 0, 0]);
-    var f = (faite[cle + '|' + k] = faite[cle + '|' + k] || [0, 0, 0, 0, 0, 0]);
-    for (var c = 0; c < 6; c++) if (!vide(r[4 + c])) { o[c] = 1; f[c] = 1; }
-  });
-  var publie = {};
+  var aMoy = {};
+  // moyenne calculée sur les notes : NOTES_T1 colonne K
+  D.notes.forEach(function (r) { var m = up(r[0]); if (eleveDe[m] && nombre(r[10])) aMoy[m + '|' + _evMat(r[3])] = 1; });
+  // moyenne publiée : NOTES_T1_MOYENNES
   var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
-  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && !vide(r[iMo])) publie[m + '|' + _evMat(r[iMa])] = 1; });
+  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && nombre(r[iMo])) aMoy[m + '|' + _evMat(r[iMa])] = 1; });
   var hE = D.edt[0] || [], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE');
   D.edt.slice(1).forEach(function (r) {
     var c = classes[_evCle(r[eC])]; if (!c) return;
@@ -5403,12 +5397,13 @@ function _evCalculer(D, opts) {
     ((m === 'FR' && /^[3-6]EME/.test(c.cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (c.att[k] = c.att[k] || {})[String(r[eN] || '').trim()] = 1; });
   });
   var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
+  var LV2 = ['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2'];
   var res = [];
   Object.keys(classes).forEach(function (cle) {
     var c = classes[cle]; if (!Object.keys(c.att).length) return;
     c.eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
-    var lv2s = Object.keys(c.att).filter(function (k) { return /^(ESPAGNOL|ALLEMAND|ARABE|LV2)$/.test(k); });
-    var aUneLv2 = function (e) { return ['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2'].some(function (k) { return rempli[e.mat + '|' + k] || publie[e.mat + '|' + k]; }); };
+    var lv2s = Object.keys(c.att).filter(function (k) { return LV2.indexOf(k) >= 0; });
+    var aUneLv2 = function (e) { return LV2.some(function (k) { return aMoy[e.mat + '|' + k]; }); };
     c.eleves.forEach(function (e) { e.manque = []; });
     c.mats = Object.keys(c.att).sort(function (a, b) { var x = ORDRE.indexOf(a), y = ORDRE.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).map(function (k) {
       var concernes = c.eleves.filter(function (e) {
@@ -5416,17 +5411,10 @@ function _evCalculer(D, opts) {
         if (e.lv2 && lv2s.indexOf(e.lv2) >= 0) return e.lv2 === k;
         return k === lv2s[0] && !aUneLv2(e);
       });
-      var f = faite[cle + '|' + k] || [0, 0, 0, 0, 0, 0];
-      var classeManq = [0, 1, 2, 3, 4, 5].filter(function (i) { return !f[i]; }).map(function (i) { return EVAL_LIB[i]; });
-      var eleves = [];
-      concernes.forEach(function (e) {
-        if (publie[e.mat + '|' + k]) return;                          // moyenne publiée : rien à réclamer à l'élève
-        var o = rempli[e.mat + '|' + k] || [0, 0, 0, 0, 0, 0];
-        var l = [0, 1, 2, 3, 4, 5].filter(function (i) { return f[i] && !o[i]; }).map(function (i) { return EVAL_LIB[i]; });
-        if (l.length) { eleves.push({ e: e, l: l }); e.manque.push((SND_LIB_EV[k] || k) + ' : ' + l.join(', ')); }
-      });
-      var nb = classeManq.length * concernes.length + eleves.reduce(function (s, x) { return s + x.l.length; }, 0);
-      return { k: k, lib: SND_LIB_EV[k] || k, profs: Object.keys(c.att[k]).join(' / '), total: concernes.length, classeManq: classeManq, eleves: eleves, nb: nb };
+      var manq = concernes.filter(function (e) { return !aMoy[e.mat + '|' + k]; });
+      var lib = SND_LIB_EV[k] || k;
+      manq.forEach(function (e) { e.manque.push(lib); });
+      return { k: k, lib: lib, profs: Object.keys(c.att[k]).join(' / '), total: concernes.length, toute: manq.length > 0 && manq.length === concernes.length, manq: manq, nb: manq.length };
     }).filter(function (m) { return m.nb > 0; });
     c.pp = (opts.pp || {})[cle] || '';
     c.totalManq = c.mats.reduce(function (s, m) { return s + m.nb; }, 0);
