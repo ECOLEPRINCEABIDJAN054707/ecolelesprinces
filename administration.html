@@ -783,6 +783,21 @@ table tr:nth-child(even){background:#F8FAFD}
   </div>
 </div>
   <!-- 03/12/2026 — ÉLÈVES SANS NOTES T1 + contacts des parents (même liste que l'espace PP) -->
+  <div class="section" id="dirSecConduite">
+  <div class="sec-head" onclick="toggleSec(this); cdtOuvrir('cdtD')" style="background:linear-gradient(135deg,#4527A0,#6A1B9A);color:#fff">
+    <h3>🎖️ Note de conduite — 1er trimestre <span id="cdtDCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="cdtDClasse" onchange="cdtAfficher('cdtD')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Classe —</option></select>
+      <button onclick="cdtBareme('cdtD')" style="padding:7px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-size:0.8em;cursor:pointer">📐 Remplir avec le barème</button>
+      <button onclick="cdtEnregistrer('cdtD', this)" style="padding:7px 12px;background:#4527A0;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">💾 Enregistrer la classe</button>
+      <button onclick="cdtOuvrir('cdtD', true)" style="padding:7px 12px;background:#fff;color:#4527A0;border:1.5px solid #4527A0;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
+    </div>
+    <div style="padding:0 14px;font-size:0.75em;color:var(--gris)">Note sur 20 par élève, 16/20 au maximum (coefficient 1 dans la moyenne générale), reprise dans la matrice, les conseils de classe et les bulletins. Les heures d'absence du 1er trimestre (depuis le 02/11/2026) sont affichées à côté ; « 📐 Remplir avec le barème » propose la note dans les cases vides — l'éducateur peut l'ajuster avant d'enregistrer.</div>
+    <div id="cdtDZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
+  </div>
+</div>
   <div class="section" id="dirSecSansNotes">
   <div class="sec-head" onclick="toggleSec(this); sndOuvrir()" style="background:linear-gradient(135deg,#B3261E,#D84315);color:#fff">
     <h3>📋 Moyennes manquantes — 1er trimestre (appels aux parents)</h3><span class="arr">▼</span>
@@ -4681,6 +4696,21 @@ async function attribuerMatriculeCom() {
     </div>
   </div>
 
+  <div class="section" id="eduSecConduite">
+  <div class="sec-head" onclick="toggleSec(this); cdtOuvrir('cdtE')" style="background:linear-gradient(135deg,#4527A0,#6A1B9A);color:#fff">
+    <h3>🎖️ Note de conduite — 1er trimestre <span id="cdtECount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="cdtEClasse" onchange="cdtAfficher('cdtE')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Classe —</option></select>
+      <button onclick="cdtBareme('cdtE')" style="padding:7px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-size:0.8em;cursor:pointer">📐 Remplir avec le barème</button>
+      <button onclick="cdtEnregistrer('cdtE', this)" style="padding:7px 12px;background:#4527A0;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">💾 Enregistrer la classe</button>
+      <button onclick="cdtOuvrir('cdtE', true)" style="padding:7px 12px;background:#fff;color:#4527A0;border:1.5px solid #4527A0;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
+    </div>
+    <div style="padding:0 14px;font-size:0.75em;color:var(--gris)">Note sur 20 par élève, 16/20 au maximum (coefficient 1 dans la moyenne générale), reprise dans la matrice, les conseils de classe et les bulletins. Les heures d'absence du 1er trimestre (depuis le 02/11/2026) sont affichées à côté ; « 📐 Remplir avec le barème » propose la note dans les cases vides — l'éducateur peut l'ajuster avant d'enregistrer.</div>
+    <div id="cdtEZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
+  </div>
+</div>
 <div class="section" id="eduSecNotes">
     <div class="sec-head sec-violet" onclick="toggleSec(this)">
       <h3>&#128202; Notes saisies par classe <span id="eduNotesCount" style="font-size:0.78em;opacity:0.85"></span></h3><span class="arr">&#9660;</span>
@@ -20507,12 +20537,13 @@ async function mxExporter(etab) {
 // 01/12/2026 — GRILLE DES COEFFICIENTS (1er cycle, note MENA 2021 / BEPC) — français en 3 sous-matières
 // 6ème-5ème : français 3 = Composition 1 + Orthographe-grammaire 1 + Expression orale 1
 // 4ème-3ème : français 4 = Composition 2 + Orthographe-grammaire 1 + Expression orale 1
-// 2nd cycle : grille à compléter (en attendant : 1, modifiable par la Directrice)
+// 04/12/2026 — grille FIXE, la même pour tous (matrice, conseils, bulletins) ; Conduite 1 au 1er cycle ; ARTS 0 = pas d'arts plastiques dans les écoles (ne compte pas) ;
+// anglais TLE D = 2 (comme 1ERE D / TLE C et coefficient de l'anglais au BAC D). Conduite = note des éducateurs, coef 1.
 var MX_COEFS = {
-  '6EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
-  '5EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
-  '4EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
-  '3EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, EPS: 1 },
+  '6EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, ARTS: 0, EPS: 1, CONDUITE: 1 },
+  '5EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, ARTS: 0, EPS: 1, CONDUITE: 1 },
+  '4EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, ARTS: 0, EPS: 1, CONDUITE: 1 },
+  '3EME': { CF: 2, OG: 1, EO: 1, FR: 4, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, ARTS: 0, EPS: 1, CONDUITE: 1 },
   // 01/12/2026 — 2nd cycle : coefficients des bulletins 2025-2026 de CPP Les Princes (2NDE A-2 et 2NDE C-3)
   '2NDE A': { FR: 4, ANG: 3, LV2: 3, HG: 3, MATH: 3, PC: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
   '2NDE C': { FR: 3, ANG: 3, LV2: 1, HG: 2, MATH: 5, PC: 4, SVT: 2, EPS: 1, CONDUITE: 1 },
@@ -20522,7 +20553,7 @@ var MX_COEFS = {
   '1ERE D': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
   // 01/12/2026 — Terminales : bulletins 2025-2026 (TLE A2-3, TLE D-4) ; TLE C = grille de 1ERE C
   'TLE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 5, MATH: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
-  'TLE D': { FR: 3, ANG: 1, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
+  'TLE D': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
   'TLE C': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 }   // = 1ERE C (décision du 01/12/2026)
 };
 // Grille à utiliser pour une classe : « 2NDE C2 » → '2NDE C', « 2NDE A2 1 » → '2NDE A' ; sinon le niveau
@@ -20546,15 +20577,15 @@ function _mxFamille(k) {
   if (/^ESPAGNOL|^ALLEMAND|^LV2|^ARABE/.test(k)) return 'LV2';
   if (/^EPS$|^EDUCATIONPHYSIQUE/.test(k)) return 'EPS';
   if (/^PHILO/.test(k)) return 'PHILO';
+  if (/^ARTS/.test(k)) return 'ARTS';   // 04/12/2026
   if (/^CONDUITE/.test(k)) return 'CONDUITE';
   return '';
 }
 function _mxCoefGrille(niv, k) { var g = MX_COEFS[niv], f = _mxFamille(k); return g && f && g[f] != null ? g[f] : 1; }
-function _mxCoef(k) {
-  try { var v = parseFloat(localStorage.getItem('pss_coef2_' + window._MXC.niv + '|' + k)); if (!isNaN(v)) return v; } catch (e) {}
+function _mxCoef(k) {   // 04/12/2026 — grille fixe pour tous : plus de coefficient enregistré dans un seul navigateur
   return _mxCoefGrille(window._MXC.cleCoef || window._MXC.niv, k);
 }
-function mxCoef(inp) { try { localStorage.setItem('pss_coef2_' + window._MXC.niv + '|' + inp.dataset.k, String(inp.value).replace(',', '.')); } catch (e) {} mxRecalculer(); }
+function mxCoef(inp) { inp.value = _mxCoef(inp.dataset.k); }   // 04/12/2026 — coefficient non modifiable (grille officielle)
 function _mxDessiner() {
   // 01/12/2026 — même présentation que « Mes notes du trimestre » de l'espace Enseignant + statistiques de la classe
   var C = window._MXC, zone = document.getElementById('mxZone');
@@ -20572,7 +20603,7 @@ function _mxDessiner() {
   if (!C.mats.length) h += '<p style="font-size:0.8em;color:#E65100">Aucune matière trouvée pour cette classe dans les notes du 1er trimestre.</p>';
   h += '<div style="overflow:auto;max-height:70vh;border:1px solid #ECEFF1;border-radius:8px"><table id="mxTable" style="border-collapse:collapse;width:100%;background:#fff"><thead><tr>'
     + '<th style="' + th + ';text-align:left;padding-left:6px">Élève</th>'
-    + C.mats.map(function (m) { return '<th style="' + th + '">' + _ebEsc(m.nom) + '<br><span style="font-weight:normal;font-size:9px">coef </span><input data-k="' + m.cle + '" value="' + _mxCoef(m.cle) + '" onchange="mxCoef(this)" title="coefficient" style="width:26px;font-size:10px;text-align:center;border:none;border-radius:3px"></th>'; }).join('')
+    + C.mats.map(function (m) { return '<th style="' + th + '">' + _ebEsc(m.nom) + '<br><span style="font-weight:normal;font-size:9px">coef </span><input data-k="' + m.cle + '" value="' + _mxCoef(m.cle) + '" readonly onchange="mxCoef(this)" title="coefficient officiel (grille fixe)" style="width:26px;font-size:10px;text-align:center;border:none;border-radius:3px"></th>'; }).join('')
     + '<th style="' + th + '">Moy.</th><th style="' + th + '">Rang</th></tr></thead><tbody>'
     + C.eleves.map(function (e, i) {
       var pub = C.publie[e.matricule] || {}, cal = C.calcule[e.matricule] || {};
@@ -25022,6 +25053,149 @@ function _evTel(x) {
   return d.length === 10 ? d : '';
 }
 
+
+// ══════════════════════════════════════════════════════════════════
+// 04/12/2026 — NOTE DE CONDUITE (1er trimestre) — espaces Éducateur (ses classes) et Directeur (toutes)
+// Saisie sur 20 ; enregistrée comme une moyenne de matière « CONDUITE » (onglet NOTES_T1_MOYENNES, type MOYENNES),
+// donc reprise automatiquement par la matrice, les conseils de classe et les bulletins (coef 1).
+// ══════════════════════════════════════════════════════════════════
+var CDT = {};
+// 04/12/2026 — BARÈME DE CONDUITE selon les heures d'absence NON JUSTIFIÉES du trimestre (retards compris, au prorata)
+// 04/12/2026 — note de conduite MAXIMUM 16/20 (décision du Fondateur) : 0 h → 16/20, puis 1 point de moins
+// par tranche de 2 h commencée ; jamais moins de 6/20. — à modifier ici si la Direction fixe un autre barème.
+var CDT_BAREME = { depart: 16, max: 16, heuresParPoint: 2, plancher: 6 };
+var CDT_DEBUT = new Date(2026, 10, 2), CDT_FIN = new Date(2026, 11, 12, 23, 59);   // 1er trimestre : du 02/11/2026 (début du suivi officiel) au 12/12/2026
+function cdtNoteBareme(minutes) {
+  var h = (minutes || 0) / 60, B = CDT_BAREME;
+  return Math.max(B.plancher, B.depart - Math.ceil(h / B.heuresParPoint - 1e-9));
+}
+function _cdtDate(v) {
+  if (typeof v === 'number') { var d = new Date(Math.round((v - 25569) * 86400000)); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v || '').trim()); if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '').trim()); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function _cdtMin(v) {
+  if (typeof v === 'number') return Math.round((v % 1) * 1440);
+  var m = /(\d{1,2})\s*[hH:]\s*(\d{0,2})/.exec(String(v || '')); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : null;
+}
+function _cdtHeures(min) { if (!min) return '0 h'; var h = Math.floor(min / 60), m = min % 60; return h + ' h' + (m ? ' ' + String(m).padStart(2, '0') : ''); }
+// Heures d'absence par matricule sur le trimestre — onglet ABSENCES lu en une seule fois (aucun appel serveur par élève)
+// Colonnes (comme le serveur) : A date · C matricule · F statut (ABSENT / RETARD) · G heure d'arrivée · L début · M fin du cours ;
+// une colonne d'en-tête contenant « JUSTIF » (si elle existe) marque les absences justifiées.
+function _cdtAbsences(rows) {
+  var res = {}; if (!rows || rows.length < 2) return res;
+  var iJ = -1; rows[0].forEach(function (x, i) { if (iJ < 0 && /JUSTIF/.test(_cdtNorm(x))) iJ = i; });
+  rows.slice(1).forEach(function (r) {
+    var mat = String(r[2] || '').trim().toUpperCase(); if (!mat) return;
+    var d = _cdtDate(r[0]); if (!d || d < CDT_DEBUT || d > CDT_FIN) return;
+    var st = _cdtNorm(r[5]), deb = _cdtMin(r[11]), fin = _cdtMin(r[12]);
+    if (deb === null || fin === null || fin <= deb) return;
+    var mn = 0;
+    if (st === 'ABSENT') mn = fin - deb;
+    else if (st === 'RETARD') { var arr = _cdtMin(r[6]); if (arr !== null && arr > deb) mn = Math.min(arr, fin) - deb; }
+    if (mn <= 0) return;
+    var j = iJ >= 0 && /^(OUI|O|VRAI|TRUE|JUSTIFIEE?|X|1)$/.test(_cdtNorm(r[iJ]));
+    var o = res[mat] || (res[mat] = { tot: 0, nj: 0 });
+    o.tot += mn; if (!j) o.nj += mn;
+  });
+  return res;
+}
+
+function _cdtNorm(x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
+async function cdtOuvrir(pfx, force) {
+  if (!currentStaff) return;
+  var zone = document.getElementById(pfx + 'Zone'), sel = document.getElementById(pfx + 'Classe');
+  if (CDT[pfx] && !force) { cdtAfficher(pfx); return; }
+  zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement…</p>';
+  try {
+    var ec = currentStaff.ecole, id = SHEETS_IDS_2026_2027[ec];
+    if (!id) throw new Error('base introuvable pour ' + ec);
+    var r = await Promise.all([_mxLire(id, 'SYNTHESE!A2:C6000'), _mxLire(id, 'NOTES_T1_MOYENNES!A2:G20000').catch(function () { return []; }), _mxLire(id, 'ABSENCES!A1:P60000').catch(function () { return null; })]);
+    var classes = {};
+    r[0].forEach(function (x) {
+      var cl = String(x[0] || '').trim(), mat = String(x[1] || '').trim().toUpperCase(); if (!cl || !mat || !_mxNiv(cl)) return;   // secondaire seulement
+      (classes[cl] = classes[cl] || []).push({ mat: mat, nom: String(x[2] || '').trim() });
+    });
+    var notes = {};
+    r[1].forEach(function (x) {
+      if (_cdtNorm(x[6]) !== 'CONDUITE') return;
+      notes[_cdtNorm(x[2]) + '|' + String(x[0] || '').trim().toUpperCase()] = { v: x[3], par: String(x[4] || ''), le: String(x[5] || '') };
+    });
+    var noms = Object.keys(classes).sort(function (a, b) { return a.localeCompare(b, 'fr', { numeric: true }); }), tout = true;
+    if (currentStaff.profil === 'EDU') {   // l'éducateur : ses classes (libellés comparés sans espaces ni accents)
+      var miennes = (currentStaff.classes || []).map(_cdtNorm);
+      var f = noms.filter(function (c) { return miennes.indexOf(_cdtNorm(c)) >= 0; });
+      if (f.length) { noms = f; tout = false; }
+    }
+    CDT[pfx] = { classes: classes, notes: notes, noms: noms, tout: tout, abs: _cdtAbsences(r[2]), absOk: !!r[2] };
+    var prec = sel.value;
+    sel.innerHTML = '<option value="">— Classe —</option>' + noms.map(function (c) {
+      var n = classes[c].length, faits = classes[c].filter(function (e) { var k = notes[_cdtNorm(c) + '|' + e.mat]; return k && k.v !== '' && k.v !== null; }).length;
+      return '<option value="' + _ebEsc(c) + '">' + _ebEsc(c) + (faits >= n ? ' — ✅' : ' — ' + faits + '/' + n) + '</option>';
+    }).join('');
+    if (prec && noms.indexOf(prec) >= 0) sel.value = prec;
+    var reste = noms.reduce(function (s, c) { return s + classes[c].filter(function (e) { var k = notes[_cdtNorm(c) + '|' + e.mat]; return !(k && k.v !== '' && k.v !== null); }).length; }, 0);
+    var cnt = document.getElementById(pfx + 'Count'); if (cnt) cnt.textContent = reste ? '(⚠️ ' + reste + ' note(s) à saisir)' : '(✅ complet)';
+    cdtAfficher(pfx);
+  } catch (e) { zone.innerHTML = '<p style="padding:14px;color:#c0392b;font-size:0.82em">⚠️ Chargement impossible : ' + _ebEsc(e.message || e) + ' — <a href="#" onclick="cdtOuvrir(\'' + pfx + '\', true);return false">réessayer</a></p>'; }
+}
+function cdtAfficher(pfx) {
+  var D = CDT[pfx], zone = document.getElementById(pfx + 'Zone'), cl = document.getElementById(pfx + 'Classe').value;
+  if (!D) return;
+  var avis = D.tout && currentStaff.profil === 'EDU' ? '<p style="font-size:0.75em;color:#E65100;margin:6px 0">ℹ️ Vos classes ne sont pas reconnues dans votre fiche : toutes les classes de l\'école sont proposées.</p>' : '';
+  if (!cl) { zone.innerHTML = avis + '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Choisissez une classe.</p>'; return; }
+  var el = (D.classes[cl] || []).slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+  var th = 'style="background:#4527A0;color:#fff;padding:6px 8px;font-size:0.78em;text-align:left"';
+  zone.innerHTML = avis + '<table style="border-collapse:collapse;width:100%;margin-top:6px"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Nom et prénoms</th><th ' + th + '>Heures d\'absence (T1)</th><th ' + th + '>Barème</th><th ' + th + '>Conduite / 20<br><span style="font-weight:normal;font-size:0.9em">(max 16)</span></th><th ' + th + '>Saisie</th></tr></thead><tbody>'
+    + el.map(function (e, i) {
+      var k = D.notes[_cdtNorm(cl) + '|' + e.mat], v = k && k.v !== '' && k.v !== null ? String(k.v).replace('.', ',') : '';
+      return '<tr style="border-bottom:1px solid #eee"><td style="padding:5px 8px;font-size:0.8em">' + (i + 1) + '</td>'
+        + '<td style="padding:5px 8px;font-size:0.8em">' + _ebEsc(e.nom) + '<div style="font-size:0.85em;color:var(--gris)">' + _ebEsc(e.mat) + '</div></td>'
+        + (function () { var a = D.abs[e.mat] || { tot: 0, nj: 0 }, coul = a.nj === 0 ? '#2E7D32' : a.nj <= 360 ? '#E65100' : '#C62828';
+            return '<td style="padding:5px 8px;font-size:0.8em;font-weight:700;color:' + coul + '">' + (D.absOk ? _cdtHeures(a.tot) + (a.tot !== a.nj ? '<br><span style="font-weight:normal">dont ' + _cdtHeures(a.nj) + ' non justif.</span>' : '') : '—') + '</td>'
+              + '<td style="padding:5px 8px;font-size:0.85em;text-align:center">' + (D.absOk ? cdtNoteBareme(a.nj) : '—') + '</td>'; })()
+        + '<td style="padding:5px 6px"><input data-cdt="' + _ebEsc(e.mat) + '" data-nom="' + _ebEsc(e.nom) + '" data-old="' + _ebEsc(v) + '" value="' + _ebEsc(v) + '" inputmode="decimal" style="width:64px;padding:5px;border:1.5px solid ' + (v ? 'var(--border)' : '#E65100') + ';border-radius:6px;font-size:0.9em;text-align:center"></td>'
+        + '<td style="padding:5px 8px;font-size:0.72em;color:var(--gris)">' + (k && v ? _ebEsc(k.par) + (k.le ? '<br>' + _ebEsc(k.le) : '') : '—') + '</td></tr>';
+    }).join('') + '</tbody></table>'
+    + '<p style="font-size:0.72em;color:var(--gris);margin:8px 0 0">📐 Barème : note maximum ' + CDT_BAREME.max + '/20 ; ' + CDT_BAREME.depart + '/20 sans absence non justifiée, 1 point de moins par tranche de ' + CDT_BAREME.heuresParPoint + ' h commencée, jamais moins de ' + CDT_BAREME.plancher + '/20. Période : du 02/11/2026 au 12/12/2026.'
+    + (D.absOk ? '' : ' <b style="color:#C62828">Onglet ABSENCES illisible : heures non disponibles.</b>') + '</p>';
+}
+function cdtBareme(pfx) {
+  var D = CDT[pfx]; if (!D || !D.absOk) { showToast('Heures d\'absence non disponibles', 'error'); return; }
+  var n = 0;
+  document.querySelectorAll('#' + pfx + 'Zone input[data-cdt]').forEach(function (inp) {
+    if (String(inp.value || '').trim() !== '') return;   // on ne remplace jamais une note déjà saisie
+    var a = D.abs[inp.dataset.cdt] || { nj: 0 };
+    inp.value = cdtNoteBareme(a.nj); inp.style.borderColor = '#E65100'; inp.style.background = '#FFF8E1'; n++;
+  });
+  showToast(n ? '📐 ' + n + ' note(s) proposée(s) — vérifiez puis enregistrez' : 'Toutes les cases sont déjà remplies', n ? 'success' : 'warn');
+}
+async function cdtEnregistrer(pfx, btn) {
+  var D = CDT[pfx], cl = document.getElementById(pfx + 'Classe').value;
+  if (!D || !cl) { showToast('Choisissez d\'abord une classe', 'error'); return; }
+  var liste = [], err = [];
+  document.querySelectorAll('#' + pfx + 'Zone input[data-cdt]').forEach(function (inp) {
+    var t = String(inp.value || '').trim().replace(',', '.'); if (t === '' || t === String(inp.dataset.old).replace(',', '.')) return;
+    var x = parseFloat(t);
+    if (isNaN(x) || x < 0 || x > CDT_BAREME.max) { err.push(inp.dataset.nom); return; }   // 04/12/2026 — conduite : 16/20 au maximum
+    liste.push({ matricule: inp.dataset.cdt, nom: inp.dataset.nom, moyenne: Math.round(x * 100) / 100 });
+  });
+  if (err.length) { showToast('Note invalide (0 à ' + CDT_BAREME.max + ') : ' + err.slice(0, 3).join(', '), 'error'); return; }
+  if (!liste.length) { showToast('Aucune note nouvelle ou modifiée', 'warn'); return; }
+  if (!confirm('Enregistrer ' + liste.length + ' note(s) de conduite en ' + cl + ' ?')) return;
+  var c = currentStaff, qui = (c.profil === 'EDU' ? 'EDUCATEUR ' : 'DIRECTION ') + (c.nom || c.matricule || '');
+  var payload = { type: 'MOYENNES', ecole: c.ecole || '', trimestre: 'NOTES_T1', classe: cl, matiere: 'CONDUITE', enseignant: qui.trim(),
+                  date: new Date().toLocaleDateString('fr-FR'), moyennes: liste };
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Enregistrement…'; }
+  try {
+    var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 60000);
+    if (!r || !r.ok) throw new Error((r && (r.message || r.error)) || 'pas de réponse du serveur');
+    showToast('✅ ' + liste.length + ' note(s) de conduite enregistrée(s)', 'success');
+    if (typeof MX !== 'undefined' && MX.cache) delete MX.cache[c.ecole];
+    setTimeout(function () { cdtOuvrir(pfx, true); }, 1200);
+  } catch (e) { showToast('❌ ' + (e.message || e), 'error'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer la classe'; } }
+}
 </script>
 </body>
 </html>
