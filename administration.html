@@ -790,11 +790,12 @@ table tr:nth-child(even){background:#F8FAFD}
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select id="cdtDClasse" onchange="cdtAfficher('cdtD')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Classe —</option></select>
+      <button onclick="cdtImprimer('cdtD')" style="padding:7px 12px;background:#fff;color:#4527A0;border:1.5px solid #4527A0;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer</button>
       <button onclick="cdtBareme('cdtD')" style="padding:7px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-size:0.8em;cursor:pointer">📐 Remplir avec le barème</button>
       <button onclick="cdtEnregistrer('cdtD', this)" style="padding:7px 12px;background:#4527A0;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">💾 Enregistrer la classe</button>
       <button onclick="cdtOuvrir('cdtD', true)" style="padding:7px 12px;background:#fff;color:#4527A0;border:1.5px solid #4527A0;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
-    <div style="padding:0 14px;font-size:0.75em;color:var(--gris)">Note sur 20 par élève, 16/20 au maximum (coefficient 1 dans la moyenne générale), reprise dans la matrice, les conseils de classe et les bulletins. Les heures d'absence du 1er trimestre (depuis le 02/11/2026) sont affichées à côté ; « 📐 Remplir avec le barème » propose la note dans les cases vides — l'éducateur peut l'ajuster avant d'enregistrer.</div>
+    <div style="padding:0 14px;font-size:0.75em;color:var(--gris)">Note sur 20 par élève, 16/20 au maximum (coefficient 1 dans la moyenne générale), reprise dans la matrice, les conseils de classe et les bulletins. Les heures d'absence du 1er trimestre (depuis le 02/11/2026) sont affichées à côté — « 📝 justifier » permet d'enregistrer les justificatifs apportés (Maladie, Deuil) ; « 📐 Remplir avec le barème » propose la note dans les cases vides — l'éducateur peut l'ajuster avant d'enregistrer.</div>
     <div id="cdtDZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
 </div>
@@ -4703,11 +4704,12 @@ async function attribuerMatriculeCom() {
   <div class="sec-body">
     <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select id="cdtEClasse" onchange="cdtAfficher('cdtE')" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85em;min-width:200px"><option value="">— Classe —</option></select>
+      <button onclick="cdtImprimer('cdtE')" style="padding:7px 12px;background:#fff;color:#4527A0;border:1.5px solid #4527A0;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer</button>
       <button onclick="cdtBareme('cdtE')" style="padding:7px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-size:0.8em;cursor:pointer">📐 Remplir avec le barème</button>
       <button onclick="cdtEnregistrer('cdtE', this)" style="padding:7px 12px;background:#4527A0;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">💾 Enregistrer la classe</button>
       <button onclick="cdtOuvrir('cdtE', true)" style="padding:7px 12px;background:#fff;color:#4527A0;border:1.5px solid #4527A0;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
     </div>
-    <div style="padding:0 14px;font-size:0.75em;color:var(--gris)">Note sur 20 par élève, 16/20 au maximum (coefficient 1 dans la moyenne générale), reprise dans la matrice, les conseils de classe et les bulletins. Les heures d'absence du 1er trimestre (depuis le 02/11/2026) sont affichées à côté ; « 📐 Remplir avec le barème » propose la note dans les cases vides — l'éducateur peut l'ajuster avant d'enregistrer.</div>
+    <div style="padding:0 14px;font-size:0.75em;color:var(--gris)">Note sur 20 par élève, 16/20 au maximum (coefficient 1 dans la moyenne générale), reprise dans la matrice, les conseils de classe et les bulletins. Les heures d'absence du 1er trimestre (depuis le 02/11/2026) sont affichées à côté — « 📝 justifier » permet d'enregistrer les justificatifs apportés (Maladie, Deuil) ; « 📐 Remplir avec le barème » propose la note dans les cases vides — l'éducateur peut l'ajuster avant d'enregistrer.</div>
     <div id="cdtEZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
 </div>
@@ -25080,12 +25082,13 @@ function _cdtMin(v) {
 }
 function _cdtHeures(min) { if (!min) return '0 h'; var h = Math.floor(min / 60), m = min % 60; return h + ' h' + (m ? ' ' + String(m).padStart(2, '0') : ''); }
 // Heures d'absence par matricule sur le trimestre — onglet ABSENCES lu en une seule fois (aucun appel serveur par élève)
-// Colonnes (comme le serveur) : A date · C matricule · F statut (ABSENT / RETARD) · G heure d'arrivée · L début · M fin du cours ;
-// une colonne d'en-tête contenant « JUSTIF » (si elle existe) marque les absences justifiées.
+// Colonnes (comme le serveur) : A date · C matricule · F statut (ABSENT / RETARD) · G heure d'arrivée · H MOTIF · L début · M fin du cours.
+// 04/12/2026 — absence JUSTIFIÉE = motif MALADIE ou DEUIL (même règle que le calcul des moyennes du serveur).
+var CDT_MOTIFS_JUSTIFIES = ['MALADIE', 'DEUIL'];
 function _cdtAbsences(rows) {
   var res = {}; if (!rows || rows.length < 2) return res;
-  var iJ = -1; rows[0].forEach(function (x, i) { if (iJ < 0 && /JUSTIF/.test(_cdtNorm(x))) iJ = i; });
-  rows.slice(1).forEach(function (r) {
+  rows.forEach(function (r, i) {
+    if (i === 0) return;
     var mat = String(r[2] || '').trim().toUpperCase(); if (!mat) return;
     var d = _cdtDate(r[0]); if (!d || d < CDT_DEBUT || d > CDT_FIN) return;
     var st = _cdtNorm(r[5]), deb = _cdtMin(r[11]), fin = _cdtMin(r[12]);
@@ -25094,10 +25097,13 @@ function _cdtAbsences(rows) {
     if (st === 'ABSENT') mn = fin - deb;
     else if (st === 'RETARD') { var arr = _cdtMin(r[6]); if (arr !== null && arr > deb) mn = Math.min(arr, fin) - deb; }
     if (mn <= 0) return;
-    var j = iJ >= 0 && /^(OUI|O|VRAI|TRUE|JUSTIFIEE?|X|1)$/.test(_cdtNorm(r[iJ]));
-    var o = res[mat] || (res[mat] = { tot: 0, nj: 0 });
+    var motif = _cdtNorm(r[7]), j = CDT_MOTIFS_JUSTIFIES.indexOf(motif) >= 0;
+    var o = res[mat] || (res[mat] = { tot: 0, nj: 0, lignes: [] });
     o.tot += mn; if (!j) o.nj += mn;
+    o.lignes.push({ ligne: i + 1, date: d, dateTxt: ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(),
+                    statut: st, mn: mn, matiere: String(r[10] || '').trim(), motif: j ? motif : '', motifBrut: String(r[7] || '').trim() });
   });
+  Object.keys(res).forEach(function (m) { res[m].lignes.sort(function (a, b) { return a.date - b.date; }); });
   return res;
 }
 
@@ -25152,10 +25158,12 @@ function cdtAfficher(pfx) {
       return '<tr style="border-bottom:1px solid #eee"><td style="padding:5px 8px;font-size:0.8em">' + (i + 1) + '</td>'
         + '<td style="padding:5px 8px;font-size:0.8em">' + _ebEsc(e.nom) + '<div style="font-size:0.85em;color:var(--gris)">' + _ebEsc(e.mat) + '</div></td>'
         + (function () { var a = D.abs[e.mat] || { tot: 0, nj: 0 }, coul = a.nj === 0 ? '#2E7D32' : a.nj <= 360 ? '#E65100' : '#C62828';
-            return '<td style="padding:5px 8px;font-size:0.8em;font-weight:700;color:' + coul + '">' + (D.absOk ? _cdtHeures(a.tot) + (a.tot !== a.nj ? '<br><span style="font-weight:normal">dont ' + _cdtHeures(a.nj) + ' non justif.</span>' : '') : '—') + '</td>'
+            return '<td style="padding:5px 8px;font-size:0.8em;font-weight:700;color:' + coul + '">' + (D.absOk ? _cdtHeures(a.tot) + (a.tot !== a.nj ? '<br><span style="font-weight:normal">dont ' + _cdtHeures(a.nj) + ' non justif.</span>' : '')
+                + (a.lignes && a.lignes.length ? '<br><a href="#" onclick="cdtDetail(\'' + pfx + '\',\'' + _ebEsc(e.mat) + '\');return false" style="font-weight:normal;font-size:0.95em">📝 justifier (' + a.lignes.length + ')</a>' : '') : '—') + '</td>'
               + '<td style="padding:5px 8px;font-size:0.85em;text-align:center">' + (D.absOk ? cdtNoteBareme(a.nj) : '—') + '</td>'; })()
         + '<td style="padding:5px 6px"><input data-cdt="' + _ebEsc(e.mat) + '" data-nom="' + _ebEsc(e.nom) + '" data-old="' + _ebEsc(v) + '" value="' + _ebEsc(v) + '" inputmode="decimal" style="width:64px;padding:5px;border:1.5px solid ' + (v ? 'var(--border)' : '#E65100') + ';border-radius:6px;font-size:0.9em;text-align:center"></td>'
-        + '<td style="padding:5px 8px;font-size:0.72em;color:var(--gris)">' + (k && v ? _ebEsc(k.par) + (k.le ? '<br>' + _ebEsc(k.le) : '') : '—') + '</td></tr>';
+        + '<td style="padding:5px 8px;font-size:0.72em;color:var(--gris)">' + (k && v ? _ebEsc(k.par) + (k.le ? '<br>' + _ebEsc(k.le) : '') : '—') + '</td></tr>'
+        + '<tr id="' + pfx + '_det_' + _ebEsc(e.mat) + '" style="display:none"><td></td><td colspan="5" style="padding:4px 8px 10px"></td></tr>';
     }).join('') + '</tbody></table>'
     + '<p style="font-size:0.72em;color:var(--gris);margin:8px 0 0">📐 Barème : note maximum ' + CDT_BAREME.max + '/20 ; ' + CDT_BAREME.depart + '/20 sans absence non justifiée, 1 point de moins par tranche de ' + CDT_BAREME.heuresParPoint + ' h commencée, jamais moins de ' + CDT_BAREME.plancher + '/20. Période : du 02/11/2026 au 12/12/2026.'
     + (D.absOk ? '' : ' <b style="color:#C62828">Onglet ABSENCES illisible : heures non disponibles.</b>') + '</p>';
@@ -25169,6 +25177,82 @@ function cdtBareme(pfx) {
     inp.value = cdtNoteBareme(a.nj); inp.style.borderColor = '#E65100'; inp.style.background = '#FFF8E1'; n++;
   });
   showToast(n ? '📐 ' + n + ' note(s) proposée(s) — vérifiez puis enregistrez' : 'Toutes les cases sont déjà remplies', n ? 'success' : 'warn');
+}
+// 04/12/2026 — justification des absences par l'éducateur (ou la Directrice) : motif MALADIE / DEUIL dans la colonne H de ABSENCES
+function cdtDetail(pfx, mat) {
+  var D = CDT[pfx], tr = document.getElementById(pfx + '_det_' + mat); if (!D || !tr) return;
+  if (tr.style.display !== 'none') { tr.style.display = 'none'; return; }
+  var a = D.abs[mat] || { lignes: [] }, td = 'style="padding:3px 6px;font-size:0.78em;border-bottom:1px solid #eee"';
+  tr.cells[1].innerHTML = '<div style="background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;padding:8px">'
+    + '<table style="border-collapse:collapse;width:100%"><thead><tr><th ' + td + ' align="left">Date</th><th ' + td + ' align="left">Cours</th><th ' + td + ' align="left">Absence</th><th ' + td + ' align="left">Justification</th></tr></thead><tbody>'
+    + a.lignes.map(function (l) {
+      var autre = l.motifBrut && !l.motif ? '<option value="' + _ebEsc(l.motifBrut) + '" selected>' + _ebEsc(l.motifBrut) + ' (non justifiée)</option>' : '';
+      return '<tr><td ' + td + '>' + l.dateTxt + '</td><td ' + td + '>' + _ebEsc(l.matiere || '—') + '</td><td ' + td + '>' + (l.statut === 'RETARD' ? 'Retard ' : 'Absent ') + _cdtHeures(l.mn) + '</td>'
+        + '<td ' + td + '><select data-jl="' + l.ligne + '" data-jm="' + _ebEsc(mat) + '" data-jd="' + l.dateTxt + '" data-old="' + _ebEsc(l.motif || l.motifBrut) + '" style="padding:4px;border-radius:6px;font-size:0.95em;border:1.5px solid ' + (l.motif ? '#2E7D32' : '#E65100') + '">'
+        + '<option value=""' + (!l.motif && !l.motifBrut ? ' selected' : '') + '>❌ Non justifiée</option>' + autre
+        + CDT_MOTIFS_JUSTIFIES.map(function (m) { return '<option value="' + m + '"' + (l.motif === m ? ' selected' : '') + '>✅ ' + m.charAt(0) + m.slice(1).toLowerCase() + '</option>'; }).join('')
+        + '</select></td></tr>';
+    }).join('') + '</tbody></table>'
+    + '<button onclick="cdtJustifier(\'' + pfx + '\',\'' + _ebEsc(mat) + '\', this)" style="margin-top:6px;padding:6px 12px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">💾 Enregistrer les justifications</button>'
+    + '<span style="font-size:0.72em;color:var(--gris);margin-left:8px">Seules Maladie et Deuil comptent comme justifiées (sur présentation du justificatif).</span></div>';
+  tr.style.display = '';
+}
+async function cdtJustifier(pfx, mat, btn) {
+  var D = CDT[pfx], c = currentStaff; if (!D || !c) return;
+  var lignes = [];
+  document.querySelectorAll('#' + pfx + '_det_' + CSS.escape(mat) + ' select[data-jl]').forEach(function (s) {
+    if (s.value === s.dataset.old) return;
+    lignes.push({ ligne: +s.dataset.jl, matricule: s.dataset.jm, date: s.dataset.jd, motif: s.value });
+  });
+  if (!lignes.length) { showToast('Aucune justification modifiée', 'warn'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Enregistrement…'; }
+  try {
+    var payload = { type: 'JUSTIFIER_ABSENCES', ecole: c.ecole, staffMatricule: c.matricule, staffCode: c.code, lignes: lignes };
+    var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
+    if (!r || !r.ok) throw new Error((r && (r.message || r.error)) || 'pas de réponse du serveur');
+    // mise à jour locale (sans perdre les notes de conduite tapées mais pas encore enregistrées)
+    var a = D.abs[mat];
+    (r.faites || lignes.map(function (l) { return l.ligne; })).forEach(function (n) {
+      var l = a.lignes.find(function (x) { return x.ligne === n; }), dem = lignes.find(function (x) { return x.ligne === n; });
+      if (l && dem) { l.motifBrut = dem.motif; l.motif = CDT_MOTIFS_JUSTIFIES.indexOf(dem.motif) >= 0 ? dem.motif : ''; }
+    });
+    a.nj = a.lignes.reduce(function (s, l) { return s + (l.motif ? 0 : l.mn); }, 0);
+    var saisies = {}; document.querySelectorAll('#' + pfx + 'Zone input[data-cdt]').forEach(function (i) { saisies[i.dataset.cdt] = i.value; });
+    cdtAfficher(pfx);
+    document.querySelectorAll('#' + pfx + 'Zone input[data-cdt]').forEach(function (i) { if (saisies[i.dataset.cdt] !== undefined) i.value = saisies[i.dataset.cdt]; });
+    var nouv = cdtNoteBareme(a.nj);
+    showToast('✅ ' + (r.nb || lignes.length) + ' justification(s) enregistrée(s) — barème de l\'élève : ' + nouv + '/20' + (r.refus && r.refus.length ? ' (' + r.refus.length + ' ligne(s) déplacée(s) : actualisez)' : ''), r.refus && r.refus.length ? 'warn' : 'success');
+  } catch (e) { showToast('❌ ' + (e.message || e), 'error'); if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer les justifications'; } }
+}
+// 04/12/2026 — IMPRESSION de la fiche de conduite d'une classe : avant le remplissage (colonne de notes vide, à remplir à la main)
+// ou après (notes saisies / enregistrées). On imprime ce qui est à l'écran : une case vide reste vide.
+function cdtImprimer(pfx) {
+  var D = CDT[pfx], cl = (document.getElementById(pfx + 'Classe') || {}).value;
+  if (!D || !cl) { showToast('Choisissez d\'abord une classe', 'error'); return; }
+  var val = {}; document.querySelectorAll('#' + pfx + 'Zone input[data-cdt]').forEach(function (i) { val[i.dataset.cdt] = String(i.value || '').trim(); });
+  var el = (D.classes[cl] || []).slice().sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+  var remplies = el.filter(function (e) { return val[e.mat]; }).length;
+  var ecoleLib = (typeof ECOLE_LABELS !== 'undefined' && ECOLE_LABELS[currentStaff.ecole]) || currentStaff.ecole || '';
+  var b = 'border:1px solid #000;padding:4px 6px;font-size:11px', th = 'style="' + b + ';background:#E8EAF6;font-weight:bold;text-align:center"';
+  var lignes = el.map(function (e, i) {
+    var a = D.abs[e.mat] || { tot: 0, nj: 0 };
+    return '<tr><td style="' + b + ';text-align:center">' + (i + 1) + '</td><td style="' + b + '">' + _ebEsc(e.mat) + '</td><td style="' + b + '">' + _ebEsc(e.nom) + '</td>'
+      + '<td style="' + b + ';text-align:center">' + (D.absOk ? _cdtHeures(a.tot) : '') + '</td><td style="' + b + ';text-align:center">' + (D.absOk ? _cdtHeures(a.nj) : '') + '</td>'
+      + '<td style="' + b + ';text-align:center">' + (D.absOk ? cdtNoteBareme(a.nj) : '') + '</td>'
+      + '<td style="' + b + ';text-align:center;font-weight:bold;font-size:13px;min-width:70px">' + _ebEsc(String(val[e.mat] || '').replace('.', ',')) + '</td>'
+      + '<td style="' + b + ';min-width:120px"></td></tr>';
+  }).join('');
+  var etat = remplies === 0 ? 'FICHE DE SAISIE (à remplir)' : remplies < el.length ? 'NOTES SAISIES : ' + remplies + ' / ' + el.length : 'NOTES SAISIES (classe complète)';
+  var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+  w.document.write('<html><head><meta charset="utf-8"><title>Conduite T1 — ' + _ebEsc(cl) + '</title><style>body{font-family:Arial,sans-serif;margin:18px;color:#111}table{border-collapse:collapse;width:100%}@page{size:A4 portrait;margin:12mm}</style></head><body>'
+    + '<div style="text-align:center;font-weight:bold;font-size:15px">' + _ebEsc(ecoleLib) + '</div>'
+    + '<div style="text-align:center;font-weight:bold;font-size:14px;margin-top:4px">NOTE DE CONDUITE — 1er TRIMESTRE 2026-2027 — ' + _ebEsc(cl) + '</div>'
+    + '<div style="text-align:center;font-size:11px;margin:4px 0 10px">' + etat + ' · Effectif : ' + el.length + ' · imprimé le ' + new Date().toLocaleDateString('fr-FR') + '</div>'
+    + '<table><thead><tr><th ' + th + '>N°</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th><th ' + th + '>Heures<br>d\'absence</th><th ' + th + '>dont non<br>justifiées</th><th ' + th + '>Barème</th><th ' + th + '>Note de<br>conduite /20</th><th ' + th + '>Observation</th></tr></thead><tbody>' + lignes + '</tbody></table>'
+    + '<p style="font-size:10px;margin:8px 0">Barème : ' + CDT_BAREME.depart + '/20 au maximum sans absence non justifiée ; 1 point de moins par tranche de ' + CDT_BAREME.heuresParPoint + ' h d\'absence non justifiée ; jamais moins de ' + CDT_BAREME.plancher + '/20. Absences justifiées : Maladie, Deuil. Période : du 02/11/2026 au 12/12/2026.</p>'
+    + '<table style="margin-top:24px"><tr><td style="width:50%;font-size:12px;text-align:center">L\'Éducateur<br><br><br><br>…………………………………</td><td style="width:50%;font-size:12px;text-align:center">La Directrice des Études<br><br><br><br>…………………………………</td></tr></table>'
+    + '</body></html>');
+  w.document.close(); setTimeout(function () { w.print(); }, 400);
 }
 async function cdtEnregistrer(pfx, btn) {
   var D = CDT[pfx], cl = document.getElementById(pfx + 'Classe').value;
