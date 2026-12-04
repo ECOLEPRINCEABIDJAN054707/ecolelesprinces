@@ -20537,10 +20537,11 @@ async function mxExporter(etab) {
   } catch (e) { showToast('❌ Export impossible : ' + e.message, 'error'); }
 }
 // 01/12/2026 — GRILLE DES COEFFICIENTS (1er cycle, note MENA 2021 / BEPC) — français en 3 sous-matières
+// 04/12/2026 — vérifié : français 3 (6e-5e) = CF 1 + OG 1 + EO 1 ; français 4 (4e-3e) = CF 2 + OG 1 + EO 1. FR n'est utilisé qu'au 2nd cycle.
 // 6ème-5ème : français 3 = Composition 1 + Orthographe-grammaire 1 + Expression orale 1
 // 4ème-3ème : français 4 = Composition 2 + Orthographe-grammaire 1 + Expression orale 1
-// 04/12/2026 — grille FIXE, la même pour tous (matrice, conseils, bulletins) ; Conduite 1 au 1er cycle ; ARTS 0 = pas d'arts plastiques dans les écoles (ne compte pas) ;
-// anglais TLE D = 2 (comme 1ERE D / TLE C et coefficient de l'anglais au BAC D). Conduite = note des éducateurs, coef 1.
+// 04/12/2026 — grille FIXE = Circulaire N°270/MENA/DPFC du 31/07/2023 (tableau des coefficients) ; la même pour tous (matrice, conseils, bulletins) ; Conduite 1 au 1er cycle ; ARTS 0 = pas d'arts plastiques dans les écoles (ne compte pas) ;
+// Tle C et Tle D : anglais 1 (circulaire) ; LV2 facultative coef 1 en 1ère C/D, Tle C/D ; 1ère A : physique-chimie 1. Conduite = note des éducateurs, coef 1.
 var MX_COEFS = {
   '6EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, ARTS: 0, EPS: 1, CONDUITE: 1 },
   '5EME': { CF: 1, OG: 1, EO: 1, FR: 3, MATH: 3, ANG: 2, HG: 2, SVT: 2, PC: 2, EDHC: 1, LV2: 1, ARTS: 0, EPS: 1, CONDUITE: 1 },
@@ -20550,18 +20551,21 @@ var MX_COEFS = {
   '2NDE A': { FR: 4, ANG: 3, LV2: 3, HG: 3, MATH: 3, PC: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
   '2NDE C': { FR: 3, ANG: 3, LV2: 1, HG: 2, MATH: 5, PC: 4, SVT: 2, EPS: 1, CONDUITE: 1 },
   // 01/12/2026 — 1ère : bulletins 2025-2026 (1ÈRE A2-2, 1ÈRE C EX1, 1ÈRE D-2)
-  '1ERE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 2, SVT: 1, EPS: 1, CONDUITE: 1 },
-  '1ERE C': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 },
-  '1ERE D': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
+  '1ERE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 2, PC: 1, SVT: 1, EPS: 1, CONDUITE: 1 },   // = 1ère A2
+  '1ERE A1': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 3, PC: 1, SVT: 1, EPS: 1, CONDUITE: 1 },
+  '1ERE C': { FR: 3, ANG: 2, HG: 2, LV2: 1, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 },
+  '1ERE D': { FR: 3, ANG: 2, HG: 2, LV2: 1, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
   // 01/12/2026 — Terminales : bulletins 2025-2026 (TLE A2-3, TLE D-4) ; TLE C = grille de 1ERE C
-  'TLE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 5, MATH: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
-  'TLE D': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
-  'TLE C': { FR: 3, ANG: 2, HG: 2, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 }   // = 1ERE C (décision du 01/12/2026)
+  'TLE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 5, MATH: 2, SVT: 2, EPS: 1, CONDUITE: 1 },   // = Tle A2
+  'TLE A1': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 5, MATH: 4, SVT: 2, EPS: 1, CONDUITE: 1 },
+  'TLE D': { FR: 3, ANG: 1, HG: 2, LV2: 1, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
+  'TLE C': { FR: 3, ANG: 1, HG: 2, LV2: 1, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 }   // circulaire 270/MENA/DPFC
 };
 // Grille à utiliser pour une classe : « 2NDE C2 » → '2NDE C', « 2NDE A2 1 » → '2NDE A' ; sinon le niveau
 function _mxCleCoef(classe, niv) {
   var t = String(classe || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-  var m = /^(2NDE|1ERE|TLE)\s*-?\s*([ACDE])/.exec(t), n = niv || _mxNiv(classe);
+  var m = /^(2NDE|1ERE|TLE)\s*-?\s*([ACDE])(\d)?/.exec(t), n = niv || _mxNiv(classe);
+  if (m && m[2] === 'A' && m[3] === '1' && MX_COEFS[n + ' A1']) return n + ' A1';   // 04/12/2026 — 1ère A1 / Tle A1 (maths 3 / 4)
   if (m && MX_COEFS[n + ' ' + m[2]]) return n + ' ' + m[2];
   return n;
 }
@@ -20583,7 +20587,13 @@ function _mxFamille(k) {
   if (/^CONDUITE/.test(k)) return 'CONDUITE';
   return '';
 }
-function _mxCoefGrille(niv, k) { var g = MX_COEFS[niv], f = _mxFamille(k); return g && f && g[f] != null ? g[f] : 1; }
+function _mxCoefGrille(niv, k) {
+  var g = MX_COEFS[niv], f = _mxFamille(k);
+  // 04/12/2026 — au 1er cycle, une moyenne publiée sous « FRANCAIS » / « FRS » est la Composition française
+  // (même règle que les conseils de classe) : coef 1 en 6ème-5ème, 2 en 4ème-3ème — jamais le coef global 3 / 4.
+  if (f === 'FR' && /^[3-6]EME$/.test(String(niv || ''))) f = 'CF';
+  return g && f && g[f] != null ? g[f] : 1;
+}
 function _mxCoef(k) {   // 04/12/2026 — grille fixe pour tous : plus de coefficient enregistré dans un seul navigateur
   return _mxCoefGrille(window._MXC.cleCoef || window._MXC.niv, k);
 }
