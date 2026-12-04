@@ -20443,7 +20443,8 @@ function _mxPreparer(cl, d, ec, et) {
   // 04/12/2026 — une seule colonne par matière : « COMP FRANCAISE », « COMPOSITION FRANCAISE » et, au collège, « FRANCAIS » / « FRS »
   // (= composition française) sont rangées dans la MÊME colonne. Les LV2 (Espagnol, Allemand…) restent séparées.
   var colMat = /^[3-6]EME$/.test(niv), famCle = {};
-  var ajoute = function (nom) { var k = _mxCle(nom); if (!k) return null;
+  var ajoute = function (nom) { if (/^\s*ARCHIVE/i.test(String(nom || ''))) return null;   // 04/12/2026 — lignes archivées après fusion : jamais une colonne
+    var k = _mxCle(nom); if (!k) return null;
     var f = _mxFamille(k); if (f === 'FR' && colMat) f = 'CF';
     if (f && f !== 'LV2') { if (famCle[f] && famCle[f] !== k) k = famCle[f]; else famCle[f] = k; }
     if (!mats[k]) { mats[k] = { nom: String(nom).trim(), cle: k }; ordre.push(k); } else if (String(nom).length > mats[k].nom.length) mats[k].nom = String(nom).trim(); return k; };
@@ -20466,7 +20467,7 @@ function _mxPreparer(cl, d, ec, et) {
     if (f === 'LV2') lv2Edt = true;
     ajProf(f, r[iP]);
   });
-  d.moy.forEach(function (r) { if (dans(r[2])) ajProf(famDe(_mxCle(r[6])), r[4]); });
+  d.moy.forEach(function (r) { if (dans(r[2]) && !/^\s*ARCHIVE/i.test(String(r[6] || ''))) ajProf(famDe(_mxCle(r[6])), r[4]); });
   var LIBF = { CF: 'COMPOSITION FRANCAISE', OG: 'ORTHOGRAPHE-GRAMMAIRE', EO: 'EXPRESSION ORALE', FR: 'FRANCAIS', PHILO: 'PHILOSOPHIE', ANG: 'ANGLAIS',
     HG: 'HISTOIRE-GEOGRAPHIE', MATH: 'MATHEMATIQUES', PC: 'PHYSIQUE-CHIMIE', SVT: 'SVT', EDHC: 'EDHC', LV2: 'LV2 (ESPAGNOL / ALLEMAND)', EPS: 'EPS', CONDUITE: 'CONDUITE' };
   var presentes = {}; ordre.forEach(function (k) { presentes[famDe(k)] = 1; });
