@@ -5068,12 +5068,19 @@ function _carPreparer() {
   CARNET.actives = [0, 1, 2, 3, 4, 5].map(q => CARNET.eleves.some(e => !_carVide(e.cases[q].v)));
 }
 
+function _carActives() {
+  return [0, 1, 2, 3, 4, 5].map(q => CARNET.actives[q] || CARNET.eleves.some(x => !_carVide(x.cases[q].saisie)));
+}
+
 function _carMoyenne(e) {
   // 29/11/2026 — même règle que le serveur (décision du Fondateur) : seules les cases faites par la classe comptent ;
   // une case vide dans une case faite → pas de moyenne, « en attente » (rattrapage ou note à compléter).
+  // 04/12/2026 — une case devient « faite » dès qu'une note y est TAPÉE (pas seulement après l'enregistrement) :
+  // sinon un nouveau devoir saisi pour toute la classe ne comptait pas dans la moyenne affichée (moyenne = D1 seul).
   let somme = 0, nb = 0, manque = false;
+  const act = _carActives();
   e.cases.forEach((c, q) => {
-    if (!CARNET.actives[q]) return;
+    if (!act[q]) return;
     const x = !_carVide(c.saisie) ? parseFloat(c.saisie) : (!_carVide(c.v) ? parseFloat(c.v) : NaN);
     if (isNaN(x)) manque = true; else { somme += x; nb++; }
   });
@@ -5180,8 +5187,11 @@ async function _carTrancherValider(i, q) {
 
 function _carSaisie(i, q, val) {
   const e = CARNET.eleves[i]; e.cases[q].saisie = String(val || '').replace(',', '.').trim();
-  const moy = _carMoyenne(e), prov = e.cases.some(c => c.conflit), cell = document.getElementById('carMoy' + i);
-  if (cell) cell.innerHTML = (moy === '' ? '—' : moy) + (prov ? '<div style="font-size:8px">provisoire</div>' : '');
+  // 04/12/2026 — une nouvelle colonne peut changer la moyenne de TOUS les élèves : on les remet toutes à jour
+  CARNET.eleves.forEach((x, k) => {
+    const moy = _carMoyenne(x), prov = x.cases.some(c => c.conflit), cell = document.getElementById('carMoy' + k);
+    if (cell) cell.innerHTML = (moy === '' ? '—' : moy) + (prov ? '<div style="font-size:8px">provisoire</div>' : '');
+  });
 }
 
 async function enregistrerCarnet() {
