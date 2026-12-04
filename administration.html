@@ -20444,7 +20444,12 @@ function _mxPreparer(cl, d, ec, et) {
   eleves.forEach(function (e) { idx[e.matricule] = 1; });
   d.moy.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[6] || ''); var m = String(r[0] || '').trim().toUpperCase(); if (k && idx[m] && r[3] !== '' && r[3] != null) (publie[m] = publie[m] || {})[k] = { v: r[3], par: r[4] }; });
   d.notes.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[3] || ''); var m = String(r[0] || '').trim().toUpperCase(); var x = parseFloat(String(r[10]).replace(',', '.')); if (k && idx[m] && !isNaN(x)) (calcule[m] = calcule[m] || {})[k] = x; });
-  ordre.sort(function (a, b) { return mats[a].nom.localeCompare(mats[b].nom, 'fr'); });
+  // 04/12/2026 — la colonne CONDUITE est toujours présente (secondaire), même avant la saisie des éducateurs
+  if (niv && !mats['CONDUITE']) ajoute('CONDUITE');
+  ordre.sort(function (a, b) {   // Conduite en dernière colonne, les autres par ordre alphabétique
+    if (a === 'CONDUITE' || b === 'CONDUITE') return a === 'CONDUITE' ? 1 : -1;
+    return mats[a].nom.localeCompare(mats[b].nom, 'fr');
+  });
   return { classe: cl, etab: et, niv: niv, cleCoef: _mxCleCoef(cl, niv), hors: hors, eleves: eleves, mats: ordre.map(function (k) { return mats[k]; }), publie: publie, calcule: calcule };
 }
 async function mxCharger() {
@@ -20643,7 +20648,8 @@ function mxMarque(inp) {
   var C = window._MXC, e = C.eleves[+inp.dataset.i], m = C.mats[+inp.dataset.j], p = (C.publie[e.matricule] || {})[m.cle];
   var t = String(inp.value || '').trim().replace(',', '.'), x = parseFloat(t);
   var change = t !== '' && (!p || x !== parseFloat(String(p.v).replace(',', '.')));
-  inp.style.background = change ? ((isNaN(x) || x < 0 || x > 20) ? '#FFCDD2' : '#FFF59D') : '#fff';
+  var mx = m.cle === 'CONDUITE' ? 16 : 20;   // 04/12/2026 — conduite : 16/20 au maximum
+  inp.style.background = change ? ((isNaN(x) || x < 0 || x > mx) ? '#FFCDD2' : '#FFF59D') : '#fff';
   mxRecalculer();
 }
 function mxRecalculer() {
@@ -20699,7 +20705,7 @@ async function mxEnregistrer() {
     var e = C.eleves[+inp.dataset.i], m = C.mats[+inp.dataset.j], p = (C.publie[e.matricule] || {})[m.cle];
     var t = String(inp.value || '').trim().replace(',', '.'); if (t === '') return;
     var x = parseFloat(t);
-    if (isNaN(x) || x < 0 || x > 20) { err.push(e.nom + ' (' + m.nom + ')'); return; }
+    if (isNaN(x) || x < 0 || x > (m.cle === 'CONDUITE' ? 16 : 20)) { err.push(e.nom + ' (' + m.nom + ')'); return; }   // conduite : 16 max
     if (p && x === parseFloat(String(p.v).replace(',', '.'))) return;
     var kM = m.nom + '\u0001' + (e.classePSS || C.classe);   // 01/12/2026 — classe MENA Princes 2 : on enregistre dans la classe PSS de l'élève
     (parMat[kM] = parMat[kM] || []).push({ matricule: e.matricule, nom: e.nom, moyenne: x });
