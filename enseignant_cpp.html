@@ -5331,24 +5331,34 @@ function _ppsnMessage(i) {
 function _ppsnRendre() {
   var z = document.getElementById('ppSansNotesZone'); if (!z) return;
   var R = PPSN.data;
-  if (R && !R.totalManq) { z.innerHTML = ''; return; }                // 03/12/2026 — rien ne manque : rien n'est affiché
+  if (R && !R.totalManq && !(R.conduite && R.conduite.length)) { z.innerHTML = ''; return; }   // rien ne manque et pas encore de conduite : rien n'est affiché
   var conseil = /^(2NDE|1ERE|TLE)/.test(PPSN.classe) ? '09/12/2026' : '12/12/2026';
   var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
     + '<div onclick="var b=this.nextElementSibling;b.style.display=b.style.display===\'none\'?\'block\':\'none\'" style="background:#1F4E79;color:#fff;padding:12px 14px;cursor:pointer">'
-    + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.lib : PPSN.libClasse) + ' (PP) — moyennes manquantes</b>'
-    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + R.totalManq + ' moyenne(s) manquante(s) · à jour à ' + PPSN.maj + '</div>' : '')
-    + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Professeur principal : rencontrez les professeurs ci-dessous et signalez-leur les élèves qui n’ont pas encore de moyenne dans leur matière. Ils doivent les compléter avant le ' + PPSN_DATE_LIMITE + ', avant le conseil de classe du ' + conseil + '.</div></div>'
+    + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.lib : PPSN.libClasse) + ' (PP) — moyennes manquantes et conduite</b>'
+    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' moyenne(s) manquante(s)' : '✅ aucune moyenne manquante') + (R.conduite && R.conduite.length ? ' · ' + R.conduite.length + ' note(s) de conduite' : '') + ' · à jour à ' + PPSN.maj + '</div>' : '')
+    + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Professeur principal : rencontrez les professeurs ci-dessous (et l’éducateur pour la conduite) et signalez-leur les élèves qui n’ont pas encore de moyenne dans leur matière. Ils doivent les compléter avant le ' + PPSN_DATE_LIMITE + ', avant le conseil de classe du ' + conseil + '.</div></div>'
     + '<div style="padding:10px 12px">'
     + '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
   if (!R) h += '<div style="font-size:13px;color:#555">Chargement…</div>';
   else {
     var th = 'style="background:#1F4E79;color:#fff;padding:6px;text-align:left;font-size:12px"', td = 'style="border-bottom:1px solid #E3E8EF;padding:5px 6px;font-size:12px;vertical-align:top"';
     R.mats.forEach(function (m) {
-      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th + ' colspan="2">' + _ppsnEsc(m.lib) + ' — Prof : ' + _ppsnEsc(m.profs || '—') + ' — ' + (m.toute ? 'toute la classe' : m.nb + ' élève(s)') + '</th></tr>';
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th + ' colspan="2">' + _ppsnEsc(m.lib) + (m.k === 'CONDUITE' ? ' — à saisir par : ' : ' — Prof : ') + _ppsnEsc(m.profs || '—') + ' — ' + (m.toute ? 'toute la classe' : m.nb + ' élève(s)') + '</th></tr>';
       if (m.toute) h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">Toute la classe</b> (' + m.total + ' élèves) — aucune moyenne</td></tr>';
       else m.manq.forEach(function (e, n) { h += '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; });
       h += '</table>';
     });
+    // 04/12/2026 — conduite des élèves (note de l'éducateur) : le PP veille sur les élèves dont la conduite est faible
+    if (R.conduite && R.conduite.length) {
+      var faibles = R.conduite.filter(function (x) { return x.v < 12; }).length;
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th.replace('#1F4E79', '#4527A0') + ' colspan="3">🎖️ Conduite de mes élèves (note de l’éducateur, 16 au maximum)'
+        + (faibles ? ' — ⚠️ ' + faibles + ' élève(s) à surveiller' : '') + '</th></tr>'
+        + R.conduite.map(function (x, n) {
+          var coul = x.v < 10 ? '#B3261E' : x.v < 12 ? '#E65100' : '#2E7D32', app = x.v >= 15 ? 'Très bonne' : x.v >= 12 ? 'Bonne' : x.v >= 10 ? 'Passable' : 'Mauvaise';
+          return '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(x.nom) + '</td><td ' + td.replace('vertical-align:top', 'vertical-align:top;text-align:right;white-space:nowrap') + '><b style="color:' + coul + '">' + String(x.v).replace('.', ',') + '</b> <span style="color:#777">' + app + '</span></td></tr>';
+        }).join('') + '</table>';
+    }
   }
   z.innerHTML = h + '</div></div>';
 }
@@ -5361,7 +5371,7 @@ async function chargerPpSansNotes() {
   if (!PPSN.data) _ppsnRendre();
   try {
     var D = await _ppsnLire();
-    PPSN.data = _evCalculer(D, { classe: cle })[0] || { lib: cle, mats: [], totalManq: 0 };
+    PPSN.data = _evCalculer(D, { classe: cle, conduite: true })[0] || { lib: cle, mats: [], totalManq: 0, conduite: [] };
     PPSN.libClasse = PPSN.data.lib;
     PPSN.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     _ppsnRendre();
@@ -5390,14 +5400,16 @@ function _evCalculer(D, opts) {
   D.notes.forEach(function (r) { var m = up(r[0]); if (eleveDe[m] && nombre(r[10])) aMoy[m + '|' + _evMat(r[3])] = 1; });
   // moyenne publiée : NOTES_T1_MOYENNES
   var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
-  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && nombre(r[iMo])) aMoy[m + '|' + _evMat(r[iMa])] = 1; });
+  var cdt = {};   // 04/12/2026 — note de conduite (saisie par l'éducateur) par matricule
+  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && nombre(r[iMo])) { aMoy[m + '|' + _evMat(r[iMa])] = 1; if (_evMat(r[iMa]) === 'CONDUITE') cdt[m] = parseFloat(String(r[iMo]).replace(',', '.')); } });
   var hE = D.edt[0] || [], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE');
   D.edt.slice(1).forEach(function (r) {
     var c = classes[_evCle(r[eC])]; if (!c) return;
     var m = _evMat(r[eM]); if (!m || m === 'CONDUITE') return;
     ((m === 'FR' && /^[3-6]EME/.test(c.cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (c.att[k] = c.att[k] || {})[String(r[eN] || '').trim()] = 1; });
   });
-  var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
+  if (opts.conduite) Object.keys(classes).forEach(function (cle) { var c = classes[cle]; if (Object.keys(c.att).length) c.att.CONDUITE = { 'Éducateur': 1 }; });   // 04/12/2026 — la conduite comme une matière
+  var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS', 'CONDUITE'];
   var LV2 = ['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2'];
   var res = [];
   Object.keys(classes).forEach(function (cle) {
@@ -5418,6 +5430,7 @@ function _evCalculer(D, opts) {
       return { k: k, lib: lib, profs: Object.keys(c.att[k]).join(' / '), total: concernes.length, toute: manq.length > 0 && manq.length === concernes.length, manq: manq, nb: manq.length };
     }).filter(function (m) { return m.nb > 0; });
     c.pp = (opts.pp || {})[cle] || '';
+    if (opts.conduite) c.conduite = c.eleves.filter(function (e) { return cdt[e.mat] != null && !isNaN(cdt[e.mat]); }).map(function (e) { return { nom: e.nom, v: cdt[e.mat] }; }).sort(function (a, b) { return a.v - b.v || a.nom.localeCompare(b.nom); });
     c.totalManq = c.mats.reduce(function (s, m) { return s + m.nb; }, 0);
     c.nbEleves = c.eleves.filter(function (e) { return e.manque.length; }).length;
     res.push(c);
@@ -5428,7 +5441,7 @@ function _evCalculer(D, opts) {
 }
 var SND_LIB_EV = { CF: 'Français — Composition', OG: 'Français — Orthographe-grammaire', EO: 'Français — Expression orale', FR: 'Français',
   MATH: 'Mathématiques', ANG: 'Anglais', HG: 'Histoire-géographie', SVT: 'SVT', PC: 'Physique-chimie', EDHC: 'EDHC',
-  ESPAGNOL: 'Espagnol', ALLEMAND: 'Allemand', ARABE: 'Arabe', LV2: 'LV2', EPS: 'EPS', PHILO: 'Philosophie', ARTS: 'Arts plastiques' };
+  ESPAGNOL: 'Espagnol', ALLEMAND: 'Allemand', ARABE: 'Arabe', LV2: 'LV2', EPS: 'EPS', PHILO: 'Philosophie', ARTS: 'Arts plastiques', CONDUITE: 'Conduite' };
 function _evCle(c) { return String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
 function _evMat(nom) {
   var ab = { 'ANG': 'ANGLAIS', 'MATHS': 'MATHEMATIQUES', 'MATH': 'MATHEMATIQUES', 'HG': 'HISTOIREGEO', 'H-G': 'HISTOIREGEO', 'PC': 'PHYSIQUE', 'FRS': 'FRANCAIS', 'FR': 'FRANCAIS', 'ESP': 'ESPAGNOL', 'ALL': 'ALLEMAND' };
