@@ -5352,7 +5352,7 @@ function _ppsnRendre() {
     // 04/12/2026 — conduite des élèves (note de l'éducateur) : le PP veille sur les élèves dont la conduite est faible
     if (R.conduite && R.conduite.length) {
       var faibles = R.conduite.filter(function (x) { return x.v < 12; }).length;
-      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th.replace('#1F4E79', '#4527A0') + ' colspan="3">🎖️ Conduite de mes élèves (note de l’éducateur, 16 au maximum)'
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th.replace('#1F4E79', '#4527A0') + ' colspan="3">🎖️ Conduite de mes élèves (note de l’éducateur' + (R.educateurs && R.educateurs.length ? ' ' + _ppsnEsc(R.educateurs.join(' / ')) : '') + ', 16 au maximum)'
         + (faibles ? ' — ⚠️ ' + faibles + ' élève(s) à surveiller' : '') + '</th></tr>'
         + R.conduite.map(function (x, n) {
           var coul = x.v < 10 ? '#B3261E' : x.v < 12 ? '#E65100' : '#2E7D32', app = x.v >= 15 ? 'Très bonne' : x.v >= 12 ? 'Bonne' : x.v >= 10 ? 'Passable' : 'Mauvaise';
@@ -5361,6 +5361,16 @@ function _ppsnRendre() {
     }
   }
   z.innerHTML = h + '</div></div>';
+}
+// 04/12/2026 — nom de l'éducateur de la classe (onglet STAFF lu par le serveur, noms seulement), gardé 24 h sur le téléphone
+async function _ppsnEducateur(cle, D) {
+  var lib = cle; try { var r = (D.syn || []).slice(1).find(function (x) { return _evCle(x[0]) === cle; }); if (r) lib = String(r[0]).trim(); } catch (e) {}
+  var k = 'pss_educ_' + PPSN_ECOLE + '_' + cle;
+  try { var c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && Date.now() - c.t < 86400000) return c.n; } catch (e) {}
+  var d = await _jsonpApp({ type: 'EDUCATEUR_CLASSE', ecole: PPSN_ECOLE, classe: lib }, 20000);
+  var n = d && d.ok ? (d.educateurs || []) : [];
+  if (d && d.ok) { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), n: n })); } catch (e) {} }
+  return n;
 }
 async function chargerPpSansNotes() {
   var z = document.getElementById('ppSansNotesZone'); if (!z || !user) return;
@@ -5371,7 +5381,9 @@ async function chargerPpSansNotes() {
   if (!PPSN.data) _ppsnRendre();
   try {
     var D = await _ppsnLire();
-    PPSN.data = _evCalculer(D, { classe: cle, conduite: true })[0] || { lib: cle, mats: [], totalManq: 0, conduite: [] };
+    var educ = await _ppsnEducateur(cle, D);
+    PPSN.data = _evCalculer(D, { classe: cle, conduite: true, educateurs: educ })[0] || { lib: cle, mats: [], totalManq: 0, conduite: [] };
+    PPSN.data.educateurs = educ;
     PPSN.libClasse = PPSN.data.lib;
     PPSN.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     _ppsnRendre();
@@ -5400,15 +5412,20 @@ function _evCalculer(D, opts) {
   D.notes.forEach(function (r) { var m = up(r[0]); if (eleveDe[m] && nombre(r[10])) aMoy[m + '|' + _evMat(r[3])] = 1; });
   // moyenne publiée : NOTES_T1_MOYENNES
   var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
-  var cdt = {};   // 04/12/2026 — note de conduite (saisie par l'éducateur) par matricule
-  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && nombre(r[iMo])) { aMoy[m + '|' + _evMat(r[iMa])] = 1; if (_evMat(r[iMa]) === 'CONDUITE') cdt[m] = parseFloat(String(r[iMo]).replace(',', '.')); } });
+  var cdt = {}, cdtPar = {}, iMe = idx(hM, 'ENSEIGNANT');   // 04/12/2026 — note de conduite (saisie par l'éducateur) par matricule
+  D.moy.slice(1).forEach(function (r) { var m = up(r[iMm]); if (eleveDe[m] && nombre(r[iMo])) { aMoy[m + '|' + _evMat(r[iMa])] = 1;
+    if (_evMat(r[iMa]) === 'CONDUITE') { cdt[m] = parseFloat(String(r[iMo]).replace(',', '.')); var qui = String(iMe >= 0 ? r[iMe] || '' : '').replace(/^(EDUCATEUR|DIRECTION)\s*/i, '').trim(); if (qui && /^EDUCATEUR/i.test(String(r[iMe]))) (cdtPar[eleveDe[m]] = cdtPar[eleveDe[m]] || {})[qui] = 1; } } });
   var hE = D.edt[0] || [], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE');
   D.edt.slice(1).forEach(function (r) {
     var c = classes[_evCle(r[eC])]; if (!c) return;
     var m = _evMat(r[eM]); if (!m || m === 'CONDUITE') return;
     ((m === 'FR' && /^[3-6]EME/.test(c.cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (c.att[k] = c.att[k] || {})[String(r[eN] || '').trim()] = 1; });
   });
-  if (opts.conduite) Object.keys(classes).forEach(function (cle) { var c = classes[cle]; if (Object.keys(c.att).length) c.att.CONDUITE = { 'Éducateur': 1 }; });   // 04/12/2026 — la conduite comme une matière
+  if (opts.conduite) Object.keys(classes).forEach(function (cle) {   // 04/12/2026 — la conduite comme une matière, au nom de l'éducateur
+    var c = classes[cle]; if (!Object.keys(c.att).length) return;
+    var noms = (opts.educateurs && opts.educateurs.length) ? opts.educateurs : Object.keys(cdtPar[cle] || {});
+    c.att.CONDUITE = {}; (noms.length ? noms.map(function (n) { return 'Éducateur ' + n; }) : ['Éducateur (nom à vérifier auprès de la Direction)']).forEach(function (n) { c.att.CONDUITE[n] = 1; });
+  });   // 04/12/2026 — la conduite comme une matière
   var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS', 'CONDUITE'];
   var LV2 = ['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2'];
   var res = [];
