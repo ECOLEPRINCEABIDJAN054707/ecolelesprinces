@@ -20440,7 +20440,13 @@ function _mxPreparer(cl, d, ec, et) {
   var dans = function (c) { return classeP2 ? _mxNiv(c) === niv : hors ? _mxNiv(c) === niv : String(c || '').trim() === cl; };
   // matières : celles de la classe (ou du niveau pour un groupe hors classe), clé commune ANG = ANGLAIS…
   var mats = {}, ordre = [];
-  var ajoute = function (nom) { var k = _mxCle(nom); if (!k) return null; if (!mats[k]) { mats[k] = { nom: String(nom).trim(), cle: k }; ordre.push(k); } else if (String(nom).length > mats[k].nom.length) mats[k].nom = String(nom).trim(); return k; };
+  // 04/12/2026 — une seule colonne par matière : « COMP FRANCAISE », « COMPOSITION FRANCAISE » et, au collège, « FRANCAIS » / « FRS »
+  // (= composition française) sont rangées dans la MÊME colonne. Les LV2 (Espagnol, Allemand…) restent séparées.
+  var colMat = /^[3-6]EME$/.test(niv), famCle = {};
+  var ajoute = function (nom) { var k = _mxCle(nom); if (!k) return null;
+    var f = _mxFamille(k); if (f === 'FR' && colMat) f = 'CF';
+    if (f && f !== 'LV2') { if (famCle[f] && famCle[f] !== k) k = famCle[f]; else famCle[f] = k; }
+    if (!mats[k]) { mats[k] = { nom: String(nom).trim(), cle: k }; ordre.push(k); } else if (String(nom).length > mats[k].nom.length) mats[k].nom = String(nom).trim(); return k; };
   var publie = {}, calcule = {}, idx = {};
   eleves.forEach(function (e) { idx[e.matricule] = 1; });
   d.moy.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[6] || ''); var m = String(r[0] || '').trim().toUpperCase(); if (k && idx[m] && r[3] !== '' && r[3] != null) (publie[m] = publie[m] || {})[k] = { v: r[3], par: r[4] }; });
