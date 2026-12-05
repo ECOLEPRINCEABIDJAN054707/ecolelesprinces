@@ -5084,6 +5084,8 @@ function _carMoyenne(e) {
     const x = !_carVide(c.saisie) ? parseFloat(c.saisie) : (!_carVide(c.v) ? parseFloat(c.v) : NaN);
     if (isNaN(x)) manque = true; else { somme += x; nb++; }
   });
+  // 05/12/2026 — examen blanc : chaque note EB compte comme un devoir (même règle que le serveur) ; absent justifié → en attente
+  (e.eb || []).forEach(x => { if (x.v === null || x.v === undefined || x.v === '') manque = true; else { somme += parseFloat(x.v); nb++; } });
   if (manque) return 'en attente';
   return nb ? Math.round(somme / nb * 100) / 100 : '';
 }
@@ -5106,6 +5108,7 @@ function _carDessiner() {
     + (vides.some(Boolean) ? '<br>⬜ Cases vides : ' + vides.map((n, q) => n ? _carLib(q) + ' ' + n : '').filter(Boolean).join(' · ') : '')
     + (conflits ? '<br>🟠 <b>' + conflits + ' case(s) en conflit</b> (deux notes différentes) : touchez une case orange pour choisir la bonne note' : '')
     + (aRanger ? '<br>🟣 ' + aRanger + ' élève(s) avec des notes « FRANCAIS » à ranger dans une sous-matière' : '')
+    + (CARNET.avecEB ? '<br>📝 <b>Examen blanc</b> : la note (colonne EB, rouge) compte comme un devoir dans la moyenne. Elle se corrige dans l\'écran Notes → Examen blanc.' : '')
     + (autres ? '<br>👤 ' + autres + ' élève(s) avec des notes d\'un autre enseignant (affichées à part, non comptées)' : '')
     + '</div>';
   if (etat === 'SAISIE') h += '<div style="background:#ECEFF1;color:#455A64;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:11px;font-weight:600">🔒 Vous pouvez compléter les cases vides. Les notes déjà saisies se corrigent pendant la période de calcul' + (per.debut ? ' (du ' + esc(per.debut) + ' au ' + esc(per.fin) + ')' : '') + '.</div>';
@@ -5117,6 +5120,7 @@ function _carDessiner() {
   h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;background:#fff;border-radius:8px">'
     + '<thead><tr style="background:#1F4E79;color:#fff;font-size:10px"><th style="padding:6px 4px;text-align:left">Élève</th>'
     + [0, 1, 2, 3, 4, 5].map(q => '<th style="padding:6px 2px;' + (CARNET.actives[q] ? '' : 'opacity:.55') + '">' + _carLib(q) + '</th>').join('')
+    + (CARNET.avecEB ? '<th style="padding:6px 2px;background:#B71C1C">EB</th>' : '')
     + '<th style="padding:6px 2px">Moy.</th></tr></thead><tbody>';
   CARNET.eleves.forEach((e, i) => {
     const moy = _carMoyenne(e), prov = e.cases.some(c => c.conflit);
@@ -5130,16 +5134,17 @@ function _carDessiner() {
       else if (saisiePossible) h += '<td style="' + td + ';background:' + (CARNET.actives[q] ? '#FFEBEE' : '#FAFAFA') + '"><input type="number" min="0" max="20" step="0.25" inputmode="decimal" value="' + esc(c.saisie) + '" oninput="_carSaisie(' + i + ',' + q + ',this.value)" style="width:38px;padding:3px 1px;border:1px solid #CFD8DC;border-radius:4px;font-size:11px;text-align:center"></td>';
       else h += '<td style="' + td + ';background:#FFEBEE">—</td>';
     });
+    if (CARNET.avecEB) h += '<td style="' + td + ';font-weight:700;color:#B71C1C;background:#FFEBEE">' + ((e.eb || []).map(x => (x.v === null || x.v === undefined || x.v === '') ? 'abs.' : esc(x.v)).join(' / ') || '—') + '</td>';
     h += '<td id="carMoy' + i + '" style="' + td + ';font-weight:700;color:' + (prov ? '#E65100' : '#1F4E79') + '">' + (moy === '' ? '—' : moy) + (prov ? '<div style="font-size:8px">provisoire</div>' : '') + '</td></tr>';
     Object.keys(e.autres).forEach(ens => {
       e.autres[ens].forEach(l => {
         h += '<tr style="background:#F5F5F5;color:#757575"><td style="padding:2px 4px 2px 14px;font-size:10px">↳ notes de ' + esc(ens) + ' (non comptées)</td>'
-          + l.notes.map(v => '<td style="' + td + ';font-size:10px">' + (_carVide(v) ? '' : esc(v)) + '</td>').join('') + '<td></td></tr>';
+          + l.notes.map(v => '<td style="' + td + ';font-size:10px">' + (_carVide(v) ? '' : esc(v)) + '</td>').join('') + (CARNET.avecEB ? '<td></td>' : '') + '<td></td></tr>';
       });
     });
     e.aRanger.filter(l => _carEstMoi(l.enseignant) && l.notes.some(v => !_carVide(v))).forEach(l => {
       h += '<tr style="background:#F3E5F5;color:#6A1B9A"><td style="padding:2px 4px 2px 14px;font-size:10px">↳ « ' + esc(l.matiere) + ' » à ranger</td>'
-        + l.notes.map(v => '<td style="' + td + ';font-size:10px">' + (_carVide(v) ? '' : esc(v)) + '</td>').join('') + '<td></td></tr>';
+        + l.notes.map(v => '<td style="' + td + ';font-size:10px">' + (_carVide(v) ? '' : esc(v)) + '</td>').join('') + (CARNET.avecEB ? '<td></td>' : '') + '<td></td></tr>';
     });
   });
   h += '</tbody></table></div>';
