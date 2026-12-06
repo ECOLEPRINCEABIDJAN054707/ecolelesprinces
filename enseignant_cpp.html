@@ -339,6 +339,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
   <div id="ebtCopiesZoneEns" style="padding:0 16px 6px"></div>   <!-- 10/11/2026 — Mes copies à corriger examen blanc TECH / PRO -->
   <div id="eboCopiesZone" style="padding:0 16px 6px"></div>
   <div id="compoZoneEns" style="padding:0 16px 6px"></div>
+  <div id="mesMoyZone" style="padding:0 16px 6px"></div>   <!-- 06/12/2026 — Mes moyennes à compléter (chaque enseignant) -->
   <div id="ppSansNotesZone" style="padding:0 16px 6px"></div>   <!-- 03/12/2026 — PP : élèves sans notes de sa classe -->
   <div id="devexZoneEns" style="padding:0 16px 6px"></div>   <!-- 08/11/2026 — Programme des devoirs des classes d'examen -->
   <div class="section-label" style="display:none">▶ Démarrer un cours</div>
@@ -1020,6 +1021,7 @@ function demarrerSession() {
   if (typeof chargerDoublonsEns === 'function') setTimeout(chargerDoublonsEns, 700);   // 06/12/2026 — notes en double à trancher
   if (typeof chargerDevoirsExamenEns === 'function') setTimeout(chargerDevoirsExamenEns, 900);   // 08/11/2026
   if (typeof chargerPpSansNotes === 'function') setTimeout(chargerPpSansNotes, 1300);   // 03/12/2026 — PP : élèves sans notes
+  if (typeof chargerMesMoyennes === 'function') setTimeout(chargerMesMoyennes, 1700);   // 06/12/2026 — mes moyennes à compléter
   if (typeof chargerMesSurvBT === 'function') setTimeout(chargerMesSurvBT, 1200);   // 10/11/2026 — surveillances examen blanc TECH / PRO
   if (typeof chargerMesCopiesBT === 'function') setTimeout(chargerMesCopiesBT, 1500);   // 10/11/2026 — copies à corriger examen blanc TECH / PRO
   document.getElementById('bilanMoisLabel').textContent = getMoisLabel();
@@ -5410,6 +5412,134 @@ async function chargerPpSansNotes() {
     _ppsnRendre();
   } catch (e) {
     z.innerHTML = '<div style="background:#FFEBEE;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px">🎓 Moyennes manquantes : ' + _ppsnEsc(e.message || e) + ' — <a href="#" onclick="chargerPpSansNotes();return false">réessayer</a></div>';
+  }
+}
+
+// ═══ 06/12/2026 — MES MOYENNES À COMPLÉTER (chaque enseignant, toutes ses classes) ═══
+// Pour chaque classe et matière de l'emploi du temps du professeur : élèves SANS moyenne, et moyennes CALCULÉES mais
+// NON PUBLIÉES (le bulletin les affiche NC). Même lecture que la matrice de la Direction. Rien ne s'affiche si tout est publié.
+var MMC = { data: null, maj: '', ouvert: true };
+async function _mmcLire(ecole) {
+  var id = SHEETS_IDS_2026_2027[ecole]; if (!id) throw new Error('école inconnue');
+  var rg = ['SYNTHESE!A1:AB', 'NOTES_T1!A2:K', 'NOTES_T1_MOYENNES!A1:G', 'EDT_PAR_PROF!A1:G'];
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE&' + rg.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&');
+  var rep = await fetch(url); if (!rep.ok) throw new Error('lecture impossible (' + rep.status + ')');
+  var j = await rep.json(), v = (j.valueRanges || []).map(function (x) { return x.values || []; });
+  return { syn: v[0], notes: v[1], moy: v[2], edt: v[3] };
+}
+function _mmcCalculer(D, nomProf) {
+  var up = function (x) { return String(x == null ? '' : x).trim().toUpperCase(); };
+  var idx = function (hd, n) { return (hd || []).map(up).indexOf(n); };
+  var nb = function (x) { if (x === '' || x === null || x === undefined) return false; return !isNaN(parseFloat(String(x).replace(',', '.'))); };
+  var LV2 = ['ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2'];
+  // 1) mes classes et matières (emploi du temps)
+  var hE = D.edt[0] || [], eN = idx(hE, 'NOM_ABREV'), eC = idx(hE, 'CLASSE'), eM = idx(hE, 'MATIERE');
+  var mes = {}, lv2Cl = {}, libCl = {};
+  D.edt.slice(1).forEach(function (r) {
+    var cle = _evCle(r[eC]), m = _evMat(r[eM]); if (!cle || !m || m === 'CONDUITE') return;
+    if (LV2.indexOf(m) >= 0) (lv2Cl[cle] = lv2Cl[cle] || {})[m] = 1;
+    if (!_ppsnEstPP(nomProf, String(r[eN] || ''))) return;
+    libCl[cle] = libCl[cle] || String(r[eC]).trim();
+    ((m === 'FR' && /^[3-6]EME/.test(cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (mes[cle] = mes[cle] || {})[k] = 1; });
+  });
+  if (!Object.keys(mes).length) return [];
+  // 2) élèves de mes classes
+  var hS = D.syn[0] || [], iLv2 = idx(hS, 'LV2'), eleves = {}, deQui = {};
+  D.syn.slice(1).forEach(function (r) {
+    var cle = _evCle(r[0]); if (!mes[cle] || !r[1]) return;
+    var e = { mat: up(r[1]), nom: String(r[2] || '').trim(), lv2: iLv2 >= 0 ? _evMat(r[iLv2]) : '' };
+    (eleves[cle] = eleves[cle] || []).push(e); deQui[e.mat] = cle; libCl[cle] = String(r[0]).trim();
+  });
+  // 3) moyennes publiées (NOTES_T1_MOYENNES) et calculées (NOTES_T1, colonne K)
+  var pub = {}, calc = {};
+  var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
+  D.moy.slice(1).forEach(function (r) {
+    var m = up(r[iMm]); if (!deQui[m] || /^\s*ARCHIVE/i.test(String(r[iMa] || ''))) return;
+    if (nb(r[iMo])) pub[m + '|' + _evMat(r[iMa])] = 1;
+  });
+  D.notes.forEach(function (r) {
+    var m = up(r[0]); if (!deQui[m] || /^\s*ARCHIVE/i.test(String(r[3] || ''))) return;
+    if (nb(r[10])) calc[m + '|' + _evMat(r[3])] = parseFloat(String(r[10]).replace(',', '.'));
+  });
+  // 4) par classe et matière
+  var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
+  var res = [];
+  Object.keys(mes).forEach(function (cle) {
+    var els = (eleves[cle] || []).slice().sort(function (a, b) { return a.nom.localeCompare(b.nom); });
+    var lv2s = Object.keys(lv2Cl[cle] || {});
+    Object.keys(mes[cle]).sort(function (a, b) { var x = ORDRE.indexOf(a), y = ORDRE.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }).forEach(function (k) {
+      var concernes = els.filter(function (e) {
+        if (LV2.indexOf(k) < 0) return true;
+        if (e.lv2 && LV2.indexOf(e.lv2) >= 0) return e.lv2 === k;                    // LV2 renseignée : seulement sa langue
+        if (pub[e.mat + '|' + k] || calc[e.mat + '|' + k] !== undefined) return true;  // a déjà une note dans cette langue
+        return lv2s.length <= 1 && !LV2.some(function (z) { return z !== k && (pub[e.mat + '|' + z] || calc[e.mat + '|' + z] !== undefined); });
+      });
+      var sans = [], nonPub = [];
+      concernes.forEach(function (e) {
+        if (pub[e.mat + '|' + k]) return;
+        if (calc[e.mat + '|' + k] !== undefined) nonPub.push(e); else sans.push(e);
+      });
+      res.push({ cle: cle, lib: libCl[cle] || cle, k: k, mat: (typeof SND_LIB_EV !== 'undefined' && SND_LIB_EV[k]) || PPSN_LIB[k] || k,
+        total: concernes.length, publiees: concernes.length - sans.length - nonPub.length, sans: sans, nonPub: nonPub });
+    });
+  });
+  var niv = function (cle) { var m = /^(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE)/.exec(cle); return m ? ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'].indexOf(m[1]) : 9; };
+  res.sort(function (a, b) { return niv(a.cle) - niv(b.cle) || a.lib.localeCompare(b.lib, 'fr', { numeric: true }); });
+  return res;
+}
+function _mmcRendre() {
+  var z = document.getElementById('mesMoyZone'); if (!z) return;
+  var R = MMC.data; if (!R) return;
+  var aFaire = R.filter(function (x) { return x.sans.length || x.nonPub.length; });
+  if (!aFaire.length) { z.innerHTML = ''; return; }   // tout est publié : la carte disparaît
+  var nS = aFaire.reduce(function (s, x) { return s + x.sans.length; }, 0), nP = aFaire.reduce(function (s, x) { return s + x.nonPub.length; }, 0);
+  var td = 'style="border-bottom:1px solid #E3E8EF;padding:4px 6px;font-size:12px;vertical-align:top"';
+  var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
+    + '<div onclick="MMC.ouvert=!MMC.ouvert;_mmcRendre()" style="background:#B3261E;color:#fff;padding:12px 14px;cursor:pointer">'
+    + '<b>⏳ Mes moyennes à compléter — 1er trimestre</b>'
+    + '<div style="font-size:12px;opacity:.95;margin-top:2px">' + (nP ? nP + ' calculée(s) NON publiée(s)' : '') + (nP && nS ? ' · ' : '') + (nS ? nS + ' élève(s) sans moyenne' : '')
+    + ' · ' + aFaire.length + ' classe(s)/matière(s)' + (MMC.maj ? ' · ' + MMC.maj : '') + '</div>'
+    + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Une moyenne non publiée = NC sur le bulletin, et le bulletin de l’élève reste PROVISOIRE (non publié aux parents). Verrouillage des notes : ' + PPSN_DATE_LIMITE + '.</div></div>';
+  if (MMC.ouvert) {
+    h += '<div style="padding:10px 12px"><button onclick="chargerMesMoyennes()" style="width:100%;padding:9px;border:1px solid #B3261E;background:#fff;color:#B3261E;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
+    aFaire.forEach(function (x) {
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th colspan="2" style="background:#1F4E79;color:#fff;padding:6px;text-align:left;font-size:12px">'
+        + _ppsnEsc(x.lib) + ' — ' + _ppsnEsc(x.mat) + ' <span style="font-weight:400">(' + x.publiees + '/' + x.total + ' publiées)</span></th></tr>';
+      if (x.nonPub.length) {
+        h += '<tr><td ' + td + ' colspan="2"><b style="color:#E65100">⏳ ' + x.nonPub.length + ' moyenne(s) calculée(s) mais NON publiée(s)</b>'
+          + (x.nonPub.length === x.total ? ' — toute la classe' : ' : ' + x.nonPub.slice(0, 8).map(function (e) { return _ppsnEsc(e.nom); }).join(', ') + (x.nonPub.length > 8 ? '…' : ''))
+          + '<br><button onclick="_mmcOuvrir(\'' + _ppsnEsc(x.lib).replace(/'/g, "\\'") + '\')" style="margin-top:6px;padding:7px 10px;border:none;background:#E65100;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">📤 Ouvrir Moyennes → Recalculer → Publier</button></td></tr>';
+      }
+      if (x.sans.length) {
+        h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">❌ ' + x.sans.length + ' élève(s) sans aucune moyenne</b>' + (x.sans.length === x.total ? ' — toute la classe' : '') + '</td></tr>';
+        if (x.sans.length < x.total) x.sans.forEach(function (e, n) { h += '<tr><td ' + td + ' style="width:26px">' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; });
+      }
+      h += '</table>';
+    });
+    h += '</div>';
+  }
+  z.innerHTML = h + '</div>';
+}
+// ouvre l'écran Moyennes sur la classe ; le professeur choisit la matière, recalcule et publie
+function _mmcOuvrir(lib) {
+  goTo('moyennes');
+  var sel = document.getElementById('moyennesClasse'); if (!sel) return;
+  var o = Array.from(sel.options).find(function (x) { return x.value && x.value.indexOf('@@') !== 0 && _evCle(x.value) === _evCle(lib); });
+  if (!o) { showToast('Choisissez la classe ' + lib + ' dans la liste', 'warn'); return; }
+  sel.value = o.value;
+  sel.dispatchEvent(new Event('change'));
+}
+async function chargerMesMoyennes() {
+  var z = document.getElementById('mesMoyZone'); if (!z || !user || !user.ecole || !user.nom) return;
+  if (!SHEETS_IDS_2026_2027[user.ecole]) { z.innerHTML = ''; return; }
+  if (!MMC.data) z.innerHTML = '<div style="background:#fff;border-radius:14px;padding:10px 12px;font-size:12px;color:#555;margin-bottom:10px">⏳ Mes moyennes à compléter : chargement…</div>';
+  try {
+    var D = await _mmcLire(user.ecole);
+    MMC.data = _mmcCalculer(D, user.nom);
+    MMC.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    _mmcRendre();
+  } catch (e) {
+    z.innerHTML = '<div style="background:#FFEBEE;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px">⏳ Mes moyennes à compléter : ' + _ppsnEsc(e.message || e) + ' — <a href="#" onclick="chargerMesMoyennes();return false">réessayer</a></div>';
   }
 }
 
