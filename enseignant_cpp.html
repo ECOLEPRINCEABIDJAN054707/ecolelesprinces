@@ -5367,14 +5367,18 @@ function _ppsnRendre() {
       h += '</table>';
     });
     // 04/12/2026 — conduite des élèves (note de l'éducateur) : le PP veille sur les élèves dont la conduite est faible
+    // 06/12/2026 — seuls les élèves à surveiller (moins de 12) sont listés ; les autres sont seulement comptés
     if (R.conduite && R.conduite.length) {
-      var faibles = R.conduite.filter(function (x) { return x.v < 12; }).length;
-      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th.replace('#1F4E79', '#4527A0') + ' colspan="3">🎖️ Conduite de mes élèves (note de l’éducateur' + (R.educateurs && R.educateurs.length ? ' ' + _ppsnEsc(R.educateurs.join(' / ')) : '') + ', 16 au maximum)'
-        + (faibles ? ' — ⚠️ ' + faibles + ' élève(s) à surveiller' : '') + '</th></tr>'
-        + R.conduite.map(function (x, n) {
-          var coul = x.v < 10 ? '#B3261E' : x.v < 12 ? '#E65100' : '#2E7D32', app = x.v >= 15 ? 'Très bonne' : x.v >= 12 ? 'Bonne' : x.v >= 10 ? 'Passable' : 'Mauvaise';
+      var aSurv = R.conduite.filter(function (x) { return x.v < 12; });
+      var bons = R.conduite.length - aSurv.length;
+      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th.replace('#1F4E79', '#4527A0') + ' colspan="3">🎖️ Conduite — élèves à surveiller (note de l’éducateur' + (R.educateurs && R.educateurs.length ? ' ' + _ppsnEsc(R.educateurs.join(' / ')) : '') + ', moins de 12/16)'
+        + (aSurv.length ? ' — ⚠️ ' + aSurv.length + ' élève(s)' : '') + '</th></tr>'
+        + (aSurv.length ? aSurv.map(function (x, n) {
+          var coul = x.v < 10 ? '#B3261E' : '#E65100', app = x.v >= 10 ? 'Passable' : 'Mauvaise';
           return '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(x.nom) + '</td><td ' + td.replace('vertical-align:top', 'vertical-align:top;text-align:right;white-space:nowrap') + '><b style="color:' + coul + '">' + String(x.v).replace('.', ',') + '</b> <span style="color:#777">' + app + '</span></td></tr>';
-        }).join('') + '</table>';
+        }).join('') : '<tr><td ' + td + ' colspan="3"><span style="color:#2E7D32">✅ Aucun élève à surveiller</span></td></tr>')
+        + (bons ? '<tr><td ' + td + ' colspan="3"><span style="color:#2E7D32">✅ ' + bons + ' autre(s) élève(s) : conduite bonne (12 ou plus)</span></td></tr>' : '')
+        + '</table>';
     }
   }
   z.innerHTML = h + '</div></div>';
