@@ -24742,11 +24742,13 @@ function _cbCalculer(ec, cl, et) {
   var calc = {};
   d.notes.forEach(function (r) {
     if (String(r[2] || '').trim() !== cl) return;
+    if (/^\s*ARCHIVE/i.test(String(r[3] || ''))) return;   // 06/12/2026 — lignes archivées (reclassement / fusion) : jamais une matière du bulletin
     var f = ajout(_cbFam(r[3], niv)), x = _cbNum(r[10]), m = String(r[0] || '').trim().toUpperCase();
     if (f && x !== null && m) (calc[m] = calc[m] || {})[f.k] = Math.round(x * 100) / 100;
   });
   d.moy.forEach(function (r) {
     if (String(r[2] || '').trim() !== cl) return;
+    if (/^\s*ARCHIVE/i.test(String(r[6] || ''))) return;   // 06/12/2026 — idem pour les moyennes archivées
     var f = ajout(_cbFam(r[6], niv)), v = _cbNum(r[3]), e = idx[String(r[0] || '').trim().toUpperCase()];
     if (!f) return;
     if (r[4]) {
