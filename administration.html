@@ -24439,7 +24439,7 @@ function bulmRang(r, premier) { return r ? r + (r === 1 ? (premier ? 'er' : 'er.
 function bulmHtml(b, c) {
   var bleu = '#1F3A5F', clair = '#DCE9F5', bd = '1px solid #9BB0C8';
   var td = 'border:' + bd + ';padding:2px 4px;font-size:8.5pt;';
-  var det = (b.det || []).slice().sort(function (x, y) {
+  var det = (b.det || []).filter(function (d) { return !d.na; }).sort(function (x, y) {   // 06/12/2026 — LV2 non suivie : masquée
     var a = BULM_ORDRE.indexOf(x.k), z = BULM_ORDRE.indexOf(y.k); return (a < 0 ? 50 : a) - (z < 0 ? 50 : z);
   });
   var lignes = '', totC = 0, totP = 0;
@@ -24626,7 +24626,8 @@ async function _cbDonnees(ec) {
     id25 ? _mxLire(id25, 'SYNTHESE!A2:X5000').catch(vide) : Promise.resolve([]),
     id25 ? _mxLire(id25, 'PHOTOS!A2:H5000').catch(vide) : Promise.resolve([]),
     id25 ? _mxLire(id25, 'RESULTATS_2025_2026!A3:H5000').catch(vide) : Promise.resolve([]),
-    _mxLire(id, 'CONSEILS_T1!A2:J8000').catch(vide)
+    _mxLire(id, 'CONSEILS_T1!A2:J8000').catch(vide),
+    _mxLire(id, 'EDT_PAR_PROF!A1:G').catch(vide)   // 06/12/2026 — matières attendues de chaque classe
   ]);
   // décisions du conseil enregistrées (onglet CONSEILS_T1) ; ligne MATRICULE = *CLASSE* : état de la classe
   var cons = {}, etatCl = {};
@@ -24663,7 +24664,7 @@ async function _cbDonnees(ec) {
     var a = _cbMin(x[11]), b = _cbMin(x[12]);
     abs[mat] = (abs[mat] || 0) + (a !== null && b !== null && b > a ? (b - a) / 60 : 1);
   });
-  return (CB.cache[ec] = { syn: r[0], moy: r[1], notes: r[2], abs: abs, etab: etab, aEtab: r[4].length > 0, conf: r[4], idt: idt, cons: cons, etatCl: etatCl });
+  return (CB.cache[ec] = { syn: r[0], moy: r[1], notes: r[2], abs: abs, etab: etab, aEtab: r[4].length > 0, conf: r[4], idt: idt, cons: cons, etatCl: etatCl, edt: r[10] || [] });
 }
 
 // 01/12/2026 — 3 sous-sections à CPP LES PRINCES :
@@ -24759,12 +24760,35 @@ function _cbCalculer(ec, cl, et) {
     }
     if (e && v !== null) e.p[f.k] = v;
   });
+  // 06/12/2026 — matières ATTENDUES : celles de l'emploi du temps de la classe + la conduite.
+  // Avant, une matière dont personne n'avait de moyenne (ex. Expression orale, Conduite en 4EME EX1) n'apparaissait pas :
+  // le bulletin était jugé complet et publié. Elle compte maintenant comme manquante (NC) tant qu'elle n'est pas publiée.
+  // LV2 : non ajoutée ici (un élève ne suit qu'une LV2 — elle reste déterminée par les notes).
+  var _nE = function (x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); };
+  var hE = (d.edt && d.edt[0]) || [], eC = hE.map(_nE).indexOf('CLASSE'), eM = hE.map(_nE).indexOf('MATIERE'), eP = hE.map(_nE).indexOf('NOMABREV');
+  var edtTrouve = false, collegeCl = ['6EME', '5EME', '4EME', '3EME'].indexOf(niv) >= 0;
+  if (eC >= 0 && eM >= 0) (d.edt || []).slice(1).forEach(function (r) {
+    if (_nE(r[eC]) !== _nE(cl) || /^\s*ARCHIVE/i.test(String(r[eM] || ''))) return;
+    edtTrouve = true;
+    var f = _cbFam(r[eM], niv); if (!f || !f.f || f.f === 'LV2' || f.k === 'CONDUITE') return;
+    var fams = (collegeCl && f.k === 'CF') ? [{ f: 'CF', k: 'CF' }, { f: 'OG', k: 'OG' }, { f: 'EO', k: 'EO' }] : [f];
+    fams.forEach(function (g) {
+      if (!mats[g.k]) mats[g.k] = g;
+      if (!prof[g.k] && eP >= 0 && r[eP]) prof[g.k] = String(r[eP]).trim();
+    });
+  });
+  if (edtTrouve && !mats.CONDUITE) mats.CONDUITE = { f: 'CONDUITE', k: 'CONDUITE' };
   var M = Object.keys(mats).map(function (k) { var f = mats[k]; return { k: k, f: f.f, lib: f.lib, coef: _cbCoef(typeof _mxCleCoef === 'function' ? _mxCleCoef(cl, niv) : niv, f.f) }; })
     .sort(function (a, b) { var o = BULM_ORDRE, x = o.indexOf(a.k), y = o.indexOf(b.k); return (x < 0 ? 50 : x) - (y < 0 ? 50 : y); });
   eleves.forEach(function (e) {
     var tc = 0, tp = 0, pc = 0, pp = 0, cm = calc[e.mat] || {}; e.man = []; e.manProv = [];
+    // 06/12/2026 — LV2 : un élève ne suit qu'UNE langue (espagnol OU allemand). Les autres LV2 de la classe ne le concernent pas
+    // (ligne masquée sur son bulletin, jamais comptée manquante) ; sans aucune LV2, une seule est comptée manquante.
+    var lv2Faite = M.some(function (m) { return m.f === 'LV2' && e.p[m.k] !== undefined; }), lv2Comptee = false;
     e.det = M.map(function (m) {
       var v = e.p[m.k] !== undefined ? e.p[m.k] : null, lib = BULM_LIB[m.k] || m.lib || m.k;
+      if (m.f === 'LV2' && v === null && (lv2Faite || (lv2Comptee && cm[m.k] === undefined))) return { k: m.k, m: lib, moy: null, coef: m.coef, prof: '', na: true };
+      if (m.f === 'LV2' && v === null) lv2Comptee = true;
       if (v === null) { e.man.push(lib); e.manProv.push(cm[m.k] !== undefined ? lib + ' ≈ ' + String(cm[m.k].toFixed(2)).replace('.', ',') : lib); }
       else { tc += m.coef; tp += v * m.coef; }
       var w = v !== null ? v : (cm[m.k] !== undefined ? cm[m.k] : null);
