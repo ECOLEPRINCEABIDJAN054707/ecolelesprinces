@@ -5513,9 +5513,17 @@ function _mmcRendre() {
       h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th colspan="2" style="background:#1F4E79;color:#fff;padding:6px;text-align:left;font-size:12px">'
         + _ppsnEsc(x.lib) + ' — ' + _ppsnEsc(x.mat) + ' <span style="font-weight:400">(' + x.publiees + '/' + x.total + ' publiées)</span></th></tr>';
       if (x.nonPub.length) {
+        // 06/12/2026 — pas de passage par l'écran Moyennes (il recalcule sur la seule matière choisie) :
+        // notes en double → le professeur choisit la bonne ligne (carte « Notes enregistrées en double ») ;
+        // sinon → publication automatique du soir, rien à faire.
+        var dbl = (typeof DOUBLONS !== 'undefined' && DOUBLONS || []).some(function (g) { return _evCle(g.classe) === x.cle && _evMat(g.matiere) === x.k; });
         h += '<tr><td ' + td + ' colspan="2"><b style="color:#E65100">⏳ ' + x.nonPub.length + ' moyenne(s) calculée(s) mais NON publiée(s)</b>'
           + (x.nonPub.length === x.total ? ' — toute la classe' : ' : ' + x.nonPub.slice(0, 8).map(function (e) { return _ppsnEsc(e.nom); }).join(', ') + (x.nonPub.length > 8 ? '…' : ''))
-          + '<br><button onclick="_mmcOuvrir(\'' + _ppsnEsc(x.lib).replace(/'/g, "\\'") + '\')" style="margin-top:6px;padding:7px 10px;border:none;background:#E65100;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">📤 Ouvrir Moyennes → Recalculer → Publier</button></td></tr>';
+          + (dbl
+            ? '<br><span style="color:#B71C1C;font-weight:700">⚠️ Notes enregistrées en double : indiquez quelle ligne est la bonne.</span>'
+              + '<br><button onclick="_mmcVoirDoublons()" style="margin-top:6px;padding:7px 10px;border:none;background:#C62828;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">Vérifier maintenant</button>'
+            : '<br><span style="color:#2E7D32">📤 Elles seront publiées automatiquement ce soir (vers 21 h) : rien à faire.</span>')
+          + '</td></tr>';
       }
       if (x.sans.length) {
         h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">❌ ' + x.sans.length + ' élève(s) sans aucune moyenne</b>' + (x.sans.length === x.total ? ' — toute la classe' : '') + '</td></tr>';
@@ -5527,7 +5535,12 @@ function _mmcRendre() {
   }
   z.innerHTML = h + '</div>';
 }
-// ouvre l'écran Moyennes sur la classe ; le professeur choisit la matière, recalcule et publie
+// ouvre la carte « Notes enregistrées en double » (choix de la bonne ligne)
+function _mmcVoirDoublons() {
+  if (typeof _dblOuvrir === 'function') _dblOuvrir();
+  var z = document.getElementById('doublonsZoneEns'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// (non utilisé depuis le 06/12/2026) ouvre l'écran Moyennes sur la classe
 function _mmcOuvrir(lib) {
   goTo('moyennes');
   var sel = document.getElementById('moyennesClasse'); if (!sel) return;
@@ -5665,6 +5678,7 @@ function _dblCarte() {
     + 'Indiquez simplement <b>quelle ligne est la bonne</b> : vous n\'avez rien à ressaisir. PSS recalcule et publie ensuite votre moyenne.</div>'
     + DOUBLONS.map((g, i) => '<div style="font-size:12px;margin:2px 0">• <b>' + esc(g.classe) + '</b> · ' + esc(g.matiere) + ' — ' + g.eleves.length + ' élève(s)</div>').join('')
     + '<button class="btn btn-primary" style="width:100%;margin-top:10px;background:#C62828" onclick="_dblOuvrir()">Vérifier maintenant</button></div>';
+  if (typeof _mmcRendre === 'function' && typeof MMC !== 'undefined' && MMC.data) _mmcRendre();   // 06/12/2026 — la carte « Mes moyennes » repère les doublons
 }
 function _dblLibSM(x) { return ({ 'COMP FRANCAISE': 'Composition française', 'ORTH GRAMMAIRE': 'Orthographe-grammaire', 'EX ORALE': 'Expression orale' })[x] || x; }
 function _dblDiffere(e, q) {
