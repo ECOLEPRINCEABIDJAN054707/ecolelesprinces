@@ -20419,7 +20419,7 @@ function mxAbsentsExcel() {
 async function _mxDonneesEcole(ec) {
   if (MX.cache[ec]) return MX.cache[ec];
   var id = SHEETS_IDS_2026_2027[ec];
-  var res = await Promise.all([_mxLire(id, 'NOTES_T1_MOYENNES!A2:G20000').catch(function () { return []; }), _mxLire(id, 'NOTES_T1!A2:K40000').catch(function () { return []; }), _mxLire(id, 'SYNTHESE!A2:C6000').catch(function () { return []; }),
+  var res = await Promise.all([_mxLire(id, 'NOTES_T1_MOYENNES!A2:G').catch(function () { return []; }), _mxLire(id, 'NOTES_T1!A2:K').catch(function () { return []; }), _mxLire(id, 'SYNTHESE!A2:C6000').catch(function () { return []; }),
     _mxLire(id, 'EDT_PAR_PROF!A1:G3000').catch(function () { return []; })]);   // 04/12/2026 — EDT : toutes les matières de la classe et leurs professeurs
   return (MX.cache[ec] = { moy: res[0], notes: res[1], syn: res[2], edt: res[3] });
 }
@@ -20524,7 +20524,7 @@ async function mxExporter(etab) {
     var donnees = {};
     for (var ec in ecoles) {
       var idEc = SHEETS_IDS_2026_2027[ec];
-      donnees[ec] = idEc ? (await _mxLire(idEc, 'NOTES_T1_MOYENNES!A2:G20000').catch(function () { return []; })) : [];
+      donnees[ec] = idEc ? (await _mxLire(idEc, 'NOTES_T1_MOYENNES!A2:G').catch(function () { return []; })) : [];
     }
     // moyennes publiées par élève (clé de matière du bulletin : CF, OG, EO, ANG, MATH…)
     var tous = MX.conf.map(function (r) {
@@ -24618,8 +24618,8 @@ async function _cbDonnees(ec) {
   var id = SHEETS_IDS_2026_2027[ec], id25 = (typeof SHEETS_IDS !== 'undefined' && SHEETS_IDS[ec]) || '', vide = function () { return []; };
   var r = await Promise.all([
     _mxLire(id, 'SYNTHESE!A2:AB6000'),
-    _mxLire(id, 'NOTES_T1_MOYENNES!A2:G20000').catch(vide),
-    _mxLire(id, 'NOTES_T1!A2:K40000').catch(vide),
+    _mxLire(id, 'NOTES_T1_MOYENNES!A2:G').catch(vide),
+    _mxLire(id, 'NOTES_T1!A2:K').catch(vide),
     _mxLire(id, 'ABSENCES!A2:M60000').catch(vide),
     ec === 'CPP LES PRINCES' ? _mxLire(id, 'CONFORMITE_MENA!A2:I6000').catch(vide) : Promise.resolve([]),
     _mxLire(id, 'NOUVEAUX_ELEVES!A2:H3000').catch(vide),
@@ -25212,7 +25212,7 @@ async function cdtOuvrir(pfx, force) {
   try {
     var ec = currentStaff.ecole, id = SHEETS_IDS_2026_2027[ec];
     if (!id) throw new Error('base introuvable pour ' + ec);
-    var r = await Promise.all([_mxLire(id, 'SYNTHESE!A2:C6000'), _mxLire(id, 'NOTES_T1_MOYENNES!A2:G20000').catch(function () { return []; }), _mxLire(id, 'ABSENCES!A1:P60000').catch(function () { return null; })]);
+    var r = await Promise.all([_mxLire(id, 'SYNTHESE!A2:C6000'), _mxLire(id, 'NOTES_T1_MOYENNES!A2:G').catch(function () { return []; }), _mxLire(id, 'ABSENCES!A1:P60000').catch(function () { return null; })]);
     var classes = {};
     r[0].forEach(function (x) {
       var cl = String(x[0] || '').trim(), mat = String(x[1] || '').trim().toUpperCase(); if (!cl || !mat || !_mxNiv(cl)) return;   // secondaire seulement
