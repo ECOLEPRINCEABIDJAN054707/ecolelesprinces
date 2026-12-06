@@ -3244,7 +3244,7 @@ async function chargerMoyennes(garderMatiere) {
     showLoader('Chargement...');
     const [resEl, resN] = await Promise.all([
       lireBase('ELEVES', { classe: classe }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${classe}!B3:C300`)}?key=${API_KEY}`, 'eleves_' + classe, 20),
-      lireBase('MOYENNES', { trimestre: trimestreActif, classe: classe, matiere: _matiereChoisieMoy(classe) }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${trimestreActif}_MOYENNES!A2:G40000`)}?key=${API_KEY}&valueRenderOption=UNFORMATTED_VALUE`)
+      lireBase('MOYENNES', { trimestre: trimestreActif, classe: classe, matiere: _matiereChoisieMoy(classe) }, `https://sheets.googleapis.com/v4/spreadsheets/${user.sheetsId}/values/${encodeURIComponent(`${trimestreActif}_MOYENNES!A2:G`)}?key=${API_KEY}&valueRenderOption=UNFORMATTED_VALUE`)
     ]);
     let elevesListe = [];
     if (resEl.values) elevesListe = resEl.values.filter(r=>r[0]&&r[0].toString().trim()).map(r=>({matricule:(r[0]||'').toString().trim(),nom:(r[1]||'').toString().trim(),moyenne:''}));
