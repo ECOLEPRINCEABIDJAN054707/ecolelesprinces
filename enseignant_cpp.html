@@ -5427,7 +5427,7 @@ async function _mmcLire(ecole) {
   var j = await rep.json(), v = (j.valueRanges || []).map(function (x) { return x.values || []; });
   return { syn: v[0], notes: v[1], moy: v[2], edt: v[3] };
 }
-function _mmcCalculer(D, nomProf) {
+function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 1 } } donnée par le serveur (MON_SUIVI_EVALUATIONS)
   var up = function (x) { return String(x == null ? '' : x).trim().toUpperCase(); };
   var idx = function (hd, n) { return (hd || []).map(up).indexOf(n); };
   var nb = function (x) { if (x === '' || x === null || x === undefined) return false; return !isNaN(parseFloat(String(x).replace(',', '.'))); };
@@ -5438,9 +5438,16 @@ function _mmcCalculer(D, nomProf) {
   D.edt.slice(1).forEach(function (r) {
     var cle = _evCle(r[eC]), m = _evMat(r[eM]); if (!cle || !m || m === 'CONDUITE') return;
     if (LV2.indexOf(m) >= 0) (lv2Cl[cle] = lv2Cl[cle] || {})[m] = 1;
+    if (paires) return;   // 06/12/2026 — mes classes viennent du serveur (le nom abrégé de l'EDT peut désigner un autre professeur)
     if (!_ppsnEstPP(nomProf, String(r[eN] || ''))) return;
     libCl[cle] = libCl[cle] || String(r[eC]).trim();
     ((m === 'FR' && /^[3-6]EME/.test(cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (mes[cle] = mes[cle] || {})[k] = 1; });
+  });
+  if (paires) Object.keys(paires).forEach(function (cle) {
+    Object.keys(paires[cle]).forEach(function (m0) {
+      var m = _evMat(m0); if (!m || m === 'CONDUITE') return;
+      ((m === 'FR' && /^[3-6]EME/.test(cle)) ? ['CF', 'OG', 'EO'] : [m]).forEach(function (k) { (mes[cle] = mes[cle] || {})[k] = 1; });
+    });
   });
   if (!Object.keys(mes).length) return [];
   // 2) élèves de mes classes
@@ -5534,8 +5541,14 @@ async function chargerMesMoyennes() {
   if (!SHEETS_IDS_2026_2027[user.ecole]) { z.innerHTML = ''; return; }
   if (!MMC.data) z.innerHTML = '<div style="background:#fff;border-radius:14px;padding:10px 12px;font-size:12px;color:#555;margin-bottom:10px">⏳ Mes moyennes à compléter : chargement…</div>';
   try {
+    // 06/12/2026 — mes classes et matières : celles que le serveur m'attribue (même liste que « Mes évaluations »)
+    var suivi = await _jsonpApp({ type: 'MON_SUIVI_EVALUATIONS', ecole: user.ecole, nom: user.nom, code: user.code }, 30000);
+    if (!suivi || !suivi.ok || !Array.isArray(suivi.lignes)) throw new Error('liste de vos classes non reçue');
+    var paires = {};
+    suivi.lignes.forEach(function (x) { var c = _evCle(x.classe); if (c && x.matiere) (paires[c] = paires[c] || {})[x.matiere] = 1; });
+    if (!Object.keys(paires).length) { z.innerHTML = ''; return; }
     var D = await _mmcLire(user.ecole);
-    MMC.data = _mmcCalculer(D, user.nom);
+    MMC.data = _mmcCalculer(D, user.nom, paires);
     MMC.maj = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     _mmcRendre();
   } catch (e) {
