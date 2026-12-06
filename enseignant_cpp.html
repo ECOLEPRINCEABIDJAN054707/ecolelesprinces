@@ -331,6 +331,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
     <button class="quick-btn" onclick="goTo('moyennes')"><div class="quick-icon">📈</div><div class="quick-label">Moyennes</div><div class="quick-sub" id="moyennesSubLabel">—</div></button>
     <button class="quick-btn" style="grid-column:1 / -1;flex-direction:row;align-items:center;gap:12px" onclick="goTo('edt')"><div class="quick-icon">📅</div><div><div class="quick-label">Mon emploi du temps</div><div class="quick-sub">Tous mes cours de la semaine</div></div></button>
   </div>
+  <div id="doublonsZoneEns" style="padding:0 16px 6px"></div>   <!-- 06/12/2026 — notes en double à trancher (T1) -->
   <div id="examBlancZoneEns" style="padding:0 16px 6px"></div>
   <div id="ebTechZoneEns" style="padding:0 16px 6px"></div>
   <div id="eboMesSurvZone" style="padding:0 16px 6px"></div>
@@ -1016,6 +1017,7 @@ function demarrerSession() {
   document.getElementById('heroEcole').textContent = ECOLE_NOMS[user.ecole] || user.ecole;
   _majSelecteurEcole();   // 21/10/2026 — espace unique plusieurs écoles
   if (typeof afficherCompositions === 'function') afficherCompositions();
+  if (typeof chargerDoublonsEns === 'function') setTimeout(chargerDoublonsEns, 700);   // 06/12/2026 — notes en double à trancher
   if (typeof chargerDevoirsExamenEns === 'function') setTimeout(chargerDevoirsExamenEns, 900);   // 08/11/2026
   if (typeof chargerPpSansNotes === 'function') setTimeout(chargerPpSansNotes, 1300);   // 03/12/2026 — PP : élèves sans notes
   if (typeof chargerMesSurvBT === 'function') setTimeout(chargerMesSurvBT, 1200);   // 10/11/2026 — surveillances examen blanc TECH / PRO
@@ -5495,6 +5497,88 @@ function _evTel(x) {
   return d.length === 10 ? d : '';
 }
 
+</script>
+
+<script>
+// ═══ 06/12/2026 — NOTES ENREGISTRÉES EN DOUBLE (1er trimestre) : le professeur choisit, PSS recalcule et publie ═══
+let DOUBLONS = null;
+async function chargerDoublonsEns() {
+  const z = document.getElementById('doublonsZoneEns'); if (!z || !user) return;
+  const d = await _lireServeur('DOUBLONS_T1', {}, 40000);
+  DOUBLONS = (d && d.ok) ? (d.groupes || []) : [];
+  _dblCarte();
+}
+function _dblCarte() {
+  const z = document.getElementById('doublonsZoneEns'); if (!z) return;
+  if (!DOUBLONS || !DOUBLONS.length) { z.innerHTML = ''; return; }
+  const n = DOUBLONS.reduce((s, g) => s + g.eleves.length, 0);
+  z.innerHTML = '<div style="background:#FFEBEE;border:2px solid #C62828;border-radius:12px;padding:12px 14px;margin:8px 0">'
+    + '<div style="font-weight:800;color:#B71C1C;font-size:14px">⚠️ Notes enregistrées en double — ' + DOUBLONS.length + ' classe(s), ' + n + ' élève(s)</div>'
+    + '<div style="font-size:12px;color:#4E342E;margin:6px 0 10px">Certaines de vos notes du 1er trimestre ont été enregistrées deux fois, sous deux noms de matière. '
+    + 'Indiquez simplement <b>quelle ligne est la bonne</b> : vous n\'avez rien à ressaisir. PSS recalcule et publie ensuite votre moyenne.</div>'
+    + DOUBLONS.map((g, i) => '<div style="font-size:12px;margin:2px 0">• <b>' + esc(g.classe) + '</b> · ' + esc(g.matiere) + ' — ' + g.eleves.length + ' élève(s)</div>').join('')
+    + '<button class="btn btn-primary" style="width:100%;margin-top:10px;background:#C62828" onclick="_dblOuvrir()">Vérifier maintenant</button></div>';
+}
+function _dblDiffere(e, q) {
+  const v = e.lignes.map(l => l.notes[q]).filter(x => x !== '' && x !== null && x !== undefined).map(String);
+  return v.length > 1 && v.some(x => x !== v[0]);
+}
+function _dblOuvrir() {
+  const z = document.getElementById('doublonsZoneEns'); if (!z || !DOUBLONS) return;
+  const lib = ['D1', 'D2', 'D3', 'I1', 'I2', 'I3'];
+  let h = '<div style="background:#fff;border:2px solid #C62828;border-radius:12px;padding:12px;margin:8px 0">'
+    + '<div style="font-weight:800;color:#B71C1C;font-size:14px;margin-bottom:4px">⚠️ Notes en double — 1er trimestre</div>'
+    + '<div style="font-size:11.5px;color:#555;margin-bottom:8px">Pour chaque classe : regardez les deux lignes, choisissez la bonne, puis « Valider ». Les cases <span style="background:#FFE0B2;padding:0 3px">orange</span> ont deux notes différentes. Rien n\'est effacé : la ligne écartée est gardée en archive.</div>';
+  DOUBLONS.forEach((g, i) => {
+    h += '<div style="border:1px solid #ECEFF1;border-radius:10px;padding:10px;margin:10px 0;background:#FAFAFA">'
+      + '<div style="font-weight:800;color:#1F4E79;font-size:13px">' + esc(g.classe) + ' · ' + esc(g.matiere) + ' — ' + g.eleves.length + ' élève(s)</div>'
+      + '<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;background:#fff;font-size:11px">'
+      + '<tr style="background:#1F4E79;color:#fff"><th style="padding:4px;text-align:left">Élève / ligne</th>' + lib.map(x => '<th style="padding:4px">' + x + '</th>').join('') + '<th style="padding:4px">Pour lui</th></tr>';
+    g.eleves.forEach((e, j) => {
+      e.lignes.forEach((l, k) => {
+        h += '<tr style="border-top:' + (k ? '1px dashed #E0E0E0' : '2px solid #CFD8DC') + '">'
+          + '<td style="padding:3px 4px">' + (k ? '' : '<b>' + esc(e.nom) + '</b><br>') + '<span style="color:#607D8B">ligne « ' + esc(l.libelle) + ' »</span></td>'
+          + l.notes.map((v, q) => '<td style="padding:3px;text-align:center;' + (_dblDiffere(e, q) && v !== '' ? 'background:#FFE0B2;font-weight:700' : '') + '">' + (v === '' || v === null ? '·' : esc(v)) + '</td>').join('')
+          + (k ? '' : '<td rowspan="' + e.lignes.length + '" style="padding:3px;vertical-align:middle"><select id="dblExc_' + i + '_' + j + '" style="font-size:10.5px;max-width:120px"><option value="">comme la classe</option>'
+            + g.libelles.map((x, t) => e.lignes.some(l2 => l2.libelle === x) ? '<option value="' + t + '">garder « ' + esc(x) + ' »</option>' : '').join('')
+            + '<option value="A">évaluations différentes</option></select></td>')
+          + '</tr>';
+      });
+    });
+    h += '</table></div>'
+      + '<div style="margin-top:8px;font-size:12px;font-weight:700;color:#1F4E79">Pour toute la classe :</div>'
+      + g.libelles.map((x, t) => '<label style="display:block;font-size:12px;margin:5px 0"><input type="radio" name="dblChoix_' + i + '" value="' + t + '"> La ligne <b>« ' + esc(x) + ' »</b> est la bonne (l\'autre est une erreur ou une ancienne saisie)</label>').join('')
+      + '<label style="display:block;font-size:12px;margin:5px 0"><input type="radio" name="dblChoix_' + i + '" value="A"> Ce sont des <b>évaluations différentes</b> : ajouter les notes dans les cases libres</label>'
+      + '<button class="btn btn-primary" id="dblBtn_' + i + '" style="width:100%;margin-top:8px" onclick="_dblValider(' + i + ')">✅ Valider ' + esc(g.classe) + ' · ' + esc(g.matiere) + '</button></div>';
+  });
+  h += '<button class="btn" style="width:100%;margin-top:4px" onclick="_dblCarte()">Fermer</button></div>';
+  z.innerHTML = h;
+  z.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function _dblValider(i) {
+  const g = DOUBLONS[i]; if (!g) return;
+  const r = document.querySelector('input[name="dblChoix_' + i + '"]:checked');
+  if (!r) { showToast('Choisissez d\'abord la bonne ligne pour ' + g.classe, 'error'); return; }
+  const val = v => v === 'A' ? '__AJOUT__' : g.libelles[+v];
+  const exceptions = {};
+  g.eleves.forEach((e, j) => { const s = document.getElementById('dblExc_' + i + '_' + j); if (s && s.value !== '') exceptions[e.matricule] = val(s.value); });
+  const texte = r.value === 'A' ? 'ajouter les notes dans les cases libres' : 'garder la ligne « ' + g.libelles[+r.value] + ' »';
+  if (!confirm(g.classe + ' · ' + g.matiere + ' :\n' + texte + ' pour ' + g.eleves.length + ' élève(s)' + (Object.keys(exceptions).length ? ' (' + Object.keys(exceptions).length + ' exception(s))' : '') + '.\nLa moyenne sera recalculée et publiée. Confirmer ?')) return;
+  const b = document.getElementById('dblBtn_' + i); if (b) { b.disabled = true; b.textContent = '⏳ Enregistrement…'; }
+  showLoader('Enregistrement de votre choix...');
+  let res = null;
+  try { res = await envoyerDonnees('CHOIX_DOUBLON', { ecole: user.ecole, nom: user.nom, code: user.code, classe: g.classe, matiere: g.matiere, choix: val(r.value), exceptions }); }
+  catch (e) { res = { ok: false, message: 'pas de réseau' }; }
+  hideLoader();
+  if (res && res.ok) {
+    showToast('✅ ' + res.traites + ' élève(s) réglé(s), ' + res.publies + ' moyenne(s) publiée(s)' + (res.refus && res.refus.length ? ' — à revoir : ' + res.refus.slice(0, 2).join(', ') : ''), res.refus && res.refus.length ? 'error' : 'success');
+    await chargerDoublonsEns();
+    if (DOUBLONS && DOUBLONS.length) _dblOuvrir();
+  } else {
+    showToast('❌ ' + ((res && (res.message || res.error)) || 'refusé') + (res && res.refus && res.refus.length ? ' : ' + res.refus.slice(0, 2).join(', ') : ''), 'error');
+    if (b) { b.disabled = false; b.textContent = '✅ Valider ' + g.classe + ' · ' + g.matiere; }
+  }
+}
 </script>
 </body>
 </html>
