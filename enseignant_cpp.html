@@ -2872,7 +2872,13 @@ function _bandeauPeriode(per) {
 // Notes déjà saisies pour la case choisie, depuis la dernière lecture (matricule → valeur)
 function _notesExistantes(numero) {
   const m = {}, L = (window._notesLuesSel && window._notesLuesSel.lignes) || [];
-  L.forEach(r => { const v = r[3 + parseInt(numero, 10)]; m[(r[0] || '').toString().trim().toUpperCase()] = { nom: (r[1] || '').toString().trim(), v: (v === null || v === undefined) ? '' : v }; });
+  // 06/12/2026 — un élève peut avoir 2 lignes (ex. « ANGLAIS » et « Anglais ») : une note n'est JAMAIS remplacée par une case vide
+  // (avant : la dernière ligne lue gagnait → la note « disparaissait » et le professeur la ressaisissait sans effet)
+  L.forEach(r => {
+    const k = (r[0] || '').toString().trim().toUpperCase(), v0 = r[3 + parseInt(numero, 10)], v = (v0 === null || v0 === undefined) ? '' : v0;
+    if (m[k] && m[k].v !== '' && v === '') return;
+    m[k] = { nom: (r[1] || '').toString().trim(), v: v };
+  });
   return m;
 }
 function _afficherNotesLectureSeule() {
