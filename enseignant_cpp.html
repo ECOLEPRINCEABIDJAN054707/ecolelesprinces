@@ -5445,7 +5445,7 @@ function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 
     (eleves[cle] = eleves[cle] || []).push(e); deQui[e.mat] = cle; libCl[cle] = String(r[0]).trim();
   });
   // 3) moyennes publiées (NOTES_T1_MOYENNES) et calculées (NOTES_T1, colonne K)
-  var pub = {}, pubV = {}, calc = {}, nbNotes = {}, libBrut = {};
+  var pub = {}, pubV = {}, calc = {}, nbNotes = {}, libBrut = {}, slots = {};
   var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
   D.moy.slice(1).forEach(function (r) {
     var m = up(r[iMm]); if (!deQui[m] || /^\s*ARCHIVE/i.test(String(r[iMa] || ''))) return;
@@ -5457,6 +5457,7 @@ function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 
     var kl = _evCle(r[2]) + '|' + _evMat(r[3]); if (!libBrut[kl]) libBrut[kl] = String(r[3] || '').trim();   // libellé de la matière tel que saisi
     var nbN = r.slice(4, 10).filter(function (x) { return nb(x); }).length;   // 06/12/2026 — nombre de notes (D1…I3)
     nbNotes[km] = Math.max(nbNotes[km] || 0, nbN);
+    var so = (slots[km] = slots[km] || [0, 0, 0, 0, 0, 0]); r.slice(4, 10).forEach(function (x, i) { if (nb(x)) so[i] = 1; });   // 06/12/2026 — quelles évaluations l'élève a
     if (nb(r[10])) calc[km] = parseFloat(String(r[10]).replace(',', '.'));
   });
   // 4) par classe et matière
@@ -5474,16 +5475,20 @@ function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 
       });
       // 06/12/2026 — règle du Fondateur : tous les élèves de la classe doivent avoir le même nombre de notes
       var maxN = concernes.reduce(function (mx, e) { return Math.max(mx, nbNotes[e.mat + '|' + k] || 0); }, 0);
-      var sans = [], nonPub = [], incompl = [];
+      // 06/12/2026 — évaluations faites dans la classe, et pour chaque élève celles qui lui manquent (pour aller directement les saisir)
+      var faits = [0, 0, 0, 0, 0, 0]; concernes.forEach(function (e) { (slots[e.mat + '|' + k] || []).forEach(function (v, i) { if (v) faits[i] = 1; }); });
+      var sans = [], nonPub = [], incompl = [], parEval = {};
       concernes.forEach(function (e) {
         if (pub[e.mat + '|' + k]) return;
-        var n = nbNotes[e.mat + '|' + k] || 0;
+        var n = nbNotes[e.mat + '|' + k] || 0, so = slots[e.mat + '|' + k] || [];
+        var manque = faits.map(function (v, i) { return v && !so[i] ? i : -1; }).filter(function (i) { return i >= 0; });
         if (calc[e.mat + '|' + k] === undefined && !n) sans.push(e);
-        else if (n < maxN) incompl.push({ mat: e.mat, nom: e.nom, n: n });
-        else nonPub.push(e);
+        else if (n < maxN) incompl.push({ mat: e.mat, nom: e.nom, n: n, manque: manque });
+        else { nonPub.push(e); return; }
+        manque.forEach(function (i) { (parEval[i] = parEval[i] || []).push(e.nom); });
       });
       res.push({ cle: cle, lib: libCl[cle] || cle, k: k, mat: (typeof SND_LIB_EV !== 'undefined' && SND_LIB_EV[k]) || PPSN_LIB[k] || k,
-        total: concernes.length, publiees: concernes.length - sans.length - nonPub.length - incompl.length, sans: sans, nonPub: nonPub, incompl: incompl, maxN: maxN,
+        total: concernes.length, publiees: concernes.length - sans.length - nonPub.length - incompl.length, sans: sans, nonPub: nonPub, incompl: incompl, maxN: maxN, parEval: parEval,
         matiereBrute: libBrut[cle + '|' + k] || '',
         // 06/12/2026 — liste complète envoyée au bouton « Publier » : moyenne déjà publiée conservée, moyenne complète publiée, sinon vide
         tous: concernes.map(function (e) {
@@ -5528,12 +5533,18 @@ function _mmcRendre() {
               + (x.matiereBrute ? '<br><button onclick="_mmcPublier(' + R.indexOf(x) + ')" style="margin-top:6px;padding:7px 12px;border:none;background:#1F4E79;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">📤 Publier ' + x.nonPub.length + ' moyenne(s)</button>' : ''))
           + '</td></tr>';
       }
+      // 06/12/2026 — boutons « Saisir » : ouvrent directement la saisie des notes sur la classe, la matière et l'évaluation à compléter
+      var bt = Object.keys(x.parEval || {}).map(Number).sort().map(function (s) {
+        return '<button onclick="_mmcCompleter(' + R.indexOf(x) + ',' + s + ')" style="margin:6px 6px 0 0;padding:7px 10px;border:none;background:#B3261E;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">✏️ Saisir ' + _libEval(s + 1) + ' (' + x.parEval[s].length + ' élève(s))</button>';
+      }).join('');
       if (x.incompl.length) {
-        h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">⛔ ' + x.incompl.length + ' élève(s) sans toutes leurs notes</b> — la classe a ' + x.maxN + ' note(s) ; leur moyenne ne sera pas publiée tant qu’il manque une note (devoir ou interrogation à rattraper).</td></tr>';
-        x.incompl.forEach(function (e, n) { h += '<tr><td ' + td + ' style="width:26px">' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + ' <span style="color:#777">(' + e.n + ' note(s) sur ' + x.maxN + ')</span></td></tr>'; });
+        h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">⛔ ' + x.incompl.length + ' élève(s) sans toutes leurs notes</b> — la classe a ' + x.maxN + ' note(s) ; leur moyenne ne sera pas publiée tant qu’il manque une note (devoir ou interrogation à rattraper).'
+          + (bt ? '<br>' + bt : '') + '</td></tr>';
+        x.incompl.forEach(function (e, n) { h += '<tr><td ' + td + ' style="width:26px">' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + ' <span style="color:#777">(' + e.n + ' note(s) sur ' + x.maxN + (e.manque && e.manque.length ? ' — manque : ' + e.manque.map(function (s) { return _libEval(s + 1); }).join(', ') : '') + ')</span></td></tr>'; });
       }
       if (x.sans.length) {
-        h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">❌ ' + x.sans.length + ' élève(s) sans aucune moyenne</b>' + (x.sans.length === x.total ? ' — toute la classe' : '') + '</td></tr>';
+        h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">❌ ' + x.sans.length + ' élève(s) sans aucune moyenne</b>' + (x.sans.length === x.total ? ' — toute la classe' : '')
+          + (!x.incompl.length ? '<br>' + (bt || '<button onclick="_mmcCompleter(' + R.indexOf(x) + ',0)" style="margin-top:6px;padding:7px 10px;border:none;background:#B3261E;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">✏️ Saisir les notes</button>') : '') + '</td></tr>';
         if (x.sans.length < x.total) x.sans.forEach(function (e, n) { h += '<tr><td ' + td + ' style="width:26px">' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; });
       }
       h += '</table>';
@@ -5567,6 +5578,30 @@ async function _mmcPublier(i) {
 function _mmcVoirDoublons() {
   if (typeof _dblOuvrir === 'function') _dblOuvrir();
   var z = document.getElementById('doublonsZoneEns'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// 06/12/2026 — ouvre « Saisie des notes » directement sur la classe, la matière et l'évaluation à compléter
+// (comme « Vérifier maintenant » ouvre la correction des notes en double)
+async function _mmcCompleter(i, slot) {
+  var x = MMC.data && MMC.data[i]; if (!x) return;
+  goTo('notes');
+  var attendre = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var sel = document.getElementById('notesClasse'); if (!sel) return;
+  for (var t = 0; t < 20 && sel.options.length < 2; t++) await attendre(250);   // liste des classes pas encore chargée
+  var o = Array.from(sel.options).find(function (op) { return op.value && op.value.indexOf(_MULTI_SEP) !== 0 && _evCle(op.value) === x.cle; });
+  if (!o) { showToast('Choisissez la classe ' + x.lib + ' dans la liste', 'warn'); return; }
+  sel.value = o.value;
+  await chargerElevesNotes();
+  var ms = document.getElementById('notesMatiereSelect'), grp = document.getElementById('notesGroupMatiere');
+  if (ms && grp && grp.style.display !== 'none') {
+    var om = Array.from(ms.options).find(function (op) { return op.value && _evMat(op.value) === x.k; });
+    if (om && ms.value !== om.value) { ms.value = om.value; matiereActiveNotes = om.value; document.getElementById('notesSousTitre').textContent = om.value + ' · ' + o.value; }
+  }
+  await majSelecteurDevoirs(o.value, matiereActiveNotes, document.getElementById('notesTrimestre').value);
+  var sn = document.getElementById('notesNumero');
+  if (sn && Array.from(sn.options).some(function (op) { return op.value === String(slot + 1); })) { sn.value = String(slot + 1); await onChangeDevoirNotes(); }
+  var noms = (x.parEval || {})[slot] || [];
+  showToast('✏️ ' + x.lib + ' — ' + x.mat + ' — ' + _libEval(slot + 1) + (noms.length ? ' : ' + noms.length + ' élève(s) à compléter' : ''), 'success');
+  var z = document.getElementById('notesListe'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 // (non utilisé depuis le 06/12/2026) ouvre l'écran Moyennes sur la classe
 function _mmcOuvrir(lib) {
