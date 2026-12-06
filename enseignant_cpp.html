@@ -5534,9 +5534,9 @@ function _mmcRendre() {
           + '</td></tr>';
       }
       // 06/12/2026 — boutons « Saisir » : ouvrent directement la saisie des notes sur la classe, la matière et l'évaluation à compléter
-      var bt = Object.keys(x.parEval || {}).map(Number).sort().map(function (s) {
-        return '<button onclick="_mmcCompleter(' + R.indexOf(x) + ',' + s + ')" style="margin:6px 6px 0 0;padding:7px 10px;border:none;background:#B3261E;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">✏️ Saisir ' + _libEval(s + 1) + ' (' + x.parEval[s].length + ' élève(s))</button>';
-      }).join('');
+      // 06/12/2026 — un seul bouton : « Mes notes du trimestre » de la classe et de la matière, pour compléter en une fois toutes les notes manquantes
+      var nbC = x.incompl.length + (x.sans.length < x.total ? x.sans.length : 0);
+      var bt = '<button onclick="_mmcCompleter(' + R.indexOf(x) + ')" style="margin-top:6px;padding:7px 12px;border:none;background:#B3261E;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">✏️ Compléter les notes manquantes' + (nbC ? ' (' + nbC + ' élève(s))' : '') + '</button>';
       if (x.incompl.length) {
         h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">⛔ ' + x.incompl.length + ' élève(s) sans toutes leurs notes</b> — la classe a ' + x.maxN + ' note(s) ; leur moyenne ne sera pas publiée tant qu’il manque une note (devoir ou interrogation à rattraper).'
           + (bt ? '<br>' + bt : '') + '</td></tr>';
@@ -5544,7 +5544,7 @@ function _mmcRendre() {
       }
       if (x.sans.length) {
         h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">❌ ' + x.sans.length + ' élève(s) sans aucune moyenne</b>' + (x.sans.length === x.total ? ' — toute la classe' : '')
-          + (!x.incompl.length ? '<br>' + (bt || '<button onclick="_mmcCompleter(' + R.indexOf(x) + ',0)" style="margin-top:6px;padding:7px 10px;border:none;background:#B3261E;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">✏️ Saisir les notes</button>') : '') + '</td></tr>';
+          + (!x.incompl.length ? '<br>' + bt : '') + '</td></tr>';
         if (x.sans.length < x.total) x.sans.forEach(function (e, n) { h += '<tr><td ' + td + ' style="width:26px">' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; });
       }
       h += '</table>';
@@ -5579,9 +5579,10 @@ function _mmcVoirDoublons() {
   if (typeof _dblOuvrir === 'function') _dblOuvrir();
   var z = document.getElementById('doublonsZoneEns'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-// 06/12/2026 — ouvre « Saisie des notes » directement sur la classe, la matière et l'évaluation à compléter
+// 06/12/2026 — ouvre « Mes notes du trimestre » (carnet) directement sur la classe et la matière :
+// toutes les évaluations sont visibles, le professeur complète en une fois toutes les notes manquantes
 // (comme « Vérifier maintenant » ouvre la correction des notes en double)
-async function _mmcCompleter(i, slot) {
+async function _mmcCompleter(i) {
   var x = MMC.data && MMC.data[i]; if (!x) return;
   goTo('notes');
   var attendre = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -5594,14 +5595,14 @@ async function _mmcCompleter(i, slot) {
   var ms = document.getElementById('notesMatiereSelect'), grp = document.getElementById('notesGroupMatiere');
   if (ms && grp && grp.style.display !== 'none') {
     var om = Array.from(ms.options).find(function (op) { return op.value && _evMat(op.value) === x.k; });
-    if (om && ms.value !== om.value) { ms.value = om.value; matiereActiveNotes = om.value; document.getElementById('notesSousTitre').textContent = om.value + ' · ' + o.value; }
+    if (om) { ms.value = om.value; matiereActiveNotes = om.value; document.getElementById('notesSousTitre').textContent = om.value + ' · ' + o.value; }
   }
-  await majSelecteurDevoirs(o.value, matiereActiveNotes, document.getElementById('notesTrimestre').value);
-  var sn = document.getElementById('notesNumero');
-  if (sn && Array.from(sn.options).some(function (op) { return op.value === String(slot + 1); })) { sn.value = String(slot + 1); await onChangeDevoirNotes(); }
-  var noms = (x.parEval || {})[slot] || [];
-  showToast('✏️ ' + x.lib + ' — ' + x.mat + ' — ' + _libEval(slot + 1) + (noms.length ? ' : ' + noms.length + ' élève(s) à compléter' : ''), 'success');
-  var z = document.getElementById('notesListe'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  var tr = document.getElementById('notesTrimestre');
+  if (tr && Array.from(tr.options).some(function (op) { return op.value === 'NOTES_T1'; })) tr.value = 'NOTES_T1';
+  await ouvrirCarnet();
+  var z = document.getElementById('carnetZone'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  var nb = x.incompl.length + (x.sans.length < x.total ? x.sans.length : 0);
+  showToast('✏️ ' + x.lib + ' — ' + x.mat + (nb ? ' : complétez les cases vides de ' + nb + ' élève(s)' : ''), 'success');
 }
 // (non utilisé depuis le 06/12/2026) ouvre l'écran Moyennes sur la classe
 function _mmcOuvrir(lib) {
