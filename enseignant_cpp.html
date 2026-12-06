@@ -5519,6 +5519,7 @@ function _dblCarte() {
     + DOUBLONS.map((g, i) => '<div style="font-size:12px;margin:2px 0">• <b>' + esc(g.classe) + '</b> · ' + esc(g.matiere) + ' — ' + g.eleves.length + ' élève(s)</div>').join('')
     + '<button class="btn btn-primary" style="width:100%;margin-top:10px;background:#C62828" onclick="_dblOuvrir()">Vérifier maintenant</button></div>';
 }
+function _dblLibSM(x) { return ({ 'COMP FRANCAISE': 'Composition française', 'ORTH GRAMMAIRE': 'Orthographe-grammaire', 'EX ORALE': 'Expression orale' })[x] || x; }
 function _dblDiffere(e, q) {
   const v = e.lignes.map(l => l.notes[q]).filter(x => x !== '' && x !== null && x !== undefined).map(String);
   return v.length > 1 && v.some(x => x !== v[0]);
@@ -5541,14 +5542,16 @@ function _dblOuvrir() {
           + l.notes.map((v, q) => '<td style="padding:3px;text-align:center;' + (_dblDiffere(e, q) && v !== '' ? 'background:#FFE0B2;font-weight:700' : '') + '">' + (v === '' || v === null ? '·' : esc(v)) + '</td>').join('')
           + (k ? '' : '<td rowspan="' + e.lignes.length + '" style="padding:3px;vertical-align:middle"><select id="dblExc_' + i + '_' + j + '" style="font-size:10.5px;max-width:120px"><option value="">comme la classe</option>'
             + g.libelles.map((x, t) => e.lignes.some(l2 => l2.libelle === x) ? '<option value="' + t + '">garder « ' + esc(x) + ' »</option>' : '').join('')
-            + '<option value="A">évaluations différentes</option></select></td>')
+            + '<option value="A">évaluations différentes</option>'
+            + (g.sousMat || []).map((x, t) => '<option value="V' + t + '">en ' + esc(_dblLibSM(x)) + '</option>').join('') + '</select></td>')
           + '</tr>';
       });
     });
     h += '</table></div>'
       + '<div style="margin-top:8px;font-size:12px;font-weight:700;color:#1F4E79">Pour toute la classe :</div>'
       + g.libelles.map((x, t) => '<label style="display:block;font-size:12px;margin:5px 0"><input type="radio" name="dblChoix_' + i + '" value="' + t + '"> La ligne <b>« ' + esc(x) + ' »</b> est la bonne (l\'autre est une erreur ou une ancienne saisie)</label>').join('')
-      + '<label style="display:block;font-size:12px;margin:5px 0"><input type="radio" name="dblChoix_' + i + '" value="A"> Ce sont des <b>évaluations différentes</b> : ajouter les notes dans les cases libres</label>'
+      + '<label style="display:block;font-size:12px;margin:5px 0"><input type="radio" name="dblChoix_' + i + '" value="A"> Ce sont des <b>évaluations différentes</b> de ' + esc(_dblLibSM(g.matiere)) + ' : ajouter les notes dans les cases libres</label>'
+      + (g.sousMat || []).map((x, t) => '<label style="display:block;font-size:12px;margin:5px 0"><input type="radio" name="dblChoix_' + i + '" value="V' + t + '"> Ces notes sont d\'une <b>autre sous-matière</b> : les mettre en <b>' + esc(_dblLibSM(x)) + '</b></label>').join('')
       + '<button class="btn btn-primary" id="dblBtn_' + i + '" style="width:100%;margin-top:8px" onclick="_dblValider(' + i + ')">✅ Valider ' + esc(g.classe) + ' · ' + esc(g.matiere) + '</button></div>';
   });
   h += '<button class="btn" style="width:100%;margin-top:4px" onclick="_dblCarte()">Fermer</button></div>';
@@ -5559,10 +5562,10 @@ async function _dblValider(i) {
   const g = DOUBLONS[i]; if (!g) return;
   const r = document.querySelector('input[name="dblChoix_' + i + '"]:checked');
   if (!r) { showToast('Choisissez d\'abord la bonne ligne pour ' + g.classe, 'error'); return; }
-  const val = v => v === 'A' ? '__AJOUT__' : g.libelles[+v];
+  const val = v => v === 'A' ? '__AJOUT__' : (String(v).charAt(0) === 'V' ? '__VERS__:' + (g.sousMat || [])[+String(v).slice(1)] : g.libelles[+v]);
   const exceptions = {};
   g.eleves.forEach((e, j) => { const s = document.getElementById('dblExc_' + i + '_' + j); if (s && s.value !== '') exceptions[e.matricule] = val(s.value); });
-  const texte = r.value === 'A' ? 'ajouter les notes dans les cases libres' : 'garder la ligne « ' + g.libelles[+r.value] + ' »';
+  const texte = r.value === 'A' ? 'ajouter les notes dans les cases libres' : (r.value.charAt(0) === 'V' ? 'mettre les notes de l\'autre ligne en ' + _dblLibSM((g.sousMat || [])[+r.value.slice(1)]) : 'garder la ligne « ' + g.libelles[+r.value] + ' »');
   if (!confirm(g.classe + ' · ' + g.matiere + ' :\n' + texte + ' pour ' + g.eleves.length + ' élève(s)' + (Object.keys(exceptions).length ? ' (' + Object.keys(exceptions).length + ' exception(s))' : '') + '.\nLa moyenne sera recalculée et publiée. Confirmer ?')) return;
   const b = document.getElementById('dblBtn_' + i); if (b) { b.disabled = true; b.textContent = '⏳ Enregistrement…'; }
   showLoader('Enregistrement de votre choix...');
