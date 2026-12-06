@@ -20419,7 +20419,7 @@ function mxAbsentsExcel() {
 async function _mxDonneesEcole(ec) {
   if (MX.cache[ec]) return MX.cache[ec];
   var id = SHEETS_IDS_2026_2027[ec];
-  var res = await Promise.all([_mxLire(id, 'NOTES_T1_MOYENNES!A2:G').catch(function () { return []; }), _mxLire(id, 'NOTES_T1!A2:K').catch(function () { return []; }), _mxLire(id, 'SYNTHESE!A2:C6000').catch(function () { return []; }),
+  var res = await Promise.all([_mxLire(id, 'NOTES_T1_MOYENNES!A2:G').catch(function () { return []; }), _mxLire(id, 'NOTES_T1!A2:L').catch(function () { return []; }), _mxLire(id, 'SYNTHESE!A2:C6000').catch(function () { return []; }),
     _mxLire(id, 'EDT_PAR_PROF!A1:G3000').catch(function () { return []; })]);   // 04/12/2026 — EDT : toutes les matières de la classe et leurs professeurs
   return (MX.cache[ec] = { moy: res[0], notes: res[1], syn: res[2], edt: res[3] });
 }
@@ -20453,7 +20453,21 @@ function _mxPreparer(cl, d, ec, et) {
   var publie = {}, calcule = {}, idx = {};
   eleves.forEach(function (e) { idx[e.matricule] = 1; });
   d.moy.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[6] || ''); var m = String(r[0] || '').trim().toUpperCase(); if (k && idx[m] && r[3] !== '' && r[3] != null) (publie[m] = publie[m] || {})[k] = { v: r[3], par: r[4] }; });
-  d.notes.forEach(function (r) { if (!dans(r[2])) return; var k = ajoute(r[3] || ''); var m = String(r[0] || '').trim().toUpperCase(); var x = parseFloat(String(r[10]).replace(',', '.')); if (k && idx[m] && !isNaN(x)) (calcule[m] = calcule[m] || {})[k] = x; });
+  // 06/12/2026 — en plus : nombre de notes (D1…I3) par élève, moyennes en double, libellé saisi et professeur (colonne L) par matière,
+  // pour que le Directeur puisse publier à la place d'un professeur qui a oublié
+  var nbN = {}, dblN = {}, brut = {}, profN = {};
+  d.notes.forEach(function (r) {
+    if (!dans(r[2])) return; var k = ajoute(r[3] || ''); var m = String(r[0] || '').trim().toUpperCase(); if (!k || !idx[m]) return;
+    var x = parseFloat(String(r[10]).replace(',', '.'));
+    var n = r.slice(4, 10).filter(function (y) { return y !== '' && y != null && !isNaN(parseFloat(String(y).replace(',', '.'))); }).length;
+    var q = (nbN[m] = nbN[m] || {}); q[k] = Math.max(q[k] || 0, n);
+    if (!isNaN(x)) {
+      var c0 = (calcule[m] || {})[k]; if (c0 != null && Math.round(c0 * 100) !== Math.round(x * 100)) (dblN[m] = dblN[m] || {})[k] = 1;
+      (calcule[m] = calcule[m] || {})[k] = x;
+    }
+    var b = (brut[k] = brut[k] || {}), lib = String(r[3] || '').trim(); b[lib] = (b[lib] || 0) + 1;
+    var pr = String(r[11] || '').trim(); if (pr) { var pp = (profN[k] = profN[k] || {}); pp[pr] = (pp[pr] || 0) + 1; }
+  });
   // 04/12/2026 — TOUTES les matières de la classe (grille officielle + emploi du temps), même sans aucune moyenne,
   // avec le nom du professeur : on voit tout de suite quels professeurs n'ont pas encore renseigné leurs moyennes.
   var cleCoef = _mxCleCoef(cl, niv), college = /^[3-6]EME$/.test(niv), grille = MX_COEFS[cleCoef] || {};
@@ -20489,7 +20503,7 @@ function _mxPreparer(cl, d, ec, et) {
     if (a === 'CONDUITE' || b === 'CONDUITE') return a === 'CONDUITE' ? 1 : -1;
     return mats[a].nom.localeCompare(mats[b].nom, 'fr');
   });
-  return { classe: cl, etab: et, niv: niv, cleCoef: cleCoef, hors: hors, eleves: eleves, mats: ordre.map(function (k) { return mats[k]; }), publie: publie, calcule: calcule };
+  return { classe: cl, etab: et, niv: niv, cleCoef: cleCoef, hors: hors, eleves: eleves, mats: ordre.map(function (k) { return mats[k]; }), publie: publie, calcule: calcule, nbN: nbN, dblN: dblN, brut: brut, profN: profN };
 }
 async function mxCharger() {
   var zone = document.getElementById('mxZone'), cl = (document.getElementById('mxClasse') || {}).value;
@@ -20693,11 +20707,17 @@ function _mxDessiner() {
 function _mxRelances(C) {
   if (!C.eleves.length || !C.mats.length) return '';
   var aucune = [], partiel = [], nonPubl = [];
-  C.mats.forEach(function (m) {
+  C.mats.forEach(function (m, j) {
     var manq = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && (C.calcule[e.matricule] || {})[m.cle] == null; }).length;
     var nonPub = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]); }).length - manq;
     var t = '<b>' + _ebEsc(m.nom) + '</b> — ' + _ebEsc((m.profs || []).join(' / ') || 'professeur non trouvé dans l\'EDT');
-    if (nonPub) nonPubl.push(t + ' (' + nonPub + ' élève(s))');   // 06/12/2026
+    if (nonPub) {   // 06/12/2026 — le Directeur (la Directrice à CPP Les Princes) publie à la place du professeur qui a oublié
+      var A = _mxAPublier(C, m);
+      nonPubl.push(t + ' (' + nonPub + ' élève(s))'
+        + (A.ok.length ? ' <button onclick="mxPublierMat(' + j + ')" style="margin:3px 0 3px 4px;padding:4px 9px;background:#2E7D32;color:#fff;border:none;border-radius:6px;font-size:0.95em;font-weight:700;cursor:pointer">📤 Publier ' + A.ok.length + ' moyenne(s) à sa place</button>' : '')
+        + (A.inc.length ? '<br>&nbsp;&nbsp;⛔ ' + A.inc.length + ' élève(s) avec moins de ' + A.mx + ' notes : restent NC (le professeur doit compléter)' : '')
+        + (A.dbl.length ? '<br>&nbsp;&nbsp;⚠️ ' + A.dbl.length + ' élève(s) avec des notes en double : le professeur doit choisir la bonne matière' : ''));
+    }
     if (!manq) return;
     if (manq === C.eleves.length) aucune.push(t); else partiel.push(t + ' (' + manq + ' élève(s))');
   });
@@ -20706,8 +20726,45 @@ function _mxRelances(C) {
     + '<b>📢 Professeurs à relancer</b>'
     + (aucune.length ? '<div style="margin-top:4px">❌ <b>Aucune moyenne</b> :<br>' + aucune.join('<br>') + '</div>' : '')
     + (partiel.length ? '<div style="margin-top:4px">⚠️ <b>Moyennes incomplètes</b> :<br>' + partiel.join('<br>') + '</div>' : '')
-    + (nonPubl.length ? '<div style="margin-top:4px">⏳ <b>Calculées mais NON PUBLIÉES</b> (le bulletin affiche NC) — le professeur doit faire Moyennes → Recalculer → Publier :<br>' + nonPubl.join('<br>') + '</div>' : '')
+    + (nonPubl.length ? '<div style="margin-top:4px">⏳ <b>Calculées mais NON PUBLIÉES</b> (le bulletin affiche NC) — si le professeur a oublié de publier, publiez à sa place (seuls les élèves qui ont toutes leurs notes) :<br>' + nonPubl.join('<br>') + '</div>' : '')
     + '</div>';
+}
+// 06/12/2026 — moyennes calculées non publiées d'une matière : publiables (toutes les notes), incomplètes, en double
+function _mxAPublier(C, m) {
+  var R = { ok: [], inc: [], dbl: [], mx: 0 };
+  if (C.hors || m.cle === 'CONDUITE') return R;   // conduite : donnée par les éducateurs
+  C.eleves.forEach(function (e) { var n = ((C.nbN || {})[e.matricule] || {})[m.cle] || 0; if (n > R.mx) R.mx = n; });
+  C.eleves.forEach(function (e) {
+    if ((C.publie[e.matricule] || {})[m.cle]) return;
+    var c = (C.calcule[e.matricule] || {})[m.cle]; if (c == null) return;
+    if (((C.dblN || {})[e.matricule] || {})[m.cle]) { R.dbl.push(e); return; }
+    if ((((C.nbN || {})[e.matricule] || {})[m.cle] || 0) < R.mx) { R.inc.push(e); return; }
+    R.ok.push({ e: e, v: Math.round(c * 100) / 100 });
+  });
+  return R;
+}
+function _mxMajo(o) { var k = Object.keys(o || {}); k.sort(function (a, b) { return o[b] - o[a]; }); return k[0] || ''; }
+async function mxPublierMat(j) {
+  var C = window._MXC, m = C && C.mats[j]; if (!m) return;
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
+  var A = _mxAPublier(C, m); if (!A.ok.length) { showToast('Rien à publier', 'warn'); return; }
+  var prof = _mxMajo((C.profN || {})[m.cle]) || (m.profs || [])[0] || '', lib = _mxMajo((C.brut || {})[m.cle]) || m.nom;
+  if (!confirm('Publier ' + A.ok.length + ' moyenne(s) de ' + m.nom + ' en ' + C.classe + ' à la place de ' + (prof || 'l\'enseignant') + ' ?\n\n'
+    + 'Ce sont les moyennes calculées sur SES notes (élèves qui ont toutes leurs notes).'
+    + (A.inc.length ? '\n' + A.inc.length + ' élève(s) aux notes incomplètes restent NC.' : '') + (A.dbl.length ? '\n' + A.dbl.length + ' élève(s) aux notes en double restent NC.' : ''))) return;
+  var grp = {}; A.ok.forEach(function (x) { var cl = x.e.classePSS || C.classe; (grp[cl] = grp[cl] || []).push({ matricule: x.e.matricule, nom: x.e.nom, moyenne: x.v }); });
+  var msg = document.getElementById('mxMsg'), ok = 0, refus = [];
+  if (msg) msg.innerHTML = '⏳ Publication de ' + _ebEsc(m.nom) + '…';
+  for (var cl in grp) {
+    var payload = { type: 'MOYENNES', ecole: C.ecSrc ? ({ 'CPP DABOU': 'DABOU' }[C.ecSrc] || C.ecSrc) : (currentStaff.ecole || ''), trimestre: 'NOTES_T1', classe: cl, matiere: lib,
+                    enseignant: prof,   // au nom du professeur : c'est son nom qui figure sur le bulletin
+                    date: 'DIRECTION ' + c.matricule + ' ' + new Date().toLocaleDateString('fr-FR'), moyennes: grp[cl] };   // traçabilité : publiée par la Direction
+    var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { data: encodeURIComponent(JSON.stringify(payload)) }, 45000);
+    if (r && r.ok) ok += grp[cl].length; else refus.push(cl + ' : ' + ((r && (r.message || r.error)) || 'pas de réponse du serveur'));
+  }
+  if (msg) msg.innerHTML = '<span style="color:#2E7D32;font-weight:700">✅ ' + ok + ' moyenne(s) de ' + _ebEsc(m.nom) + ' publiée(s).</span>' + (refus.length ? '<br><span style="color:#C62828">' + refus.map(_ebEsc).join('<br>') + '</span>' : '');
+  showToast(refus.length ? '⚠️ ' + ok + ' publiée(s), ' + refus.length + ' refus' : '✅ ' + ok + ' moyenne(s) publiée(s)', refus.length ? 'error' : 'success');
+  if (ok) { delete MX.cache[C.ecSrc || currentStaff.ecole]; setTimeout(mxCharger, 1200); }
 }
 function _mxVal(inp) { var t = String(inp.value || '').trim(); if (t === '') t = String(inp.placeholder || ''); var x = parseFloat(t.replace(',', '.')); return isNaN(x) ? null : x; }
 function mxMarque(inp) {
@@ -24756,7 +24813,7 @@ function _cbCalculer(ec, cl, et) {
       var qui = String(r[4]).trim();
       // 06/12/2026 — conduite : nom de l'ÉDUCATEUR qui a donné la note (une correction de la Direction ne remplace pas son nom)
       if (f.k === 'CONDUITE') { if (/^EDUCATEUR\s+/i.test(qui)) prof.CONDUITE = qui.replace(/^EDUCATEUR\s+/i, ''); else if (!prof.CONDUITE && !/^DIRECTION/i.test(qui)) prof.CONDUITE = qui; }
-      else prof[f.k] = qui;
+      else if (!/^DIRECTION/i.test(qui) || !prof[f.k]) prof[f.k] = qui;   // 06/12/2026 — le nom du professeur reste sur le bulletin
     }
     if (e && v !== null) e.p[f.k] = v;
   });
