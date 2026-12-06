@@ -20320,9 +20320,11 @@ function _mxNiv(c) {
   if (/^(2NDE|2ND|SECONDE)/.test(t)) return '2NDE';
   if (/^(1ERE|1RE|PREMIERE)/.test(t)) return '1ERE';
   if (/^(TLE|TERM)/.test(t)) return 'TLE';
+  var bt = /^([123])\s*A\b/.exec(t);   // 05/12/2026 — CPP PRO : classes de BT « 1A BT … », « 2A BT … », « 3A BT … »
+  if (bt) return bt[1] + 'A';
   return '';
 }
-var MX_NIV = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'];
+var MX_NIV = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE', '1A', '2A', '3A'];
 async function _mxLire(sheetsId, plage) {
   var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sheetsId + '/values/' + encodeURIComponent(plage) + '?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE';
   var r = await pssFetch(url);
@@ -20382,7 +20384,7 @@ async function mxOuvrir(force) {
     if (et === 'PSS' || et === 'AUTRES') { var zA = document.getElementById('mxAbsZone'); if (zA) zA.innerHTML = ''; } else _mxAbsents(hors, et);
     if (garde && classes[garde]) { sel.value = garde; mxCharger(); }
     else zone.innerHTML = liste.length ? '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Choisissez une classe de ' + _ebEsc(_mxLibEtab(et)) + '.</p>'
-      : '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">Aucune classe : la liste de conformité n\'est pas encore dans la base (onglet CONFORMITE_MENA) — lancez BT1_CONFORMITE_DANS_BASE.</p>';
+      : '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">' + (et === 'PSS' ? 'Aucune classe trouvée dans la SYNTHESE de ' + _ebEsc(ec) + '.' : 'Aucune classe : la liste de conformité n\'est pas encore dans la base (onglet CONFORMITE_MENA) — lancez BT1_CONFORMITE_DANS_BASE.') + '</p>';
   } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
 }
 // Bas de page : élèves présents sur l'inscription en ligne (liste d'affectation MENA) et absents de PSS, par niveau
@@ -24458,7 +24460,8 @@ function bulmHtml(b, c) {
   });
   var th = 'background:' + bleu + ';color:#fff;font-size:8pt;font-weight:bold;padding:3px;border:' + bd + ';';
   var x = function (on) { return on ? '[X]' : '[ ]'; };
-  var dist = String(b.distinction || '').toUpperCase();
+  var prov = !!(b.manq && b.manq.length);   // 06/12/2026 — bulletin incomplet (matière(s) non publiée(s)) : PROVISOIRE, sans moyenne ni rang
+  var dist = prov ? '' : String(b.distinction || '').toUpperCase();
   var lab = 'font-weight:bold;color:' + bleu + ';font-size:9pt;';
   var val = 'font-size:9pt;';
 
@@ -24475,6 +24478,7 @@ function bulmHtml(b, c) {
     + '<br><b>Republique de Cote d\'Ivoire</b><br>Union - Discipline - Travail</td></tr></table>'
     + '<div style="border-top:2px solid ' + bleu + ';margin:4px 0 6px"></div>'
     + '<div style="text-align:center;font-size:14pt;font-weight:bold;margin:4px 0 8px">BULLETIN DE NOTES ' + bulmEsc(c.trimestre) + '  -  ' + bulmEsc(c.annee) + '</div>'
+    + (prov ? '<div style="border:2px solid #C62828;color:#C62828;text-align:center;font-weight:bold;font-size:10pt;padding:4px;margin:0 0 6px">BULLETIN PROVISOIRE — ' + b.manq.length + ' matière(s) non publiée(s) : ' + bulmEsc(b.manq.join(', ')) + '</div>' : '')
     // ── identité
     + '<table style="width:100%;border-collapse:collapse"><tr><td style="border:' + bd + ';padding:6px;vertical-align:top">'
     + '<table style="width:100%;border-collapse:collapse">'
@@ -24490,8 +24494,8 @@ function bulmHtml(b, c) {
     + lignes
     + '<tr><td style="' + td + 'font-weight:bold">TOTAUX</td><td style="' + td + '"></td><td style="' + td + 'text-align:center;font-weight:bold">' + totC + '</td><td style="' + td + 'text-align:center;font-weight:bold">' + bulmF2(totP) + '</td><td style="' + td + '"></td><td style="' + td + '"></td><td style="' + td + '"></td></tr>'
     + '<tr style="background:' + bleu + ';color:#fff"><td style="padding:4px;font-weight:bold;font-size:9.5pt">Moyenne Trimestrielle</td>'
-    + '<td style="padding:4px;text-align:center;font-weight:bold;font-size:11pt;color:#FFC107">' + bulmF2(b.mg) + '</td><td style="padding:4px;text-align:center;font-size:9pt">/20</td>'
-    + '<td style="padding:4px;text-align:center;font-weight:bold;font-size:9.5pt">Rang</td><td style="padding:4px;text-align:center;font-weight:bold;font-size:10pt;color:#FFC107">' + bulmRang(b.rang, true) + '</td>'
+    + '<td style="padding:4px;text-align:center;font-weight:bold;font-size:' + (prov ? '8.5pt' : '11pt') + ';color:#FFC107">' + (prov ? 'en attente' : bulmF2(b.mg)) + '</td><td style="padding:4px;text-align:center;font-size:9pt">/20</td>'
+    + '<td style="padding:4px;text-align:center;font-weight:bold;font-size:9.5pt">Rang</td><td style="padding:4px;text-align:center;font-weight:bold;font-size:10pt;color:#FFC107">' + (prov ? '—' : bulmRang(b.rang, true)) + '</td>'
     + '<td style="padding:4px;text-align:center;font-size:9pt">sur <b style="color:#FFC107;font-size:10pt">' + bulmEsc(b.effectif) + '</b></td><td style="padding:4px;text-align:center;font-weight:bold;font-size:9.5pt">Eleves</td></tr>'
     + '</table>'
     // ── statistiques / distinctions / sanctions
@@ -24505,7 +24509,7 @@ function bulmHtml(b, c) {
     + '<table style="width:100%;border-collapse:collapse;margin-top:8px"><tr>'
     + '<td style="width:40%;border:' + bd + ';vertical-align:top;padding:0">'
     + '<div style="background:#EEF3F9;font-weight:bold;font-size:8.5pt;padding:3px;border-bottom:' + bd + '">APPRECIATION DU CONSEIL</div>'
-    + '<div style="text-align:center;font-size:13pt;font-weight:bold;color:' + bleu + ';padding:14px 4px 18px">' + bulmEsc(b.appConseil || bulmConseil(b.mg)) + '</div>'
+    + '<div style="text-align:center;font-size:13pt;font-weight:bold;color:' + bleu + ';padding:14px 4px 18px">' + (prov ? '<span style="font-size:10pt;color:#C62828">En attente des moyennes</span>' : bulmEsc(b.appConseil || bulmConseil(b.mg))) + '</div>'
     + '<div style="text-align:center;font-size:8.5pt;font-weight:bold;color:' + bleu + ';padding-bottom:8px">' + (b.pp ? 'PP : ' + bulmEsc(b.pp) : '') + '</div></td>'
     + '<td style="width:22%;text-align:center;vertical-align:middle"><div style="display:inline-block;border:1.5px dashed ' + bleu + ';border-radius:50%;width:80px;height:80px;line-height:14px;padding-top:28px;box-sizing:border-box;font-size:7.5pt;color:' + bleu + '"><b>CACHET</b><br><span style="color:#888">DIRECTRICE</span></div></td>'
     + '<td style="width:38%;border:' + bd + ';vertical-align:top;padding:0">'
@@ -24758,7 +24762,9 @@ function _cbCalculer(ec, cl, et) {
     t.forEach(function (e, q) { e.det[j].rang = (q > 0 && e.det[j].moy === t[q - 1].det[j].moy) ? t[q - 1].det[j].rang : q + 1; });
     m.pub = t.length;
   });
-  var cl2 = eleves.filter(function (e) { return e.mg !== null; }).sort(function (a, b) { return b.mg - a.mg; });
+  // 06/12/2026 — décision du Fondateur : rang et statistiques de la classe calculés sur les bulletins COMPLETS seulement
+  // (une moyenne faite sur 2 matières publiées sur 9 ne doit ni classer l'élève ni fausser la moyenne de la classe)
+  var cl2 = eleves.filter(function (e) { return e.mg !== null && !e.man.length; }).sort(function (a, b) { return b.mg - a.mg; });
   cl2.forEach(function (e, q) { e.rang = (q > 0 && e.mg === cl2[q - 1].mg) ? cl2[q - 1].rang : q + 1; });
   var mgs = cl2.map(function (e) { return e.mg; });
   var st = { eff: eleves.length, moyC: mgs.length ? Math.round(mgs.reduce(function (a, b) { return a + b; }, 0) / mgs.length * 100) / 100 : null,
@@ -24873,7 +24879,7 @@ function _cbTableauClasses(pfx, N) {
 }
 
 function _cbBulletin(C, e) {
-  return { nom: e.nom, mat: e.mat, classe: C.cl, effectif: C.st.eff, det: e.det, mg: e.mg, rang: e.rang, moyMax: C.st.max, moyMin: C.st.min,
+  return { nom: e.nom, mat: e.mat, classe: C.cl, effectif: C.st.eff, det: e.det, mg: e.mg, rang: e.rang, moyMax: C.st.max, moyMin: C.st.min, manq: (e.man || []).slice(),
     moyC: C.st.moyC, absences: e.abs, distinction: _cbVal(e, 'dist') + ' ' + _cbVal(e, 'sanc'), appConseil: _cbVal(e, 'app'), pp: C.pp,
     sexe: e.id.sexe || '', naissance: e.id.naissance || '', lieu: e.id.lieu || '', nat: e.id.nat || '', statut: e.id.statut || '', redoublant: e.id.redoublant || '' };
 }
@@ -24943,8 +24949,10 @@ async function cbConseilEtat(pfx, k, op) {
 async function cbPublier(pfx, k) {
   var N = CB.cls[pfx], C = N && N.classes[k]; if (!C || !C.valide || C.lecture) return;
   var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
-  var liste = C.tous || C.eleves, inc = liste.filter(function (e) { return e.man.length; }).length;
-  if (!confirm('Publier ' + liste.length + ' bulletin(s) de ' + C.cl + ' en PDF dans Drive ?' + (inc ? '\n⚠️ ' + inc + ' bulletin(s) incomplet(s) seront publiés tels quels.' : '') + '\nUne republication remplace les anciens PDF.')) return;
+  // 06/12/2026 — décision du Fondateur : un bulletin INCOMPLET (matière non publiée) n'est jamais mis en ligne
+  var tousCl = C.tous || C.eleves, liste = tousCl.filter(function (e) { return !e.man.length; }), inc = tousCl.length - liste.length;
+  if (!liste.length) { showToast('⛔ Aucun bulletin complet en ' + C.cl + ' : les enseignants doivent d\'abord publier leurs moyennes', 'warn'); return; }
+  if (!confirm('Publier ' + liste.length + ' bulletin(s) COMPLET(S) de ' + C.cl + ' en PDF dans Drive ?' + (inc ? '\n⛔ ' + inc + ' bulletin(s) incomplet(s) ne seront PAS publiés (matière non publiée par l\'enseignant).' : '') + '\nUne republication remplace les anciens PDF.')) return;
   var zone = document.getElementById('cbPub_' + pfx + '_' + k), faits = 0, err = [], dossier = '';
   var base = { trimestre: '1er TRIMESTRE', annee: '2026-2027', dateFait: '14/12/2026', logo: '__LOGO__', emb: '__EMBLEME__' };
   for (var i = 0; i < liste.length; i += 5) {
