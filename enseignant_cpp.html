@@ -5350,12 +5350,12 @@ function _ppsnMessage(i) {
 function _ppsnRendre() {
   var z = document.getElementById('ppSansNotesZone'); if (!z) return;
   var R = PPSN.data;
-  if (R && !R.totalManq && !(R.conduite && R.conduite.length)) { z.innerHTML = ''; return; }   // rien ne manque et pas encore de conduite : rien n'est affiché
+  if (R && !R.totalManq) { z.innerHTML = ''; return; }   // rien ne manque : rien n'est affiché   // rien ne manque et pas encore de conduite : rien n'est affiché
   var conseil = /^(2NDE|1ERE|TLE)/.test(PPSN.classe) ? '09/12/2026' : '12/12/2026';
   var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
     + '<div onclick="var b=this.nextElementSibling;b.style.display=b.style.display===\'none\'?\'block\':\'none\'" style="background:#1F4E79;color:#fff;padding:12px 14px;cursor:pointer">'
     + '<b>🎓 Ma classe ' + _ppsnEsc(R ? R.lib : PPSN.libClasse) + ' (PP) — moyennes manquantes et conduite</b>'
-    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' moyenne(s) manquante(s)' : '✅ aucune moyenne manquante') + (R.conduite && R.conduite.length ? ' · ' + R.conduite.length + ' note(s) de conduite' : '') + ' · à jour à ' + PPSN.maj + '</div>' : '')
+    + (R ? '<div style="font-size:12px;opacity:.9;margin-top:2px">' + (R.totalManq ? R.totalManq + ' moyenne(s) manquante(s)' : '✅ aucune moyenne manquante') + '' + ' · à jour à ' + PPSN.maj + '</div>' : '')
     + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Professeur principal : rencontrez les professeurs ci-dessous (et l’éducateur pour la conduite) et signalez-leur les élèves qui n’ont pas encore de moyenne dans leur matière. Ils doivent les compléter avant le ' + PPSN_DATE_LIMITE + ', avant le conseil de classe du ' + conseil + '.</div></div>'
     + '<div style="padding:10px 12px">'
     + '<button onclick="chargerPpSansNotes()" style="width:100%;padding:9px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:8px;font-weight:700;margin-bottom:10px;cursor:pointer">🔄 Actualiser</button>';
@@ -5368,20 +5368,7 @@ function _ppsnRendre() {
       else m.manq.forEach(function (e, n) { h += '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + '</td></tr>'; });
       h += '</table>';
     });
-    // 04/12/2026 — conduite des élèves (note de l'éducateur) : le PP veille sur les élèves dont la conduite est faible
-    // 06/12/2026 — seuls les élèves à surveiller (moins de 12) sont listés ; les autres sont seulement comptés
-    if (R.conduite && R.conduite.length) {
-      var aSurv = R.conduite.filter(function (x) { return x.v < 12; });
-      var bons = R.conduite.length - aSurv.length;
-      h += '<table style="border-collapse:collapse;width:100%;margin-bottom:10px"><tr><th ' + th.replace('#1F4E79', '#4527A0') + ' colspan="3">🎖️ Conduite — élèves à surveiller (note de l’éducateur' + (R.educateurs && R.educateurs.length ? ' ' + _ppsnEsc(R.educateurs.join(' / ')) : '') + ', moins de 12/16)'
-        + (aSurv.length ? ' — ⚠️ ' + aSurv.length + ' élève(s)' : '') + '</th></tr>'
-        + (aSurv.length ? aSurv.map(function (x, n) {
-          var coul = x.v < 10 ? '#B3261E' : '#E65100', app = x.v >= 10 ? 'Passable' : 'Mauvaise';
-          return '<tr><td ' + td + '>' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(x.nom) + '</td><td ' + td.replace('vertical-align:top', 'vertical-align:top;text-align:right;white-space:nowrap') + '><b style="color:' + coul + '">' + String(x.v).replace('.', ',') + '</b> <span style="color:#777">' + app + '</span></td></tr>';
-        }).join('') : '<tr><td ' + td + ' colspan="3"><span style="color:#2E7D32">✅ Aucun élève à surveiller</span></td></tr>')
-        + (bons ? '<tr><td ' + td + ' colspan="3"><span style="color:#2E7D32">✅ ' + bons + ' autre(s) élève(s) : conduite bonne (12 ou plus)</span></td></tr>' : '')
-        + '</table>';
-    }
+    // 06/12/2026 — liste « élèves à surveiller » (conduite) retirée de l'espace enseignant : elle alourdissait l'écran
   }
   z.innerHTML = h + '</div></div>';
 }
@@ -5458,15 +5445,19 @@ function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 
     (eleves[cle] = eleves[cle] || []).push(e); deQui[e.mat] = cle; libCl[cle] = String(r[0]).trim();
   });
   // 3) moyennes publiées (NOTES_T1_MOYENNES) et calculées (NOTES_T1, colonne K)
-  var pub = {}, calc = {};
+  var pub = {}, pubV = {}, calc = {}, nbNotes = {}, libBrut = {};
   var hM = D.moy[0] || [], iMm = idx(hM, 'MATRICULE'), iMo = idx(hM, 'MOYENNE'), iMa = idx(hM, 'MATIERE');
   D.moy.slice(1).forEach(function (r) {
     var m = up(r[iMm]); if (!deQui[m] || /^\s*ARCHIVE/i.test(String(r[iMa] || ''))) return;
-    if (nb(r[iMo])) pub[m + '|' + _evMat(r[iMa])] = 1;
+    if (nb(r[iMo])) { pub[m + '|' + _evMat(r[iMa])] = 1; pubV[m + '|' + _evMat(r[iMa])] = parseFloat(String(r[iMo]).replace(',', '.')); }
   });
   D.notes.forEach(function (r) {
     var m = up(r[0]); if (!deQui[m] || /^\s*ARCHIVE/i.test(String(r[3] || ''))) return;
-    if (nb(r[10])) calc[m + '|' + _evMat(r[3])] = parseFloat(String(r[10]).replace(',', '.'));
+    var km = m + '|' + _evMat(r[3]);
+    var kl = _evCle(r[2]) + '|' + _evMat(r[3]); if (!libBrut[kl]) libBrut[kl] = String(r[3] || '').trim();   // libellé de la matière tel que saisi
+    var nbN = r.slice(4, 10).filter(function (x) { return nb(x); }).length;   // 06/12/2026 — nombre de notes (D1…I3)
+    nbNotes[km] = Math.max(nbNotes[km] || 0, nbN);
+    if (nb(r[10])) calc[km] = parseFloat(String(r[10]).replace(',', '.'));
   });
   // 4) par classe et matière
   var ORDRE = ['CF', 'OG', 'EO', 'FR', 'PHILO', 'MATH', 'ANG', 'HG', 'SVT', 'PC', 'EDHC', 'ESPAGNOL', 'ALLEMAND', 'ARABE', 'LV2', 'ARTS', 'EPS'];
@@ -5481,13 +5472,24 @@ function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 
         if (pub[e.mat + '|' + k] || calc[e.mat + '|' + k] !== undefined) return true;  // a déjà une note dans cette langue
         return lv2s.length <= 1 && !LV2.some(function (z) { return z !== k && (pub[e.mat + '|' + z] || calc[e.mat + '|' + z] !== undefined); });
       });
-      var sans = [], nonPub = [];
+      // 06/12/2026 — règle du Fondateur : tous les élèves de la classe doivent avoir le même nombre de notes
+      var maxN = concernes.reduce(function (mx, e) { return Math.max(mx, nbNotes[e.mat + '|' + k] || 0); }, 0);
+      var sans = [], nonPub = [], incompl = [];
       concernes.forEach(function (e) {
         if (pub[e.mat + '|' + k]) return;
-        if (calc[e.mat + '|' + k] !== undefined) nonPub.push(e); else sans.push(e);
+        var n = nbNotes[e.mat + '|' + k] || 0;
+        if (calc[e.mat + '|' + k] === undefined && !n) sans.push(e);
+        else if (n < maxN) incompl.push({ mat: e.mat, nom: e.nom, n: n });
+        else nonPub.push(e);
       });
       res.push({ cle: cle, lib: libCl[cle] || cle, k: k, mat: (typeof SND_LIB_EV !== 'undefined' && SND_LIB_EV[k]) || PPSN_LIB[k] || k,
-        total: concernes.length, publiees: concernes.length - sans.length - nonPub.length, sans: sans, nonPub: nonPub });
+        total: concernes.length, publiees: concernes.length - sans.length - nonPub.length - incompl.length, sans: sans, nonPub: nonPub, incompl: incompl, maxN: maxN,
+        matiereBrute: libBrut[cle + '|' + k] || '',
+        // 06/12/2026 — liste complète envoyée au bouton « Publier » : moyenne déjà publiée conservée, moyenne complète publiée, sinon vide
+        tous: concernes.map(function (e) {
+          var km = e.mat + '|' + k, v = pubV[km] !== undefined ? pubV[km] : (nonPub.indexOf(e) >= 0 ? calc[km] : '');
+          return { matricule: e.mat, nom: e.nom, moyenne: v === undefined ? '' : v };
+        }) });
     });
   });
   var niv = function (cle) { var m = /^(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE)/.exec(cle); return m ? ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'].indexOf(m[1]) : 9; };
@@ -5497,14 +5499,14 @@ function _mmcCalculer(D, nomProf, paires) {   // paires = { classe: { matière: 
 function _mmcRendre() {
   var z = document.getElementById('mesMoyZone'); if (!z) return;
   var R = MMC.data; if (!R) return;
-  var aFaire = R.filter(function (x) { return x.sans.length || x.nonPub.length; });
+  var aFaire = R.filter(function (x) { return x.sans.length || x.nonPub.length || x.incompl.length; });
   if (!aFaire.length) { z.innerHTML = ''; return; }   // tout est publié : la carte disparaît
-  var nS = aFaire.reduce(function (s, x) { return s + x.sans.length; }, 0), nP = aFaire.reduce(function (s, x) { return s + x.nonPub.length; }, 0);
+  var nS = aFaire.reduce(function (s, x) { return s + x.sans.length + x.incompl.length; }, 0), nP = aFaire.reduce(function (s, x) { return s + x.nonPub.length; }, 0);
   var td = 'style="border-bottom:1px solid #E3E8EF;padding:4px 6px;font-size:12px;vertical-align:top"';
   var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
     + '<div onclick="MMC.ouvert=!MMC.ouvert;_mmcRendre()" style="background:#B3261E;color:#fff;padding:12px 14px;cursor:pointer">'
     + '<b>⏳ Mes moyennes à compléter — 1er trimestre</b>'
-    + '<div style="font-size:12px;opacity:.95;margin-top:2px">' + (nP ? nP + ' calculée(s) NON publiée(s)' : '') + (nP && nS ? ' · ' : '') + (nS ? nS + ' élève(s) sans moyenne' : '')
+    + '<div style="font-size:12px;opacity:.95;margin-top:2px">' + (nP ? nP + ' calculée(s) NON publiée(s)' : '') + (nP && nS ? ' · ' : '') + (nS ? nS + ' élève(s) aux notes manquantes' : '')
     + ' · ' + aFaire.length + ' classe(s)/matière(s)' + (MMC.maj ? ' · ' + MMC.maj : '') + '</div>'
     + '<div style="font-size:12px;font-weight:600;line-height:1.4;background:#FFE082;color:#4E342E;border-radius:6px;padding:6px 8px;margin-top:6px">📢 Une moyenne non publiée = NC sur le bulletin, et le bulletin de l’élève reste PROVISOIRE (non publié aux parents). Verrouillage des notes : ' + PPSN_DATE_LIMITE + '.</div></div>';
   if (MMC.ouvert) {
@@ -5517,13 +5519,18 @@ function _mmcRendre() {
         // notes en double → le professeur choisit la bonne ligne (carte « Notes enregistrées en double ») ;
         // sinon → publication automatique du soir, rien à faire.
         var dbl = (typeof DOUBLONS !== 'undefined' && DOUBLONS || []).some(function (g) { return _evCle(g.classe) === x.cle && _evMat(g.matiere) === x.k; });
-        h += '<tr><td ' + td + ' colspan="2"><b style="color:#E65100">⏳ ' + x.nonPub.length + ' moyenne(s) calculée(s) mais NON publiée(s)</b>'
+        h += '<tr><td ' + td + ' colspan="2"><b style="color:#E65100">⏳ ' + x.nonPub.length + ' moyenne(s) pas encore publiée(s)</b>'
           + (x.nonPub.length === x.total ? ' — toute la classe' : ' : ' + x.nonPub.slice(0, 8).map(function (e) { return _ppsnEsc(e.nom); }).join(', ') + (x.nonPub.length > 8 ? '…' : ''))
           + (dbl
             ? '<br><span style="color:#B71C1C;font-weight:700">⚠️ Notes enregistrées en double : indiquez quelle ligne est la bonne.</span>'
               + '<br><button onclick="_mmcVoirDoublons()" style="margin-top:6px;padding:7px 10px;border:none;background:#C62828;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">Vérifier maintenant</button>'
-            : '<br><span style="color:#2E7D32">📤 Elles seront publiées automatiquement ce soir (vers 21 h) : rien à faire.</span>')
+            : '<br><span style="color:#1F4E79;font-weight:600">📤 Toutes les notes sont saisies : publiez ces moyennes.</span>'
+              + (x.matiereBrute ? '<br><button onclick="_mmcPublier(' + R.indexOf(x) + ')" style="margin-top:6px;padding:7px 12px;border:none;background:#1F4E79;color:#fff;border-radius:7px;font-weight:700;cursor:pointer">📤 Publier ' + x.nonPub.length + ' moyenne(s)</button>' : ''))
           + '</td></tr>';
+      }
+      if (x.incompl.length) {
+        h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">⛔ ' + x.incompl.length + ' élève(s) sans toutes leurs notes</b> — la classe a ' + x.maxN + ' note(s) ; leur moyenne ne sera pas publiée tant qu’il manque une note (devoir ou interrogation à rattraper).</td></tr>';
+        x.incompl.forEach(function (e, n) { h += '<tr><td ' + td + ' style="width:26px">' + (n + 1) + '</td><td ' + td + '>' + _ppsnEsc(e.nom) + ' <span style="color:#777">(' + e.n + ' note(s) sur ' + x.maxN + ')</span></td></tr>'; });
       }
       if (x.sans.length) {
         h += '<tr><td ' + td + ' colspan="2"><b style="color:#B3261E">❌ ' + x.sans.length + ' élève(s) sans aucune moyenne</b>' + (x.sans.length === x.total ? ' — toute la classe' : '') + '</td></tr>';
@@ -5534,6 +5541,27 @@ function _mmcRendre() {
     h += '</div>';
   }
   z.innerHTML = h + '</div>';
+}
+// 06/12/2026 — publie en un clic les moyennes complètes (calculées par PSS sur toutes les notes) d'une classe et d'une matière.
+// Les moyennes déjà publiées sont renvoyées telles quelles ; les élèves aux notes incomplètes restent vides (NC).
+async function _mmcPublier(i) {
+  var x = MMC.data && MMC.data[i]; if (!x || !x.nonPub.length || !x.matiereBrute) return;
+  if (!confirm('Publier ' + x.nonPub.length + ' moyenne(s) en ' + x.lib + ' — ' + x.mat + ' ?\n(Moyennes calculées par PSS sur toutes vos notes. Les élèves auxquels il manque une note ne sont pas publiés.)')) return;
+  var tri = (getOnglets(user.ecole)[0] || {}).id || 'NOTES_T1';
+  showLoader('Publication des moyennes...');
+  try {
+    var r = await envoyerDonnees('MOYENNES', {
+      date: formatDate(new Date()), classe: x.lib, matiere: x.matiereBrute,
+      enseignant: user.nom, ecole: user.ecole, trimestre: tri, moyennes: x.tous
+    });
+    hideLoader();
+    if (r && r.ok === false) { showToast('⚠️ ' + (r.error || 'publication refusée'), 'error'); return; }
+    showToast('✅ ' + x.nonPub.length + ' moyenne(s) publiée(s) — ' + x.lib, 'success');
+    setTimeout(chargerMesMoyennes, 2500);
+  } catch (e) {
+    hideLoader();
+    showToast('❌ Pas de connexion : réessayez dans un instant', 'error');
+  }
 }
 // ouvre la carte « Notes enregistrées en double » (choix de la bonne ligne)
 function _mmcVoirDoublons() {
