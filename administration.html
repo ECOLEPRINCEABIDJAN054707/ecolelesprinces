@@ -16345,15 +16345,19 @@ function _bsImprimerTous() {
   var dEmb = function (x) { if (typeof x === 'number') { var d = new Date(Date.UTC(1899, 11, 30) + x * 86400000); return d.toISOString(); } return x || ''; };   // date lue en nombre (UNFORMATTED_VALUE)
   var C = { pre: c(/^PRENOMS/), poste: c(/^POSTE/), cat: c(/^CATEGORIE/), cnps: c(/^N° CNPS/), emb: c(/^DATE EMBAUCHE/), anc: c(/^ANCIENNETE/), base: c(/^SALAIRE DE BASE/),
             pAnc: c(/^PRIME ANCIENNETE/), tr: c(/^INDEMNITE TRANSPORT/), brut: c(/^SALAIRE BRUT/), cnpsS: c(/^CNPS 6/), cmu: c(/^CMU/), its: c(/^ITS BRUT/), ricf: c(/^RICF/), contrat: c(/^TYPE CONTRAT/) };
-  var mois = window._bsMois || '', emission = new Date().toLocaleDateString('fr-FR');
-  var pages = B.lignes.filter(function (l) { return l.net; }).map(function (l) {
+  // 07/12/2026 — plusieurs mois : du mois « Du » au mois « au » (ordre chronologique), tous les salariés pour chaque mois
+  var O = window._bsOpts || [window._bsMois], i1 = O.indexOf(window._bsMoisDu || window._bsMois), i2 = O.indexOf(window._bsMois);
+  if (i1 < 0) i1 = i2; if (i1 > i2) { var t0 = i1; i1 = i2; i2 = t0; }
+  var listeMois = O.slice(i1, i2 + 1), emission = new Date().toLocaleDateString('fr-FR'), pages = [];
+  listeMois.forEach(function (mois) { pages = pages.concat(B.lignes.filter(function (l) { return l.net; }).map(function (l) {
     var r = l.row;
     var d = { ecole: B.ecole, nom: l.nom, prenoms: String(r[C.pre] || '').trim(), poste: l.poste, categorie: r[C.cat] || '', cnpsNumero: String(r[C.cnps] || '').trim(),
               dateEmbauche: dEmb(r[C.emb]), anciennete: n(r[C.anc]), typeContrat: String(r[C.contrat] || '').trim() || 'CDI',
               salaireBase: n(r[C.base]), primeAnciennete: n(r[C.pAnc]), indemniteTransport: n(r[C.tr]), salaireBrut: n(r[C.brut]),
               cnps: n(r[C.cnpsS]), cmu: n(r[C.cmu]), itsBrut: n(r[C.its]), ricf: n(r[C.ricf]), netAPayer: l.net };
     return '<div class="page">' + _bsCorps(d, mois, emission) + '</div>';
-  });
+  })); });
+  var mois = listeMois.length > 1 ? listeMois[0] + ' à ' + listeMois[listeMois.length - 1] : listeMois[0];
   var w = window.open('', '_blank');
   if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bulletins de paie — ' + B.ecole + ' — ' + mois + '</title>' + _bsStyle() + '</head><body>' + pages.join('') + '</body></html>');
@@ -16412,14 +16416,19 @@ async function _chargerBulletinsSalaire(ecole, bodyId) {
       else if (base && base < 75000) alertes.push(l.nom + ' : salaire de base ' + Math.round(base).toLocaleString('fr-FR') + ' F sous le SMIG (75 000 F)');
       else if (brut && Math.abs(brut - ret - l.net) > 1) alertes.push(l.nom + ' : brut − retenues ≠ net à payer');
     });
-    var MOIS_BS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'], opts = [], d0 = new Date(2026, 8, 1), dn = new Date();
+    var MOIS_BS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'], opts = [], d0 = new Date(2026, 5, 1), dn = new Date();   // 07/12/2026 — depuis juin 2026
     for (var dm = new Date(d0); dm <= dn; dm.setMonth(dm.getMonth() + 1)) opts.push(MOIS_BS[dm.getMonth()] + ' ' + dm.getFullYear());
     var defaut = opts.length > 1 ? opts[opts.length - 2] : opts[0];   // par défaut : le dernier mois terminé
     if (!window._bsMois || opts.indexOf(window._bsMois) < 0) window._bsMois = defaut;
+    if (!window._bsMoisDu || opts.indexOf(window._bsMoisDu) < 0) window._bsMoisDu = window._bsMois;
+    window._bsOpts = opts;
     var hTete = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">'
-      + '<label style="font-size:0.85em;font-weight:700">Mois de paie : <select onchange="window._bsMois=this.value" style="padding:5px;border-radius:6px">'
+      + '<label style="font-size:0.85em;font-weight:700">Du : <select onchange="window._bsMoisDu=this.value" style="padding:5px;border-radius:6px">'
+      + opts.map(function (m) { return '<option' + (m === window._bsMoisDu ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>'
+      + '<label style="font-size:0.85em;font-weight:700">au : <select onchange="window._bsMois=this.value" style="padding:5px;border-radius:6px">'
       + opts.map(function (m) { return '<option' + (m === window._bsMois ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>'
-      + '<button onclick="_bsImprimerTous()" style="padding:8px 14px;background:#1a3a6b;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🖨 Imprimer tous les bulletins (' + lignes.filter(function (l) { return l.net; }).length + ')</button></div>'
+      + '<button onclick="_bsImprimerTous()" style="padding:8px 14px;background:#1a3a6b;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🖨 Imprimer tous les bulletins (' + lignes.filter(function (l) { return l.net; }).length + ' par mois)</button></div>'
+      + '<div style="font-size:0.75em;color:var(--gris);margin:-4px 0 8px">Les montants imprimés sont ceux de PERSONNEL_SALAIRES aujourd\'hui. Si un salaire a changé, vérifiez-le pour les mois passés avant d\'imprimer.</div>'
       + (alertes.length ? '<div style="background:#FFF3E0;border-left:4px solid #E65100;padding:8px 10px;border-radius:6px;margin-bottom:10px;font-size:0.82em"><b>⚠️ À régler avant de remettre les bulletins (inspection du travail) :</b><br>' + alertes.map(function (a) { return '• ' + String(a).replace(/</g, '&lt;'); }).join('<br>') + '</div>' : '');
 
     if (!lignes.length) { body.innerHTML = '<p style="text-align:center;padding:20px;color:var(--gris);font-size:0.82em">Aucun permanent trouvé</p>'; return; }
