@@ -15754,7 +15754,7 @@ function _bsStyle() {
     '.pied{display:flex;justify-content:space-between;margin-top:10px;font-size:11px;}' +
     '.signature{text-align:center;width:200px;}' +
     '.signature .ligne-sign{border-top:1px solid #000;margin-top:35px;padding-top:4px;}' +
-    '@media print{@page{size:A4 portrait;margin:10mm;}}' +
+    '@media print{@page{size:A4 portrait;margin:0;}body{padding:10mm !important;}}' +
     '.page{page-break-after:always;}' +
     '</style>';
 }
@@ -16350,7 +16350,7 @@ function _bordAfficher(w, res, ecole) {
 // ============================================================
 var CT_ECOLES = {
   // 07/12/2026 — décision du Fondateur : contrats de Rita Rosane signés par Madame BOTI, Directrice ; date d'embauche des CDI au 21/09/2021
-  'GS RITA ROSANE': { nom: 'GROUPE SCOLAIRE RITA ROSANNE', adresse: 'BP 160 Abidjan 04', tel: '07 04 44 47', taux: 1200, rep: 'Madame BOTI', titre: 'Directrice', embaucheCdi: '21/09/2021' }
+  'GS RITA ROSANE': { nom: 'GROUPE SCOLAIRE RITA ROSANNE', adresse: 'BP 160 Abidjan 04', tel: '07 04 44 47', taux: 1200, rep: 'Madame BOTI', titre: 'Directrice', embaucheCdi: '21/09/2021', signatureCdi: '21 septembre 2022' }
 };
 var CT_CDD = { debut: '01/10/2026', fin: '15/06/2027', annee: '2026-2027' };   // durée des CDD des vacataires
 function _ctLigne(n) { return '<span style="display:inline-block;min-width:' + (n || 220) + 'px;border-bottom:1px dotted #000">&nbsp;</span>'; }
@@ -16369,7 +16369,7 @@ function _ctStyle() {
     'h1{text-align:center;font-size:17px;text-decoration:underline;margin:4px 0 0}.sous{text-align:center;font-size:11px;margin-bottom:12px}' +
     'h2{font-size:13px;text-decoration:underline;margin:12px 0 3px}p{margin:3px 0;text-align:justify}ul{margin:2px 0 2px 18px;padding:0}' +
     '.id td{padding:3px 4px;vertical-align:bottom}.sig{width:100%;margin-top:26px}.sig td{width:50%;text-align:center;font-weight:bold;text-decoration:underline;height:90px;vertical-align:top}' +
-    '.r{text-align:right}@media print{@page{size:A4 portrait;margin:14mm}}</style>';
+    '.r{text-align:right}@media print{@page{size:A4 portrait;margin:0}body{padding:12mm 14mm}}</style>';   // 07/12/2026 — marge 0 : le navigateur n\'imprime plus la date ni l\'adresse en haut et en bas
 }
 function _ctEntete(d, titre, sous) {
   var E = CT_ECOLES[String(d.ecole || '').toUpperCase().trim()] || { nom: d.ecole, adresse: '', tel: '' };
@@ -16391,10 +16391,10 @@ function _ctEntete(d, titre, sous) {
     '<tr><td>N° CNPS :</td><td>' + (d.cnps ? '<b>' + _ctE(d.cnps) + '</b>' : 'en cours d\'immatriculation') + '</td></tr></table>' +
     '<p>ci-après désigné « <b>l\'Employé</b> »,</p><p class="r">d\'autre part,</p><p><b>Il a été convenu et arrêté ce qui suit :</b></p>';
 }
-function _ctFin(E) {
+function _ctFin(E, cdi) {
   return '<h2>ARTICLE ' + '%N%' + ' : RÈGLEMENT DES DIFFÉRENDS</h2><p>Les différends nés de l\'exécution du présent contrat seront réglés à l\'amiable ; à défaut, ils seront soumis à l\'Inspection du Travail, puis, le cas échéant, au Tribunal du Travail compétent.</p>' +
     '<h2>ARTICLE ' + '%N2%' + ' : ÉLECTION DE DOMICILE</h2><p>Pour l\'exécution des présentes, les parties font élection de domicile en leur adresse respective.</p>' +
-    '<p style="margin-top:14px">Fait en deux (2) exemplaires originaux, à Abidjan, le ' + _ctLigne(140) + '</p>' +
+    '<p style="margin-top:14px">Fait en deux (2) exemplaires originaux, à Abidjan, le ' + (cdi && E && E.signatureCdi ? '<b>' + E.signatureCdi + '</b>' : _ctLigne(140)) + '</p>' +   // 07/12/2026 — Rita Rosane : CDI datés du 21 septembre 2022
     '<table class="sig"><tr><td>L\'EMPLOYEUR<br><span style="font-weight:normal;text-decoration:none;font-size:11px">' + (E && E.rep ? _ctE(E.rep) + ', ' + _ctE(E.titre || 'Directrice') : 'Le Directeur') + ', pour le Fondateur<br>(cachet et signature)</span></td>' +
     '<td>L\'EMPLOYÉ<br><span style="font-weight:normal;text-decoration:none;font-size:11px">(« lu et approuvé », signature)</span></td></tr></table>';
 }
@@ -16439,7 +16439,7 @@ function _ctCdi(d) {
     A('OBLIGATIONS DE L\'EMPLOYEUR') + '<p>L\'Employeur s\'engage à fournir le travail convenu, à payer régulièrement le salaire, à déclarer l\'Employé aux organismes sociaux et à lui assurer des conditions de travail conformes à la réglementation.</p>' +
     A('CONFIDENTIALITÉ ET LOYAUTÉ') + '<p>Pendant la durée du contrat, l\'Employé s\'interdit toute activité concurrente de nature à nuire à la bonne exécution de ses fonctions, sauf accord écrit de l\'Employeur.</p>' +
     A('RUPTURE DU CONTRAT') + '<p>Chacune des parties peut mettre fin au présent contrat dans les conditions prévues par le Code du Travail, notamment le respect du préavis, sauf en cas de faute lourde. Les droits de l\'Employé sont alors calculés et réglés conformément à la loi.</p>';
-  return '<div class="page">' + html + _ctFin(CT_ECOLES[String(d.ecole || '').toUpperCase().trim()]).replace('%N%', ++k).replace('%N2%', ++k) + '</div>';
+  return '<div class="page">' + html + _ctFin(CT_ECOLES[String(d.ecole || '').toUpperCase().trim()], true).replace('%N%', ++k).replace('%N2%', ++k) + '</div>';
 }
 
 // ---------- CDD (enseignants vacataires, payés à l'heure) ----------
