@@ -15734,25 +15734,52 @@ function _formaterDate(iso) {
 // 07/12/2026 — bulletin découpé en style + corps, pour imprimer TOUS les bulletins d'un coup ; mois de paie choisi dans la section (window._bsMois)
 function _bsStyle() {
   return '<style>' +
-    'body{font-family:"Times New Roman",serif;color:#000;padding:20px;max-width:700px;margin:0 auto;font-size:13px;}' +
-    'h1{font-size:16px;text-align:center;border:2px solid #000;padding:8px;text-transform:uppercase;letter-spacing:2px;margin-bottom:4px;}' +
+    'body{font-family:"Times New Roman",serif;color:#000;padding:6px 10px;max-width:700px;margin:0 auto;font-size:11px;}' +
+    'h1{font-size:16px;text-align:center;border:2px solid #000;padding:5px;text-transform:uppercase;letter-spacing:2px;margin:2px 0;}' +
     '.ecole{text-align:center;font-weight:bold;font-size:14px;margin-bottom:2px;}' +
-    '.periode{text-align:center;font-style:italic;margin-bottom:16px;}' +
-    '.bloc{border:1px solid #000;padding:10px 14px;margin-bottom:14px;}' +
-    '.bloc-titre{font-weight:bold;text-transform:uppercase;font-size:11px;letter-spacing:1px;margin-bottom:8px;border-bottom:1px solid #ccc;padding-bottom:4px;}' +
-    '.ligne{display:flex;justify-content:space-between;padding:3px 0;}' +
+    '.periode{text-align:center;font-style:italic;margin-bottom:8px;}' +
+    '.bloc{border:1px solid #000;padding:5px 10px;margin-bottom:7px;}' +
+    '.bloc-titre{font-weight:bold;text-transform:uppercase;font-size:11px;letter-spacing:1px;margin-bottom:4px;border-bottom:1px solid #ccc;padding-bottom:2px;}' +
+    '.ligne{display:flex;justify-content:space-between;padding:1px 0;}' +
     '.ligne b{font-weight:normal;}' +
     'table{width:100%;border-collapse:collapse;margin-bottom:4px;}' +
-    'td{padding:5px 4px;border-bottom:1px solid #eee;}' +
+    'td{padding:2px 4px;border-bottom:1px solid #eee;}' +
     'td.montant{text-align:right;}' +
-    '.total-row td{border-top:1.5px solid #000;font-weight:bold;padding-top:6px;}' +
-    '.net{border:2px solid #000;text-align:center;padding:12px;margin:16px 0;font-size:16px;font-weight:bold;}' +
-    '.pied{display:flex;justify-content:space-between;margin-top:30px;font-size:12px;}' +
+    '.total-row td{border-top:1.5px solid #000;font-weight:bold;padding-top:3px;}' +
+    '.net{border:2px solid #000;text-align:center;padding:7px;margin:8px 0;font-size:15px;font-weight:bold;}' +
+    '.pied{display:flex;justify-content:space-between;margin-top:10px;font-size:11px;}' +
     '.signature{text-align:center;width:200px;}' +
-    '.signature .ligne-sign{border-top:1px solid #000;margin-top:40px;padding-top:4px;}' +
-    '@media print{@page{size:A4 portrait;margin:15mm;}}' +
+    '.signature .ligne-sign{border-top:1px solid #000;margin-top:35px;padding-top:4px;}' +
+    '@media print{@page{size:A4 portrait;margin:10mm;}}' +
     '.page{page-break-after:always;}' +
     '</style>';
+}
+// 07/12/2026 — informations CNPS complètes sur le bulletin (demande du Fondateur) : n° employeur, n° salarié,
+// cotisations salariales ET patronales (retraite, prestations familiales, accident du travail) + CMU.
+// Taux et plafond comme le modèle de paie de GS RITA ROSANE (à confirmer par le comptable).
+var BS_CNPS_EMPLOYEUR = { 'GS RITA ROSANE': '' };   // n° CNPS employeur par école (vide = « à compléter »)
+var BS_CNPS = { retSal: 6.3, retPat: 7.7, pf: 5.75, at: 5, plafPfAt: 70000 };
+function _bsBlocCnps(d) {
+  var M = _formaterMontant, base = Math.max(0, (d.salaireBrut || 0) - (d.indemniteTransport || 0)), plaf = Math.min(base, BS_CNPS.plafPfAt);
+  var retSal = d.cnps || Math.round(base * BS_CNPS.retSal / 100), retPat = Math.round(base * BS_CNPS.retPat / 100);
+  var pf = Math.round(plaf * BS_CNPS.pf / 100), at = Math.round(plaf * BS_CNPS.at / 100), cmuS = d.cmu || 0, cmuP = cmuS ? 500 : 0;
+  var tx = function (t) { return String(t).replace('.', ',') + ' %'; };
+  var L = function (lib, b, ts, ms, tp, mp, gras) {
+    var st = gras ? ' style="font-weight:bold;border-top:1.5px solid #000"' : '';
+    return '<tr' + st + '><td>' + lib + '</td><td class="montant">' + (b === '' ? '' : M(b)) + '</td><td class="montant">' + ts + '</td><td class="montant">' + (ms === '' ? '' : M(ms)) + '</td><td class="montant">' + tp + '</td><td class="montant">' + (mp === '' ? '' : M(mp)) + '</td></tr>';
+  };
+  var noEmp = BS_CNPS_EMPLOYEUR[String(d.ecole || '').toUpperCase().trim()] || '……………………';
+  return '<div class="bloc"><div class="bloc-titre">Cotisations sociales — CNPS</div>' +
+    '<div class="ligne"><span>N° CNPS employeur</span><b>' + noEmp + '</b></div>' +
+    '<div class="ligne"><span>N° CNPS du salarié</span><b>' + (d.cnpsNumero || 'à déclarer') + '</b></div>' +
+    '<div class="ligne"><span>Salaire brut social (hors transport)</span><b>' + M(base) + ' F</b></div>' +
+    '<table style="margin-top:6px;font-size:12px"><tr style="font-weight:bold"><td>Cotisation</td><td class="montant">Base</td><td class="montant">Taux sal.</td><td class="montant">Part salariale</td><td class="montant">Taux pat.</td><td class="montant">Part patronale</td></tr>' +
+    L('Régime de retraite', base, tx(BS_CNPS.retSal), retSal, tx(BS_CNPS.retPat), retPat) +
+    L('Prestations familiales', plaf, '', '', tx(BS_CNPS.pf), pf) +
+    L('Accident du travail', plaf, '', '', tx(BS_CNPS.at), at) +
+    L('CMU (forfait)', '', '', cmuS, '', cmuP) +
+    L('Total cotisations sociales', '', '', retSal + cmuS, '', retPat + pf + at + cmuP, true) +
+    '</table></div>';
 }
 function _bsCorps(d, moisAnnee, dateEmission) {
   return '<div class="ecole">' + (d.ecole || '') + '</div>' +
@@ -15789,6 +15816,8 @@ function _bsCorps(d, moisAnnee, dateEmission) {
         '<tr class="total-row"><td>Total retenues</td><td class="montant">' + _formaterMontant(d.salaireBrut - d.netAPayer) + ' F</td></tr>' +
       '</table>' +
     '</div>' +
+
+    _bsBlocCnps(d) +
 
     '<div class="net">NET À PAYER : ' + _formaterMontant(d.netAPayer) + ' F CFA</div>' +
 
