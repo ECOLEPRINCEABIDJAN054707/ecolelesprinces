@@ -15757,7 +15757,10 @@ function _bsStyle() {
 // 07/12/2026 — informations CNPS complètes sur le bulletin (demande du Fondateur) : n° employeur, n° salarié,
 // cotisations salariales ET patronales (retraite, prestations familiales, accident du travail) + CMU.
 // Taux et plafond comme le modèle de paie de GS RITA ROSANE (à confirmer par le comptable).
-var BS_CNPS_EMPLOYEUR = { 'GS RITA ROSANE': '' };   // n° CNPS employeur par école (vide = « à compléter »)
+// 07/12/2026 — compte employeur CNPS du réseau (Prince) : N° 384551 · OULAI MANET SERGE YAYA · agence ABOBO.
+// GS RITA ROSANE a son propre compte (ses salariés ne sont pas sur la liste de Prince) : numéro à compléter.
+var BS_CNPS_PRINCE = { no: '384551', raison: 'OULAI MANET SERGE YAYA', agence: 'ABOBO' };
+var BS_CNPS_EMPLOYEUR = { 'GS RITA ROSANE': { no: '', raison: 'GROUPE SCOLAIRE RITA ROSANNE', agence: '' } };   // écoles hors compte Prince
 var BS_CNPS = { retSal: 6.3, retPat: 7.7, pf: 5.75, at: 5, plafPfAt: 70000 };
 function _bsBlocCnps(d) {
   var M = _formaterMontant, base = Math.max(0, (d.salaireBrut || 0) - (d.indemniteTransport || 0)), plaf = Math.min(base, BS_CNPS.plafPfAt);
@@ -15768,9 +15771,10 @@ function _bsBlocCnps(d) {
     var st = gras ? ' style="font-weight:bold;border-top:1.5px solid #000"' : '';
     return '<tr' + st + '><td>' + lib + '</td><td class="montant">' + (b === '' ? '' : M(b)) + '</td><td class="montant">' + ts + '</td><td class="montant">' + (ms === '' ? '' : M(ms)) + '</td><td class="montant">' + tp + '</td><td class="montant">' + (mp === '' ? '' : M(mp)) + '</td></tr>';
   };
-  var noEmp = BS_CNPS_EMPLOYEUR[String(d.ecole || '').toUpperCase().trim()] || '……………………';
+  var E = BS_CNPS_EMPLOYEUR[String(d.ecole || '').toUpperCase().trim()] || BS_CNPS_PRINCE;
   return '<div class="bloc"><div class="bloc-titre">Cotisations sociales — CNPS</div>' +
-    '<div class="ligne"><span>N° CNPS employeur</span><b>' + noEmp + '</b></div>' +
+    '<div class="ligne"><span>N° CNPS employeur</span><b>' + (E.no || '……………………') + '</b></div>' +
+    '<div class="ligne"><span>Raison sociale (CNPS)</span><b>' + (E.raison || '') + (E.agence ? ' — agence ' + E.agence : '') + '</b></div>' +
     '<div class="ligne"><span>N° CNPS du salarié</span><b>' + (d.cnpsNumero || 'à déclarer') + '</b></div>' +
     '<div class="ligne"><span>Salaire brut social (hors transport)</span><b>' + M(base) + ' F</b></div>' +
     '<table style="margin-top:6px;font-size:12px"><tr style="font-weight:bold"><td>Cotisation</td><td class="montant">Base</td><td class="montant">Taux sal.</td><td class="montant">Part salariale</td><td class="montant">Taux pat.</td><td class="montant">Part patronale</td></tr>' +
