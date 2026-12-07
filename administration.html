@@ -16409,13 +16409,15 @@ async function _chargerBulletinsSalaire(ecole, bodyId) {
     var _bsN = function (x) { var v = parseFloat(String(x == null ? '' : x).replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
     var _bsC = function (re) { return headerRow.findIndex(function (h) { return re.test(h); }); };
     var cB = _bsC(/^SALAIRE DE BASE/), cBr = _bsC(/^SALAIRE BRUT/), cCn = _bsC(/^CNPS 6/), cCm = _bsC(/^CMU/), cIt = _bsC(/^ITS BRUT/), cRi = _bsC(/^RICF/);
-    var alertes = [];
+    var alertes = [], sansCnps = [], cNo = _bsC(/^N° CNPS/);
     lignes.forEach(function (l) {
       var r = l.row, base = _bsN(r[cB]), brut = _bsN(r[cBr]), ret = _bsN(r[cCn]) + _bsN(r[cCm]) + Math.max(0, _bsN(r[cIt]) - _bsN(r[cRi]));
       if (!l.net) alertes.push(l.nom + ' : net à payer vide (vacataire ? corriger la colonne TYPE)');
       else if (base && base < 75000) alertes.push(l.nom + ' : salaire de base ' + Math.round(base).toLocaleString('fr-FR') + ' F sous le SMIG (75 000 F)');
       else if (brut && Math.abs(brut - ret - l.net) > 1) alertes.push(l.nom + ' : brut − retenues ≠ net à payer');
+      if (l.net && cNo >= 0 && !String(r[cNo] || '').trim()) sansCnps.push(l.nom);   // 07/12/2026
     });
+    if (sansCnps.length) alertes.push(sansCnps.length + ' salarié(s) sans N° CNPS (bulletin « à déclarer ») : ' + sansCnps.join(', '));
     var MOIS_BS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'], opts = [], d0 = new Date(2026, 5, 1), dn = new Date();   // 07/12/2026 — depuis juin 2026
     for (var dm = new Date(d0); dm <= dn; dm.setMonth(dm.getMonth() + 1)) opts.push(MOIS_BS[dm.getMonth()] + ' ' + dm.getFullYear());
     var defaut = opts.length > 1 ? opts[opts.length - 2] : opts[0];   // par défaut : le dernier mois terminé
