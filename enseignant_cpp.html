@@ -2678,6 +2678,7 @@ async function verifierMatieresClasse(classe, contexte) {
 
   groupe.style.display = 'none';
   select.innerHTML = '';
+  if (select._origOnchange) select.onchange = select._origOnchange;
 
   try {
     // 29/11/2026 — la liste vient du serveur (emploi du temps + notes du professeur). Si le serveur ne répond pas,
@@ -2695,12 +2696,23 @@ async function verifierMatieresClasse(classe, contexte) {
       document.body.appendChild(script);
       setTimeout(() => fin({ ok: false }), delai);
     });
+    // 08/12/2026 — la dernière liste reçue pour cette classe est gardée sur le téléphone : si le serveur est
+    // saturé (heure de pointe), on l'utilise au lieu de bloquer la saisie.
+    const cleMMC = 'pss_mmc_' + user.ecole + '|' + user.nom + '|' + String(classe).toUpperCase().trim();
     let data = await demander(15000);
     if (!data || !data.ok) data = await demander(25000);
+    if (data && data.ok && Array.isArray(data.matieres) && data.matieres.length) {
+      try { localStorage.setItem(cleMMC, JSON.stringify({ ts: Date.now(), matieres: data.matieres })); } catch (e) {}
+    } else if (!data || !data.ok) {
+      try { const m = JSON.parse(localStorage.getItem(cleMMC) || 'null'); if (m && Array.isArray(m.matieres) && m.matieres.length) { data = { ok: true, matieres: m.matieres }; showToast('Serveur lent : matières reprises de votre dernière connexion', 'warn'); } } catch (e) {}
+    }
     if (!data || !data.ok) {
       const o = document.createElement('option'); o.value = ''; o.textContent = '⚠️ Liste des matières non chargée — changez de classe ou rechargez la page';
       select.appendChild(o); select.value = ''; groupe.style.display = 'block';
       if (contexte === 'notes') matiereActiveNotes = ''; else matiereActiveMoyennes = '';
+      const r = document.createElement('option'); r.value = '__RECHARGER__'; r.textContent = '🔄 Réessayer maintenant'; select.appendChild(r);
+      const orig = select._origOnchange || (select._origOnchange = select.onchange);
+      select.onchange = function (ev) { if (this.value === '__RECHARGER__') { this.onchange = orig; verifierMatieresClasse(classe, contexte); } else if (orig) orig.call(this, ev); };
       showToast('Le serveur n\'a pas répondu : la liste des matières n\'est pas chargée. Réessayez.', 'error');
       return;
     }
