@@ -340,6 +340,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
   <div id="eboCopiesZone" style="padding:0 16px 6px"></div>
   <div id="compoZoneEns" style="padding:0 16px 6px"></div>
   <div id="mesMoyZone" style="padding:0 16px 6px"></div>   <!-- 06/12/2026 — Mes moyennes à compléter (chaque enseignant) -->
+  <div id="ppRoleZone" style="padding:0 16px 6px"></div>   <!-- 08/12/2026 — PP : mes classes et mon rôle -->
   <div id="ppSansNotesZone" style="padding:0 16px 6px"></div>   <!-- 03/12/2026 — PP : élèves sans notes de sa classe -->
   <div id="devexZoneEns" style="padding:0 16px 6px"></div>   <!-- 08/11/2026 — Programme des devoirs des classes d'examen -->
   <div class="section-label" style="display:none">▶ Démarrer un cours</div>
@@ -5276,6 +5277,27 @@ var PPSN_LIB = { CF: 'Français — Composition', OG: 'Français — Orthographe
   MATH: 'Mathématiques', ANG: 'Anglais', HG: 'Histoire-géographie', SVT: 'SVT', PC: 'Physique-chimie', EDHC: 'EDHC',
   ESPAGNOL: 'Espagnol', ALLEMAND: 'Allemand', ARABE: 'Arabe', LV2: 'LV2', EPS: 'EPS', PHILO: 'Philosophie', ARTS: 'Arts plastiques' };
 var PPSN = { classe: '', libClasse: '', data: null, maj: '' };
+// 08/12/2026 — rôle du professeur principal, affiché dans l'espace de chaque PP
+var PPSN_ROLE = [
+  ['👥 Coordonner l’équipe pédagogique', 'Suivre avec les professeurs de la classe la tenue des devoirs et interrogations (3 + 3 par trimestre) et la saisie des notes dans PSS ; relancer ceux qui sont en retard.'],
+  ['📊 Suivre chaque élève', 'Surveiller les résultats, les absences, les retards et la conduite ; repérer tôt les élèves en difficulté ou à risque de décrochage.'],
+  ['🎓 Préparer et animer le conseil de classe', 'Vérifier que toutes les moyennes sont publiées, présenter le bilan de la classe, proposer distinctions et sanctions, rédiger l’appréciation générale.'],
+  ['📞 Faire le lien avec les familles', 'Informer et recevoir les parents des élèves en difficulté, avec l’éducateur pour la discipline et la Direction pour les cas sérieux.'],
+  ['🏫 Animer la vie de la classe', 'Organiser l’élection du chef et du sous-chef de classe, faire respecter le règlement intérieur, veiller à la propreté et au climat de la classe.'],
+  ['🧭 Accompagner l’orientation', 'En 3ème et en Terminale surtout : conseiller les élèves et leurs parents sur les choix d’orientation et la préparation des examens.']
+];
+function _ppsnLibCle(c) { return String(c || '').replace(/^(\dEME|2NDE|1ERE|TLE)/, '$1 ').replace(/A2(\d)$/, 'A2 $1').replace(/(EX)(\d?)$/, ' $1$2').replace(/\s+/g, ' ').trim(); }
+function _ppsnRendreRole(cles) {
+  var z = document.getElementById('ppRoleZone'); if (!z) return;
+  if (!cles || !cles.length) { z.innerHTML = ''; return; }
+  var h = '<div style="background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;margin-bottom:10px">'
+    + '<div style="background:#0D47A1;color:#fff;padding:12px 14px"><b>🎓 Je suis professeur principal (PP)</b>'
+    + '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">'
+    + cles.map(function (c) { return '<span style="background:#fff;color:#0D47A1;border-radius:14px;padding:3px 10px;font-weight:700;font-size:13px">' + _ppsnEsc(_ppsnLibCle(c)) + '</span>'; }).join('')
+    + '</div></div>'
+    + '</div>';   // 08/12/2026 — rôle retiré à la demande du Fondateur : seulement la ou les classes
+  z.innerHTML = h;
+}
 function _ppsnCle(c) { return String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
 function _ppsnMots(s) { return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean); }
 function _ppsnLev(a, b) {
@@ -5406,8 +5428,10 @@ async function _ppsnEducateur(cle, D) {
 }
 async function chargerPpSansNotes() {
   var z = document.getElementById('ppSansNotesZone'); if (!z || !user) return;
-  var nom = _ppsnNomCompte(); if (!nom) { z.innerHTML = ''; return; }
-  var cle = Object.keys(PPSN_PP).find(function (c) { return _ppsnEstPP(nom, PPSN_PP[c]); });
+  var nom = _ppsnNomCompte(); if (!nom) { z.innerHTML = ''; _ppsnRendreRole([]); return; }
+  var cles = Object.keys(PPSN_PP).filter(function (c) { return _ppsnEstPP(nom, PPSN_PP[c]); });   // 08/12/2026 — toutes ses classes
+  _ppsnRendreRole(cles);
+  var cle = cles[0];
   if (!cle) { z.innerHTML = ''; return; }                       // pas professeur principal : rien n'est affiché
   PPSN.classe = cle; PPSN.libClasse = PPSN.libClasse || cle;
   if (!PPSN.data) _ppsnRendre();
