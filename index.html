@@ -870,7 +870,17 @@ if (c.indexOf('2NDE') === 0 || c.indexOf('2ND') === 0) {
   return null;
 }
 
-async function chargerPhotoEleve(matricule, imgElement, fallback) {
+// 09/12/2026 — Photo de l'élève : d'abord celle de l'inscription en ligne MENA (SIGFNE, par matricule, tout le réseau),
+// puis l'ancienne photo Drive (onglet PHOTOS), sinon les initiales.
+function chargerPhotoEleve(matricule, imgElement, fallback) {
+  if (!matricule) { imgElement.src = fallback; return; }
+  const m = String(matricule).trim().toUpperCase().replace(/\s+/g, '');
+  imgElement.referrerPolicy = 'no-referrer';
+  imgElement.onload = function () { if (this.naturalWidth && this.naturalWidth < 20) this.onerror(); };
+  imgElement.onerror = function () { this.onload = null; this.onerror = null; chargerPhotoDrive(m, imgElement, fallback); };
+  imgElement.src = 'https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m);
+}
+async function chargerPhotoDrive(matricule, imgElement, fallback) {
   if (!matricule) { imgElement.src = fallback; return; }
   const matUpper = matricule.trim().toUpperCase();
   if (PHOTOS_CACHE[matUpper]) { imgElement.src = 'https://drive.google.com/thumbnail?id=' + PHOTOS_CACHE[matUpper] + '&sz=w200'; imgElement.onerror = function() { this.src = fallback; }; return; }
