@@ -6900,7 +6900,7 @@ async function chargerPointage(){
   try{
     const sheetsId=getSheetsIdPourEcole(currentStaff.ecole);if(!sheetsId)return;
     await _chargerTarifsPerso(currentStaff.ecole);
-    const url='https://sheets.googleapis.com/v4/spreadsheets/'+sheetsId+'/values/POINTAGE_MENSUEL!A2:P5000?key='+API_KEY+'&valueRenderOption=UNFORMATTED_VALUE';
+    const url='https://sheets.googleapis.com/v4/spreadsheets/'+sheetsId+'/values/POINTAGE_MENSUEL!A2:P?key='+API_KEY+'&valueRenderOption=UNFORMATTED_VALUE';
     const res=await pssFetch(url);const data=await res.json();
     if(!data.values||!data.values.length){afficherTableauVide();return;}
     const lignesDuMois=data.values.filter(row=>moisPaieLigne(row)===mois);   // 30/11/2026 — période de paie
@@ -6963,7 +6963,7 @@ async function chargerPointageCom(){
   if(tb)tb.innerHTML='<div style="text-align:center;padding:24px"><div class="spinner-sm" style="margin:0 auto 10px"></div></div>';
   try{
     const sheetsId=getSheetsIdPourEcole(currentStaff.ecole);if(!sheetsId)return;
-    const url='https://sheets.googleapis.com/v4/spreadsheets/'+sheetsId+'/values/POINTAGE_MENSUEL!A2:P5000?key='+API_KEY+'&valueRenderOption=UNFORMATTED_VALUE';
+    const url='https://sheets.googleapis.com/v4/spreadsheets/'+sheetsId+'/values/POINTAGE_MENSUEL!A2:P?key='+API_KEY+'&valueRenderOption=UNFORMATTED_VALUE';
     const res=await pssFetch(url);const data=await res.json();
     if(!data.values||!data.values.length){afficherTableauVideCom();return;}
     const lignesDuMois=data.values.filter(row=>moisPaieLigne(row)===mois);   // 30/11/2026 — période de paie
@@ -21031,8 +21031,11 @@ function mxRecalculer() {
   C.mg = mg; C.rang = rang; C.coefs = coefs; C.val = val;
   // statistiques par matière et de la classe
   var st = function (arr) { var t = arr.filter(function (x) { return x !== null; }); if (!t.length) return null;
-    var som = t.reduce(function (a, b) { return a + b; }, 0); return { n: t.length, moy: som / t.length, max: Math.max.apply(null, t), min: Math.min.apply(null, t), sup10: t.filter(function (x) { return x >= 10; }).length }; };
-  var parMat = C.mats.map(function (m, j) { return st(val.map(function (l) { return l[j]; })); }), g = st(mg);
+    var som = t.reduce(function (a, b) { return a + b; }, 0); return { n: t.length, moy: som / t.length, max: Math.max.apply(null, t), min: Math.min.apply(null, t), sup10: t.filter(function (x) { return x >= 10; }).length,
+      entre: t.filter(function (x) { return x >= 8.5 && x < 10; }).length, inf85: t.filter(function (x) { return x < 8.5; }).length }; };
+  // 09/12/2026 — conseil de classe : « classé » = moyenne générale calculée sur TOUTES les matières (aucune moyenne manquante)
+  var classe = mg.map(function (v, i) { return v !== null && val[i].every(function (x, j) { return x !== null || !(coefs[j] > 0); }); });
+  var parMat = C.mats.map(function (m, j) { return st(val.map(function (l) { return l[j]; })); }), g = st(mg.map(function (v, i) { return classe[i] ? v : null; }));
   var manque = 0; val.forEach(function (l) { l.forEach(function (x) { if (x === null) manque++; }); });
   // 06/12/2026 — moyennes présentes ici (calculées ou saisies) mais PAS publiées : elles sont NC sur le bulletin
   var nonPubT = 0; C.eleves.forEach(function (e, i) { C.mats.forEach(function (m, j) { if (!((C.publie[e.matricule] || {})[m.cle]) && val[i][j] !== null) nonPubT++; }); });
@@ -21044,17 +21047,22 @@ function mxRecalculer() {
   if (pied) pied.innerHTML = ligneP('Moyenne de la classe', function (s) { return f2(s.moy); }, function (s) { return f2(s.moy); }, '#E3F2FD')
     + ligneP('Plus forte', function (s) { return f2(s.max); }, function (s) { return f2(s.max); }, '#F5F5F5')
     + ligneP('Plus faible', function (s) { return f2(s.min); }, function (s) { return f2(s.min); }, '#F5F5F5')
-    + ligneP('≥ 10 / 20', function (s) { return Math.round(s.sup10 / s.n * 100) + ' %'; }, function (s) { return Math.round(s.sup10 / s.n * 100) + ' %'; }, '#E8F5E9');
+    + ligneP('≥ 10', function (s) { return s.sup10 + ' (' + Math.round(s.sup10 / s.n * 100) + ' %)'; }, function (s) { return s.sup10; }, '#E8F5E9')
+    + ligneP('8,5 à 10', function (s) { return s.entre + ' (' + Math.round(s.entre / s.n * 100) + ' %)'; }, function (s) { return s.entre; }, '#FFF8E1')
+    + ligneP('< 8,5', function (s) { return s.inf85 + ' (' + Math.round(s.inf85 / s.n * 100) + ' %)'; }, function (s) { return s.inf85; }, '#FFEBEE');
   var z = document.getElementById('mxStats');
   if (z) {
     var carte = function (t, v, coul) { return '<div style="flex:1;min-width:90px;background:#fff;border:1px solid #ECEFF1;border-radius:8px;padding:8px;text-align:center"><div style="font-size:1.15em;font-weight:800;color:' + coul + '">' + v + '</div><div style="font-size:0.68em;color:#607D8B">' + t + '</div></div>'; };
     z.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'
       + carte('Effectif', C.eleves.length, '#1F4E79')
-      + carte('Avec moyenne générale', g ? g.n : 0, '#1F4E79')
+      + carte('Classés', g ? g.n : 0, '#1F4E79')
+      + carte('Non classés', C.eleves.length - (g ? g.n : 0), (C.eleves.length - (g ? g.n : 0)) ? '#E65100' : '#2E7D32')
       + carte('Moyenne de la classe', g ? f2(g.moy) : '—', '#1F4E79')
-      + carte('Plus forte / plus faible', g ? f2(g.max) + ' / ' + f2(g.min) : '—', '#455A64')
-      + carte('Moyenne ≥ 10', g ? g.sup10 + ' (' + Math.round(g.sup10 / g.n * 100) + ' %)' : '—', '#2E7D32')
-      + carte('Moyenne < 10', g ? (g.n - g.sup10) + ' (' + Math.round((g.n - g.sup10) / g.n * 100) + ' %)' : '—', '#C62828')
+      + carte('Moyenne la plus forte', g ? f2(g.max) : '—', '#2E7D32')
+      + carte('Moyenne la plus faible', g ? f2(g.min) : '—', '#C62828')
+      + carte('Moyennes ≥ 10', g ? g.sup10 + ' (' + Math.round(g.sup10 / g.n * 100) + ' %)' : '—', '#2E7D32')
+      + carte('Entre 8,5 et 10', g ? g.entre + ' (' + Math.round(g.entre / g.n * 100) + ' %)' : '—', '#F57F17')
+      + carte('Moyennes < 8,5', g ? g.inf85 + ' (' + Math.round(g.inf85 / g.n * 100) + ' %)' : '—', '#C62828')
       + carte('Moyennes manquantes', manque, manque ? '#E65100' : '#2E7D32')
       + carte('Non publiées (NC au bulletin)', nonPubT, nonPubT ? '#C62828' : '#2E7D32')
       + '</div>';
@@ -21103,8 +21111,11 @@ function _mxTableExport(pourExcel) {
   var h = '<table style="border-collapse:collapse;width:100%">'
     + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-weight:bold;font-size:14px">' + _ebEsc(ecoleLib) + '</td></tr>'
     + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-weight:bold;font-size:15px">MATRICE DES MOYENNES — 1er TRIMESTRE 2026-2027 — ' + _ebEsc(clExp) + ' — ' + _ebEsc(_mxLibEtab(C.etab).toUpperCase()) + '</td></tr>'
-    + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-size:11px">Effectif : ' + C.eleves.length + ' · avec moyenne : ' + (g ? g.n : 0) + ' · moyenne de la classe : ' + (g ? f2(g.moy) : '—')
-    + ' · plus forte : ' + (g ? f2(g.max) : '—') + ' · plus faible : ' + (g ? f2(g.min) : '—') + ' · moyenne ≥ 10 : ' + (g ? g.sup10 + ' (' + Math.round(g.sup10 / g.n * 100) + ' %)' : '—') + ' · moyennes manquantes : ' + (S.manque || 0) + '</td></tr>'
+    + '<tr><td colspan="' + (C.mats.length + 5) + '" style="text-align:center;font-size:11px">Effectif : ' + C.eleves.length + ' · classés : ' + (g ? g.n : 0) + ' · non classés : ' + (C.eleves.length - (g ? g.n : 0)) + ' · moyenne de la classe : ' + (g ? f2(g.moy) : '—')
+    + ' · plus forte : ' + (g ? f2(g.max) : '—') + ' · plus faible : ' + (g ? f2(g.min) : '—')
+    + ' · moyennes ≥ 10 : ' + (g ? g.sup10 + ' (' + Math.round(g.sup10 / g.n * 100) + ' %)' : '—')
+    + ' · entre 8,5 et 10 : ' + (g ? g.entre + ' (' + Math.round(g.entre / g.n * 100) + ' %)' : '—')
+    + ' · < 8,5 : ' + (g ? g.inf85 + ' (' + Math.round(g.inf85 / g.n * 100) + ' %)' : '—') + '</td></tr>'
     + (pourExcel ? '<tr><td></td></tr>' : '') + '</table>'
     + '<table style="border-collapse:collapse;width:100%;margin-top:6px"><thead><tr><th ' + th + '>N°</th><th ' + th + '>Matricule</th><th ' + th + '>Nom et prénoms</th>'
     + C.mats.map(function (m, j) { return '<th ' + th + '>' + _ebEsc(m.nom) + '<br>coef ' + _ebEsc(String(C.coefs ? C.coefs[j] : 1).replace('.', ',')) + '</th>'; }).join('')
@@ -21117,7 +21128,10 @@ function _mxTableExport(pourExcel) {
     + [['Moyenne de la classe', 'moy'], ['Plus forte', 'max'], ['Plus faible', 'min']].map(function (l) {
       return '<tr><td colspan="3" ' + tdg + '><b>' + l[0] + '</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + (s ? f2(s[l[1]]) : '') + '</td>'; }).join('') + '<td ' + td + '><b>' + (g ? f2(g[l[1]]) : '') + '</b></td><td ' + td + '></td></tr>';
     }).join('')
-    + '<tr><td colspan="3" ' + tdg + '><b>Moyenne ≥ 10</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + (s ? Math.round(s.sup10 / s.n * 100) + ' %' : '') + '</td>'; }).join('') + '<td ' + td + '><b>' + (g ? Math.round(g.sup10 / g.n * 100) + ' %' : '') + '</b></td><td ' + td + '></td></tr>'
+    + [['Moyennes ≥ 10', 'sup10'], ['Entre 8,5 et 10', 'entre'], ['Moyennes < 8,5', 'inf85']].map(function (l) {
+      var f = function (s) { return s ? s[l[1]] + ' (' + Math.round(s[l[1]] / s.n * 100) + ' %)' : ''; };
+      return '<tr><td colspan="3" ' + tdg + '><b>' + l[0] + '</b></td>' + (S.parMat || []).map(function (s) { return '<td ' + td + '>' + f(s) + '</td>'; }).join('') + '<td ' + td + '><b>' + f(g) + '</b></td><td ' + td + '></td></tr>';
+    }).join('')
     + '</tbody></table>';
   return h;
 }
@@ -21138,7 +21152,8 @@ async function mxToutesClasses(format) {
     if (!liste.length) { showToast('Aucune classe trouvée', 'error'); return; }
     var num = function (v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
     var st = function (arr) { var t = arr.filter(function (x) { return x !== null; }); if (!t.length) return null;
-      var som = t.reduce(function (a, b) { return a + b; }, 0); return { n: t.length, moy: som / t.length, max: Math.max.apply(null, t), min: Math.min.apply(null, t), sup10: t.filter(function (x) { return x >= 10; }).length }; };
+      var som = t.reduce(function (a, b) { return a + b; }, 0); return { n: t.length, moy: som / t.length, max: Math.max.apply(null, t), min: Math.min.apply(null, t), sup10: t.filter(function (x) { return x >= 10; }).length,
+        entre: t.filter(function (x) { return x >= 8.5 && x < 10; }).length, inf85: t.filter(function (x) { return x < 8.5; }).length }; };
     var blocs = liste.map(function (cl) {
       var T = _mxPreparer(cl, d, ec, et === 'PSS' ? 'PSS' : null);   // toute la classe (Princes 1 + 2) pour le rang
       window._MXC = T;
@@ -21154,7 +21169,8 @@ async function mxToutesClasses(format) {
         eleves: miens.map(function (x) { return x.e; }), val: miens.map(function (x) { return x.v; }), mg: miens.map(function (x) { return x.mg; }), coefs: coefs, rang: {} };
       miens.forEach(function (x, i) { if (x.rang) C.rang[i] = x.rang; });
       var manque = 0; C.val.forEach(function (l) { l.forEach(function (x) { if (x === null) manque++; }); });
-      C.stats = { parMat: C.mats.map(function (m, j) { return st(C.val.map(function (l) { return l[j]; })); }), g: st(C.mg), manque: manque };
+      var clas = C.mg.map(function (v, i) { return v !== null && C.val[i].every(function (x, j) { return x !== null || !(coefs[j] > 0); }) ? v : null; });   // 09/12/2026 — classés
+      C.stats = { parMat: C.mats.map(function (m, j) { return st(C.val.map(function (l) { return l[j]; })); }), g: st(clas), manque: manque };
       window._MXC = C;
       return _mxTableExport(format === 'xls');
     });
