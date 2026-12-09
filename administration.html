@@ -20685,6 +20685,7 @@ function _mxPreparer(cl, d, ec, et) {
   var ajoute = function (nom) { if (/^\s*ARCHIVE/i.test(String(nom || ''))) return null;   // 04/12/2026 — lignes archivées après fusion : jamais une colonne
     var k = _mxCle(nom); if (!k) return null;
     var f = _mxFamille(k); if (f === 'FR' && colMat) f = 'CF';
+    if (_matExclue(cl, f)) return null;
     if (f && f !== 'LV2') { if (famCle[f] && famCle[f] !== k) k = famCle[f]; else famCle[f] = k; }
     if (!mats[k]) { mats[k] = { nom: String(nom).trim(), cle: k }; ordre.push(k); } else if (String(nom).length > mats[k].nom.length) mats[k].nom = String(nom).trim(); return k; };
   var publie = {}, calcule = {}, idx = {};
@@ -20846,7 +20847,7 @@ var MX_COEFS = {
   '2NDE A': { FR: 4, ANG: 3, LV2: 3, HG: 3, MATH: 3, PC: 2, SVT: 2, EPS: 1, CONDUITE: 1 },
   '2NDE C': { FR: 3, ANG: 3, LV2: 1, HG: 2, MATH: 5, PC: 4, SVT: 2, EPS: 1, CONDUITE: 1 },
   // 01/12/2026 — 1ère : bulletins 2025-2026 (1ÈRE A2-2, 1ÈRE C EX1, 1ÈRE D-2)
-  '1ERE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 2, PC: 1, SVT: 1, EPS: 1, CONDUITE: 1 },   // = 1ère A2
+  '1ERE A': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 2, PC: 0, SVT: 1, EPS: 1, CONDUITE: 1 },   // = 1ère A2 — 09/12/2026 : pas de Physique-Chimie
   '1ERE A1': { FR: 4, ANG: 4, HG: 3, LV2: 3, PHILO: 3, MATH: 3, PC: 1, SVT: 1, EPS: 1, CONDUITE: 1 },
   '1ERE C': { FR: 3, ANG: 2, HG: 2, LV2: 1, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 },
   '1ERE D': { FR: 3, ANG: 2, HG: 2, LV2: 1, PHILO: 2, MATH: 4, PC: 4, SVT: 4, EPS: 1, CONDUITE: 1 },
@@ -20857,6 +20858,12 @@ var MX_COEFS = {
   'TLE C': { FR: 3, ANG: 1, HG: 2, LV2: 1, PHILO: 2, MATH: 5, PC: 5, SVT: 2, EPS: 1, CONDUITE: 1 }   // circulaire 270/MENA/DPFC
 };
 // Grille à utiliser pour une classe : « 2NDE C2 » → '2NDE C', « 2NDE A2 1 » → '2NDE A' ; sinon le niveau
+// 09/12/2026 — matières qu'une classe ne suit pas : jamais de colonne dans la matrice ni de ligne au bulletin
+function _matExclue(classe, fam) {
+  var t = String(classe || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
+  if (fam === 'PC' && /^1EREA2/.test(t)) return true;   // les 1ère A2 ne font pas de Physique-Chimie
+  return false;
+}
 function _mxCleCoef(classe, niv) {
   var t = String(classe || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
   var m = /^(2NDE|1ERE|TLE)\s*-?\s*([ACDE])(\d)?/.exec(t), n = niv || _mxNiv(classe);
@@ -25056,7 +25063,7 @@ function _cbCalculer(ec, cl, et) {
   eleves.sort(function (a, b) { return a.nom.localeCompare(b.nom); });
   var idx = {}; eleves.forEach(function (e) { idx[e.mat] = e; e.p = {}; });
   var mats = {}, prof = {};
-  var ajout = function (f) { if (f && !mats[f.k]) mats[f.k] = f; return f; };
+  var ajout = function (f) { if (f && _matExclue(cl, f.f)) return null; if (f && !mats[f.k]) mats[f.k] = f; return f; };   // 09/12/2026 — matière non suivie : exclue
   // 01/12/2026 — moyenne CALCULÉE (colonne K de NOTES_T1) : affichée « provisoire » tant que le professeur n'a pas publié
   var calc = {};
   d.notes.forEach(function (r) {
