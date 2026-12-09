@@ -5426,10 +5426,38 @@ async function _ppsnEducateur(cle, D) {
   if (d && d.ok) { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), n: n })); } catch (e) {} }
   return n;
 }
+// 09/12/2026 — les PP viennent de l'onglet PROFS_PRINCIPAUX de chaque école (section Direction) ; liste fixe en secours pour CPP LES PRINCES
+async function _ppsnLirePP(ecole) {
+  var id = SHEETS_IDS_2026_2027[ecole]; if (!id) return null;
+  var k = 'pss_pp_' + ecole;
+  try {
+    var rep = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values/' + encodeURIComponent('PROFS_PRINCIPAUX!A2:B') + '?key=' + API_KEY);
+    if (!rep.ok) throw new Error(rep.status);
+    var map = {}; ((await rep.json()).values || []).forEach(function (r) { if (r[0] && r[1]) map[_ppsnCle(r[0])] = String(r[1]).trim(); });
+    try { localStorage.setItem(k, JSON.stringify(map)); } catch (e) {}
+    return map;
+  } catch (e) {
+    try { var c = JSON.parse(localStorage.getItem(k) || 'null'); if (c) return c; } catch (x) {}
+    return ecole === 'CPP LES PRINCES' ? PPSN_PP : null;
+  }
+}
+async function _ppsnTrouverPP() {
+  if (!user) return null;
+  var comptes = (Array.isArray(user.comptes) && user.comptes.length) ? user.comptes : [{ ecole: user.ecole, nom: user.nom }];
+  for (var i = 0; i < comptes.length; i++) {
+    var ec = comptes[i].ecole, nom = comptes[i].nom; if (!ec || !nom) continue;
+    var map = await _ppsnLirePP(ec); if (!map) continue;
+    var cles = Object.keys(map).filter(function (c) { return _ppsnEstPP(nom, map[c]); });
+    if (cles.length) return { ecole: ec, nom: nom, cles: cles };
+  }
+  return null;
+}
 async function chargerPpSansNotes() {
   var z = document.getElementById('ppSansNotesZone'); if (!z || !user) return;
-  var nom = _ppsnNomCompte(); if (!nom) { z.innerHTML = ''; _ppsnRendreRole([]); return; }
-  var cles = Object.keys(PPSN_PP).filter(function (c) { return _ppsnEstPP(nom, PPSN_PP[c]); });   // 08/12/2026 — toutes ses classes
+  var tr = await _ppsnTrouverPP();                               // 09/12/2026 — onglet PROFS_PRINCIPAUX de chaque école
+  if (!tr) { z.innerHTML = ''; _ppsnRendreRole([]); return; }
+  PPSN_ECOLE = tr.ecole;
+  var cles = tr.cles;
   _ppsnRendreRole(cles);
   var cle = cles[0];
   if (!cle) { z.innerHTML = ''; return; }                       // pas professeur principal : rien n'est affiché
