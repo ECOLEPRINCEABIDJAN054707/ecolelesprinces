@@ -25789,7 +25789,8 @@ async function ppOuvrir(pfx, force) {
     var pp = [], ens = [];
     try { pp = await _mxLire(id, 'PROFS_PRINCIPAUX!A2:D'); } catch (e) {}
     try { ens = await _mxLire(id, 'ENSEIGNANTS!A2:B'); } catch (e) {}
-    var map = {}; pp.forEach(function (r) { if (r[0]) map[_ppCle(r[0])] = { prof: String(r[1] || '').trim(), par: String(r[2] || '').trim(), date: String(r[3] || '').trim() }; });
+    var dt = function (v) { if (typeof v === 'number') { var d = new Date(Math.round((v - 25569) * 86400000)); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear() + ' ' + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); } return String(v || '').trim(); };
+    var map = {}; pp.forEach(function (r) { if (r[0]) map[_ppCle(r[0])] = { prof: String(r[1] || '').trim(), par: String(r[2] || '').trim(), date: dt(r[3]) }; });
     pp.forEach(function (r) { if (r[0] && !classes.some(function (c) { return _ppCle(c) === _ppCle(r[0]); })) classes.push(String(r[0]).trim()); });
     classes.sort(function (a, b) { return _ppOrdre(a) - _ppOrdre(b) || a.localeCompare(b, 'fr', { numeric: true }); });
     var noms = {}; ens.forEach(function (r) { var n = String(r[0] || '').trim(); if (n) noms[n] = String(r[1] || '').trim(); });
