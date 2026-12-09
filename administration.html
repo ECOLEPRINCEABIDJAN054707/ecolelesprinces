@@ -816,6 +816,15 @@ table tr:nth-child(even){background:#F8FAFD}
   </div>
 </div>
   <!-- 01/12/2026 — CONSEILS DE CLASSE & BULLETINS (1er trimestre 2026-2027) -->
+  <!-- PROFESSEURS PRINCIPAUX (09/12/2026) — modifiable par le Directeur, lecture Éducateur / Comptable -->
+  <div class="section" id="dirSecPP">
+  <div class="sec-head" onclick="toggleSec(this); ppOuvrir('dir')" style="background:linear-gradient(135deg,#0D47A1,#1976D2);color:#fff">
+    <h3>🎓 Professeurs principaux <span id="ppCount_dir" style="font-size:0.78em;opacity:0.85"></span></h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div id="ppZone_dir" style="padding:10px 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
+  </div>
+</div>
   <div class="section" id="dirSecConseils">
   <div class="sec-head" onclick="toggleSec(this); cbOuvrir('dir')" style="background:linear-gradient(135deg,#0D47A1,#1565C0);color:#fff">
     <h3>🎓 Conseils de classe &amp; bulletins — 1er trimestre</h3><span class="arr">▼</span>
@@ -3454,6 +3463,15 @@ async function sauvegarderPersonnelDir(idx) {
   </div>
 </div>
   <!-- 01/12/2026 — CONSEILS DE CLASSE & BULLETINS (1er trimestre 2026-2027) -->
+  <!-- PROFESSEURS PRINCIPAUX (09/12/2026) — modifiable par le Directeur, lecture Éducateur / Comptable -->
+  <div class="section" id="comSecPP">
+  <div class="sec-head" onclick="toggleSec(this); ppOuvrir('com')" style="background:linear-gradient(135deg,#0D47A1,#1976D2);color:#fff">
+    <h3>🎓 Professeurs principaux <span id="ppCount_com" style="font-size:0.78em;opacity:0.85"></span></h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div id="ppZone_com" style="padding:10px 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
+  </div>
+</div>
   <div class="section" id="comSecConseils">
   <div class="sec-head" onclick="toggleSec(this); cbOuvrir('com')" style="background:linear-gradient(135deg,#0D47A1,#1565C0);color:#fff">
     <h3>🎓 Conseils de classe &amp; bulletins — 1er trimestre</h3><span class="arr">▼</span>
@@ -4523,6 +4541,15 @@ async function attribuerMatriculeCom() {
   </div>
 </div>
   <!-- 01/12/2026 — CONSEILS DE CLASSE & BULLETINS (1er trimestre 2026-2027) -->
+  <!-- PROFESSEURS PRINCIPAUX (09/12/2026) — modifiable par le Directeur, lecture Éducateur / Comptable -->
+  <div class="section" id="eduSecPP">
+  <div class="sec-head" onclick="toggleSec(this); ppOuvrir('edu')" style="background:linear-gradient(135deg,#0D47A1,#1976D2);color:#fff">
+    <h3>🎓 Professeurs principaux <span id="ppCount_edu" style="font-size:0.78em;opacity:0.85"></span></h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div id="ppZone_edu" style="padding:10px 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
+  </div>
+</div>
   <div class="section" id="eduSecConseils">
   <div class="sec-head" onclick="toggleSec(this); cbOuvrir('edu')" style="background:linear-gradient(135deg,#0D47A1,#1565C0);color:#fff">
     <h3>🎓 Conseils de classe &amp; bulletins — 1er trimestre</h3><span class="arr">▼</span>
@@ -20918,9 +20945,9 @@ function _mxDessiner() {
   h += '<div style="overflow:auto;max-height:70vh;border:1px solid #ECEFF1;border-radius:8px"><table id="mxTable" style="border-collapse:collapse;width:100%;background:#fff"><thead><tr>'
     + '<th style="' + th + ';text-align:left;padding-left:6px">Élève</th>'
     + C.mats.map(function (m) {
-      var manq = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && (C.calcule[e.matricule] || {})[m.cle] == null; }).length;
+      var manq = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && (C.calcule[e.matricule] || {})[m.cle] == null && !_mxLV2Ailleurs(C, e, m); }).length;
       // 06/12/2026 — « complet » = PUBLIÉE pour tous (le bulletin n'utilise que les moyennes publiées) ; calculée non publiée = NC au bulletin
-      var nonPub = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]); }).length - manq;
+      var nonPub = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && !_mxLV2Ailleurs(C, e, m); }).length - manq;
       return '<th style="' + th + (manq === C.eleves.length ? ';background:#B71C1C' : (nonPub ? ';background:#E65100' : '')) + '">' + _ebEsc(m.nom)
         + '<div style="font-weight:normal;font-size:8.5px;opacity:0.9">' + _ebEsc((m.profs || []).join(' / ') || 'prof ?') + '</div>'
         + '<div style="font-size:9px;font-weight:700;color:' + (manq || nonPub ? '#FFE0B2' : '#C8E6C9') + '">' + (manq ? (manq === C.eleves.length ? '❌ aucune' : '⚠️ ' + manq + ' manq.') : (nonPub ? '⏳ ' + (nonPub === C.eleves.length ? 'NON publiée' : nonPub + ' non publ.') : '✅ publiée')) + '</div>'
@@ -20935,8 +20962,9 @@ function _mxDessiner() {
         + (/absent/i.test(e.origine || '') ? ' <span style="background:#FFE0B2;color:#E65100;border-radius:4px;padding:0 3px;font-weight:700">ABSENT DE PSS</span>' : '') + '</div></td>'
         + C.mats.map(function (m, j) {
           var p = pub[m.cle], c = cal[m.cle], v = p ? String(p.v).replace('.', ',') : '';
-          return '<td style="' + td + (p || c != null ? '' : ';background:#FFEBEE') + '"><input data-i="' + i + '" data-j="' + j + '" value="' + _ebEsc(v) + '"' + (!p && c != null ? ' placeholder="' + String(Math.round(c * 100) / 100).replace('.', ',') + '"' : '')
-            + ' title="' + (p ? 'publiée par ' + _ebEsc(p.par || '') : (c != null ? 'calculée sur les notes, non publiée' : 'aucune moyenne')) + '" inputmode="decimal" oninput="mxMarque(this)" style="width:40px;padding:3px 1px;border:1px solid ' + (p ? '#CFD8DC' : '#EF9A9A') + ';border-radius:4px;text-align:center;font-size:11px;font-weight:600"></td>';
+          var autreLV2 = !p && c == null && _mxLV2Ailleurs(C, e, m);
+          return '<td style="' + td + (p || c != null ? '' : (autreLV2 ? ';background:#ECEFF1' : ';background:#FFEBEE')) + '"><input data-i="' + i + '" data-j="' + j + '" value="' + _ebEsc(v) + '"' + (!p && c != null ? ' placeholder="' + String(Math.round(c * 100) / 100).replace('.', ',') + '"' : '')
+            + ' title="' + (p ? 'publiée par ' + _ebEsc(p.par || '') : (c != null ? 'calculée sur les notes, non publiée' : 'aucune moyenne')) + '" inputmode="decimal" oninput="mxMarque(this)" style="width:40px;padding:3px 1px;border:1px solid ' + (p || autreLV2 ? '#CFD8DC' : '#EF9A9A') + ';border-radius:4px;text-align:center;font-size:11px;font-weight:600"></td>';
         }).join('')
         + '<td id="mxMG' + i + '" style="' + td + ';font-weight:700;color:#1F4E79"></td><td id="mxRg' + i + '" style="' + td + '"></td></tr>';
     }).join('') + '</tbody><tfoot id="mxPied"></tfoot></table></div>'
@@ -20948,12 +20976,18 @@ function _mxDessiner() {
   mxRecalculer();
 }
 // 04/12/2026 — liste des professeurs à relancer (matières sans moyenne ou incomplètes) pour la classe affichée
+// 09/12/2026 — LV2 : l'élève a déjà une moyenne dans une AUTRE langue (Allemand / Espagnol) → cette colonne ne lui manque pas
+function _mxLV2Ailleurs(C, e, m) {
+  if (_mxFamille(m.cle) !== 'LV2') return false;
+  var p = C.publie[e.matricule] || {}, c = C.calcule[e.matricule] || {};
+  return C.mats.some(function (o) { return o.cle !== m.cle && _mxFamille(o.cle) === 'LV2' && (p[o.cle] || c[o.cle] != null); });
+}
 function _mxRelances(C) {
   if (!C.eleves.length || !C.mats.length) return '';
   var aucune = [], partiel = [], nonPubl = [];
   C.mats.forEach(function (m, j) {
-    var manq = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && (C.calcule[e.matricule] || {})[m.cle] == null; }).length;
-    var nonPub = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]); }).length - manq;
+    var manq = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && (C.calcule[e.matricule] || {})[m.cle] == null && !_mxLV2Ailleurs(C, e, m); }).length;
+    var nonPub = C.eleves.filter(function (e) { return !((C.publie[e.matricule] || {})[m.cle]) && !_mxLV2Ailleurs(C, e, m); }).length - manq;
     var t = '<b>' + _ebEsc(m.nom) + '</b> — ' + _ebEsc((m.profs || []).join(' / ') || 'professeur non trouvé dans l\'EDT');
     if (nonPub) {   // 06/12/2026 — le Directeur (la Directrice à CPP Les Princes) publie à la place du professeur qui a oublié
       var A = _mxAPublier(C, m);
@@ -21023,9 +21057,11 @@ function mxRecalculer() {
   var C = window._MXC; if (!C) return;
   var coefs = C.mats.map(function (m) { var el = document.querySelector('#mxTable input[data-k="' + m.cle + '"]'); var v = el ? parseFloat(String(el.value).replace(',', '.')) : 1; return isNaN(v) ? 0 : v; });
   var val = C.eleves.map(function (e, i) { return C.mats.map(function (m, j) { var inp = document.querySelector('#mxTable input[data-i="' + i + '"][data-j="' + j + '"]'); return inp ? _mxVal(inp) : null; }); });
+  // 09/12/2026 — LV2 : un élève fait UNE langue (Allemand OU Espagnol) → une seule LV2 comptée, et l'autre colonne vide n'est pas « manquante »
+  var estLV2 = C.mats.map(function (m) { return _mxFamille(m.cle) === 'LV2'; });
   var mg = val.map(function (ligne) {
-    var s = 0, c = 0;
-    ligne.forEach(function (x, j) { if (x !== null && coefs[j] > 0) { s += x * coefs[j]; c += coefs[j]; } });
+    var s = 0, c = 0, lv2 = false;
+    ligne.forEach(function (x, j) { if (x !== null && coefs[j] > 0) { if (estLV2[j]) { if (lv2) return; lv2 = true; } s += x * coefs[j]; c += coefs[j]; } });
     return c ? Math.round(s / c * 100) / 100 : null;
   });
   var tri = mg.map(function (v, i) { return { v: v, i: i }; }).filter(function (x) { return x.v !== null; }).sort(function (a, b) { return b.v - a.v; });
@@ -21041,9 +21077,10 @@ function mxRecalculer() {
     var som = t.reduce(function (a, b) { return a + b; }, 0); return { n: t.length, moy: som / t.length, max: Math.max.apply(null, t), min: Math.min.apply(null, t), sup10: t.filter(function (x) { return x >= 10; }).length,
       entre: t.filter(function (x) { return x >= 8.5 && x < 10; }).length, inf85: t.filter(function (x) { return x < 8.5; }).length }; };
   // 09/12/2026 — conseil de classe : « classé » = moyenne générale calculée sur TOUTES les matières (aucune moyenne manquante)
-  var classe = mg.map(function (v, i) { return v !== null && val[i].every(function (x, j) { return x !== null || !(coefs[j] > 0); }); });
+  var classe = mg.map(function (v, i) { var aLV2 = val[i].some(function (x, j) { return estLV2[j] && x !== null; });
+    return v !== null && val[i].every(function (x, j) { return x !== null || !(coefs[j] > 0) || (estLV2[j] && aLV2); }); });
   var parMat = C.mats.map(function (m, j) { return st(val.map(function (l) { return l[j]; })); }), g = st(mg.map(function (v, i) { return classe[i] ? v : null; }));
-  var manque = 0; val.forEach(function (l) { l.forEach(function (x) { if (x === null) manque++; }); });
+  var manque = 0; val.forEach(function (l) { var aLV2 = l.some(function (x, j) { return estLV2[j] && x !== null; }); l.forEach(function (x, j) { if (x === null && !(estLV2[j] && aLV2)) manque++; }); });
   // 06/12/2026 — moyennes présentes ici (calculées ou saisies) mais PAS publiées : elles sont NC sur le bulletin
   var nonPubT = 0; C.eleves.forEach(function (e, i) { C.mats.forEach(function (m, j) { if (!((C.publie[e.matricule] || {})[m.cle]) && val[i][j] !== null) nonPubT++; }); });
   C.stats = { parMat: parMat, g: g, manque: manque };
@@ -21167,7 +21204,8 @@ async function mxToutesClasses(format) {
       var coefs = T.mats.map(function (m) { return _mxCoef(m.cle); });
       var valDe = function (e) { var p = T.publie[e.matricule] || {}, c = T.calcule[e.matricule] || {};
         return T.mats.map(function (m) { return p[m.cle] ? num(p[m.cle].v) : (c[m.cle] != null ? Math.round(c[m.cle] * 100) / 100 : null); }); };
-      var mgDe = function (v) { var s = 0, c = 0; v.forEach(function (x, j) { if (x !== null && coefs[j] > 0) { s += x * coefs[j]; c += coefs[j]; } }); return c ? Math.round(s / c * 100) / 100 : null; };
+      var estLV2 = T.mats.map(function (m) { return _mxFamille(m.cle) === 'LV2'; });   // 09/12/2026 — une seule LV2
+      var mgDe = function (v) { var s = 0, c = 0, l2 = false; v.forEach(function (x, j) { if (x !== null && coefs[j] > 0) { if (estLV2[j]) { if (l2) return; l2 = true; } s += x * coefs[j]; c += coefs[j]; } }); return c ? Math.round(s / c * 100) / 100 : null; };
       var tous = T.eleves.map(function (e) { var v = valDe(e); return { e: e, v: v, mg: mgDe(v) }; });
       var tri = tous.filter(function (x) { return x.mg !== null; }).sort(function (a, b) { return b.mg - a.mg; });
       tri.forEach(function (x, k) { x.rang = (k > 0 && x.mg === tri[k - 1].mg) ? tri[k - 1].rang : k + 1; });
@@ -21176,7 +21214,7 @@ async function mxToutesClasses(format) {
         eleves: miens.map(function (x) { return x.e; }), val: miens.map(function (x) { return x.v; }), mg: miens.map(function (x) { return x.mg; }), coefs: coefs, rang: {} };
       miens.forEach(function (x, i) { if (x.rang) C.rang[i] = x.rang; });
       var manque = 0; C.val.forEach(function (l) { l.forEach(function (x) { if (x === null) manque++; }); });
-      var clas = C.mg.map(function (v, i) { return v !== null && C.val[i].every(function (x, j) { return x !== null || !(coefs[j] > 0); }) ? v : null; });   // 09/12/2026 — classés
+      var clas = C.mg.map(function (v, i) { var a2 = C.val[i].some(function (x, j) { return estLV2[j] && x !== null; }); return v !== null && C.val[i].every(function (x, j) { return x !== null || !(coefs[j] > 0) || (estLV2[j] && a2); }) ? v : null; });   // 09/12/2026 — classés
       C.stats = { parMat: C.mats.map(function (m, j) { return st(C.val.map(function (l) { return l[j]; })); }), g: st(clas), manque: manque };
       window._MXC = C;
       return _mxTableExport(format === 'xls');
@@ -25726,6 +25764,90 @@ async function cdtEnregistrer(pfx, btn) {
     setTimeout(function () { cdtOuvrir(pfx, true); }, 1200);
   } catch (e) { showToast('❌ ' + (e.message || e), 'error'); }
   finally { if (btn) { btn.disabled = false; btn.textContent = '💾 Enregistrer la classe'; } }
+}
+</script>
+
+<script>
+// ============================================================
+// PROFESSEURS PRINCIPAUX (09/12/2026) — onglet PROFS_PRINCIPAUX de chaque base
+// Directeur : modifie (un seul PP par classe) · Éducateur / Comptable : lecture seule
+// ============================================================
+var PP_CACHE = {};
+function _ppCle(c) { return String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
+function _ppOrdre(c) { var t = _ppCle(c), o = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE', '1A', '2A', '3A'];
+  for (var i = 0; i < o.length; i++) if (t.indexOf(o[i]) === 0) return i; return 99; }
+async function ppOuvrir(pfx, force) {
+  var z = document.getElementById('ppZone_' + pfx); if (!z) return;
+  var ec = currentStaff.ecole, id = (typeof SHEETS_IDS_2026_2027 !== 'undefined' && SHEETS_IDS_2026_2027[ec]) || SHEETS_IDS[ec];
+  if (!id) { z.innerHTML = '<p style="color:var(--rouge)">Base de l\'école introuvable.</p>'; return; }
+  if (PP_CACHE[ec] && !force) return _ppRendre(pfx);
+  z.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">⏳ Chargement…</p>';
+  try {
+    var meta = await (await pssFetch('https://sheets.googleapis.com/v4/spreadsheets/' + id + '?fields=sheets.properties.title&key=' + API_KEY)).json();
+    var classes = (meta.sheets || []).map(function (s) { return String(s.properties.title || '').trim(); })
+      .filter(function (n) { return /^(\dEME|2NDE|1ERE|TLE|\dA\s)/i.test(n) && !/EDT|ATTENTE|AVANT|ARCHIVE|NOTES|BULLETIN/i.test(n); });
+    var pp = [], ens = [];
+    try { pp = await _mxLire(id, 'PROFS_PRINCIPAUX!A2:D'); } catch (e) {}
+    try { ens = await _mxLire(id, 'ENSEIGNANTS!A2:B'); } catch (e) {}
+    var map = {}; pp.forEach(function (r) { if (r[0]) map[_ppCle(r[0])] = { prof: String(r[1] || '').trim(), par: String(r[2] || '').trim(), date: String(r[3] || '').trim() }; });
+    pp.forEach(function (r) { if (r[0] && !classes.some(function (c) { return _ppCle(c) === _ppCle(r[0]); })) classes.push(String(r[0]).trim()); });
+    classes.sort(function (a, b) { return _ppOrdre(a) - _ppOrdre(b) || a.localeCompare(b, 'fr', { numeric: true }); });
+    var noms = {}; ens.forEach(function (r) { var n = String(r[0] || '').trim(); if (n) noms[n] = String(r[1] || '').trim(); });
+    PP_CACHE[ec] = { id: id, classes: classes, map: map, noms: noms };
+    _ppRendre(pfx);
+  } catch (e) { z.innerHTML = '<p style="color:var(--rouge);font-size:0.85em">Erreur de chargement : ' + _ebEsc(e.message) + '</p>'; }
+}
+function _ppRendre(pfx) {
+  var D = PP_CACHE[currentStaff.ecole], z = document.getElementById('ppZone_' + pfx); if (!D || !z) return;
+  var edit = pfx === 'dir', avec = D.classes.filter(function (c) { return (D.map[_ppCle(c)] || {}).prof; }).length;
+  var cpt = document.getElementById('ppCount_' + pfx); if (cpt) cpt.textContent = '(' + avec + '/' + D.classes.length + ' classes)';
+  var dl = edit ? '<datalist id="ppNoms">' + Object.keys(D.noms).sort().map(function (n) { return '<option value="' + _ebEsc(n) + '">' + _ebEsc(D.noms[n]) + '</option>'; }).join('') + '</datalist>' : '';
+  var th = 'padding:7px 6px;background:#0D47A1;color:#fff;font-size:0.78em;text-align:left';
+  var h = dl + '<div style="font-size:0.78em;color:#455A64;margin-bottom:8px">' + (edit
+      ? 'Un seul professeur principal par classe. Tapez ou choisissez le nom, puis 💾. Les enseignants voient leur(s) classe(s) de PP dans leur espace.'
+      : 'Liste tenue par le Directeur (lecture seule).') + '</div>'
+    + '<div style="display:flex;gap:6px;margin-bottom:8px"><button onclick="ppOuvrir(\'' + pfx + '\', true)" style="padding:6px 12px;background:#fff;color:#0D47A1;border:1.5px solid #0D47A1;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>'
+    + '<button onclick="ppImprimer()" style="padding:6px 12px;background:#fff;color:#B71C1C;border:1.5px solid #B71C1C;border-radius:8px;font-size:0.8em;cursor:pointer">📄 Imprimer la liste</button></div>'
+    + '<div style="overflow:auto;border:1px solid #ECEFF1;border-radius:8px"><table style="border-collapse:collapse;width:100%;background:#fff"><thead><tr>'
+    + '<th style="' + th + '">Classe</th><th style="' + th + '">Professeur principal</th>' + (edit ? '<th style="' + th + '"></th>' : '') + '<th style="' + th + '">Modifié</th></tr></thead><tbody>'
+    + D.classes.map(function (c, i) {
+      var v = D.map[_ppCle(c)] || {}, td = 'padding:5px 6px;border-bottom:1px solid #ECEFF1;font-size:0.82em';
+      return '<tr' + (v.prof ? '' : ' style="background:#FFF8E1"') + '><td style="' + td + ';font-weight:700;white-space:nowrap">' + _ebEsc(c) + '</td><td style="' + td + '">'
+        + (edit ? '<input id="ppIn_' + i + '" list="ppNoms" value="' + _ebEsc(v.prof || '') + '" placeholder="— aucun PP —" style="width:100%;min-width:180px;padding:5px;border:1px solid #CFD8DC;border-radius:6px;font-size:0.95em">'
+                : (v.prof ? _ebEsc(v.prof) : '<span style="color:#E65100">— non désigné —</span>')) + '</td>'
+        + (edit ? '<td style="' + td + '"><button onclick="ppEnregistrer(' + i + ')" id="ppBtn_' + i + '" style="padding:5px 10px;background:#0D47A1;color:#fff;border:none;border-radius:6px;cursor:pointer">💾</button></td>' : '')
+        + '<td style="' + td + ';font-size:0.72em;color:#78909C" id="ppMaj_' + i + '">' + _ebEsc([v.par, v.date].filter(Boolean).join(' · ')) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  z.innerHTML = h;
+}
+async function ppEnregistrer(i) {
+  if (currentStaff.profil !== 'DIR' && currentStaff.profil !== 'FOND') { alert('Réservé au Directeur.'); return; }
+  var D = PP_CACHE[currentStaff.ecole], c = D.classes[i], inp = document.getElementById('ppIn_' + i), b = document.getElementById('ppBtn_' + i), m = document.getElementById('ppMaj_' + i);
+  var prof = String(inp.value || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  var ancien = (D.map[_ppCle(c)] || {}).prof || '';
+  if (prof === ancien) { m.textContent = 'inchangé'; return; }
+  if (ancien && !confirm(c + ' : remplacer ' + ancien + ' par ' + (prof || '(aucun PP)') + ' ?')) { inp.value = ancien; return; }
+  var par = (currentStaff.nom || currentStaff.matricule || 'Directeur') + ' (Directeur)';
+  b.disabled = true; b.textContent = '⏳';
+  try {
+    var r = await appelJSONP(APP_SCRIPT_URL_ADMIN, { action: 'enregistrerProfPrincipal', sheetsId: D.id, classe: c, prof: prof, par: par, role: 'DIRECTEUR' }, 25000);
+    if (r && r.succes) {
+      var now = new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      D.map[_ppCle(c)] = { prof: prof, par: par, date: now }; inp.value = prof; m.textContent = '✅ ' + par + ' · ' + now;
+      var tr = inp.closest('tr'); if (tr) tr.style.background = prof ? '' : '#FFF8E1';
+    } else { m.textContent = '❌ ' + ((r && r.message) || 'erreur'); }
+  } catch (e) { m.textContent = '❌ réseau'; }
+  b.disabled = false; b.textContent = '💾';
+}
+function ppImprimer() {
+  var D = PP_CACHE[currentStaff.ecole]; if (!D) return;
+  var lib = (typeof ECOLE_LABELS !== 'undefined' && ECOLE_LABELS[currentStaff.ecole]) || currentStaff.ecole;
+  var w = window.open('', '_blank');
+  w.document.write('<html><head><title>Professeurs principaux</title><style>@page{size:A4;margin:12mm}body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:5px}th{background:#D6E4F0}</style></head><body>'
+    + '<h3 style="text-align:center">' + _ebEsc(lib) + '<br>LISTE DES PROFESSEURS PRINCIPAUX — 2026-2027</h3><table><tr><th>N°</th><th>Classe</th><th>Professeur principal</th></tr>'
+    + D.classes.map(function (c, i) { return '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + _ebEsc(c) + '</td><td>' + _ebEsc((D.map[_ppCle(c)] || {}).prof || '') + '</td></tr>'; }).join('')
+    + '</table></body></html>');
+  w.document.close(); setTimeout(function () { w.print(); }, 300);
 }
 </script>
 </body>
