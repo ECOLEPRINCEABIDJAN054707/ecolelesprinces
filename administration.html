@@ -21395,7 +21395,8 @@ function _sataStats(D) {
     var r5 = num(x[9]); if (r5 !== null) { if (r5 >= 7) S.oui++; else if (r5 >= 4) S.nsp++; else S.non++; }
     var nv = String(x[4] || '—'), N = S.niv[nv] = S.niv[nv] || { n: 0, sat: 0, tot: 0 };
     N.n++; for (var k = 0; k < 4; k++) { var w = num(x[5 + k]); if (w !== null) { N.tot++; if (w >= 4) N.sat++; } }
-    if (String(x[10] || '').trim()) S.sugg.push({ d: String(x[0] || '').split(' ')[0], niv: nv, t: String(x[10]).trim() });
+    var dt = x[0]; if (typeof dt === 'number' || /^\d+(\.\d+)?$/.test(String(dt))) { var dd = new Date(Math.round((parseFloat(dt) - 25569) * 86400000)); dt = ('0' + dd.getUTCDate()).slice(-2) + '/' + ('0' + (dd.getUTCMonth() + 1)).slice(-2) + '/' + dd.getUTCFullYear(); }   // date au format Sheets → jj/mm/aaaa
+    if (String(x[10] || '').trim()) S.sugg.push({ d: String(dt || '').split(' ')[0], niv: nv, t: String(x[10]).trim() });
   });
   var tq = S.q.reduce(function (a, q) { return a + q.n; }, 0), ts = S.q.reduce(function (a, q) { return a + q.sat; }, 0);
   S.indice = tq ? Math.round(ts / tq * 100) : null;
