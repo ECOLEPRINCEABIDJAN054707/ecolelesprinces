@@ -828,6 +828,7 @@ table tr:nth-child(even){background:#F8FAFD}
       <button onclick="tb1Affiche()" style="padding:7px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button>
       <button onclick="tb1Diplomes()" style="padding:7px 12px;background:linear-gradient(135deg,#C9A227,#8D6E00);color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">🎓 Diplômes d'honneur</button>
       <button onclick="tb1Majors()" style="padding:7px 12px;background:linear-gradient(135deg,#0B1F3A,#1F3864);color:#FFD54F;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">👑 Prix d'excellence (3 meilleurs)</button>
+      <button onclick="tb1AfficheRegles()" style="padding:7px 12px;background:#E8F5E9;color:#1B5E20;border:1.5px solid #43A047;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">📜 Affiche des règles</button>
     </div>
     <div id="tb1Zone_dir" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
@@ -3522,6 +3523,7 @@ async function sauvegarderPersonnelDir(idx) {
       <button onclick="tb1Affiche()" style="padding:7px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button>
       <button onclick="tb1Diplomes()" style="padding:7px 12px;background:linear-gradient(135deg,#C9A227,#8D6E00);color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">🎓 Diplômes d'honneur</button>
       <button onclick="tb1Majors()" style="padding:7px 12px;background:linear-gradient(135deg,#0B1F3A,#1F3864);color:#FFD54F;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">👑 Prix d'excellence (3 meilleurs)</button>
+      <button onclick="tb1AfficheRegles()" style="padding:7px 12px;background:#E8F5E9;color:#1B5E20;border:1.5px solid #43A047;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">📜 Affiche des règles</button>
     </div>
     <div id="tb1Zone_com" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
@@ -4616,6 +4618,7 @@ async function attribuerMatriculeCom() {
       <button onclick="tb1Affiche()" style="padding:7px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button>
       <button onclick="tb1Diplomes()" style="padding:7px 12px;background:linear-gradient(135deg,#C9A227,#8D6E00);color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">🎓 Diplômes d'honneur</button>
       <button onclick="tb1Majors()" style="padding:7px 12px;background:linear-gradient(135deg,#0B1F3A,#1F3864);color:#FFD54F;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">👑 Prix d'excellence (3 meilleurs)</button>
+      <button onclick="tb1AfficheRegles()" style="padding:7px 12px;background:#E8F5E9;color:#1B5E20;border:1.5px solid #43A047;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">📜 Affiche des règles</button>
     </div>
     <div id="tb1Zone_edu" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
@@ -21338,7 +21341,7 @@ async function mxToutesClasses(format) {
 // Directeur, Éducateur et Comptable de chaque école : leur école.
 var TB1 = { parEcole: {}, data: null, maj: '', ecole: '' };
 // 10/12/2026 — critères des distinctions (usage des grands établissements) : moyenne, aucune matière faible, conduite, assiduité
-var TB1_CRIT = { moy: 14, minMat: 10, conduite: 15, absNJ: 5 };   // 10/12/2026 — décision du Fondateur : moyenne ≥ 14, aucune matière < 10, conduite ≥ 15, ≤ 5 h d'absence non justifiée   // absNJ = heures d'absence NON justifiées au trimestre (maximum)
+var TB1_CRIT = { moy: 14, minMat: 9.5, conduite: 14, absNJ: 10 };   // 10/12/2026 — décision du Fondateur : moyenne ≥ 14, aucune matière < 9,5, conduite ≥ 14, ≤ 10 h d'absence non justifiée (justificatifs vérifiés)   // absNJ = heures d'absence NON justifiées au trimestre (maximum)
 function _tb1Raisons(x) {
   var f = function (v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ','); }, r = [];
   if (x.mg === null || !x.complet) { r.push('non classé'); return r; }
@@ -21459,7 +21462,7 @@ function _tb1Html() {
   h += '</table>';
   // Meilleurs élèves
   var LAU = _tb1Laureats(D), top = LAU.slice(0, 15);
-  h += '<div style="margin:14px 0 4px;padding:8px 10px;background:#F3E5F5;border-radius:8px;font-size:11.5px;color:#4A148C"><b>Critères des distinctions</b> : moyenne ≥ ' + TB1_CRIT.moy + ' · aucune matière sous ' + TB1_CRIT.minMat + ' · conduite ≥ ' + TB1_CRIT.conduite
+  h += '<div style="margin:14px 0 4px;padding:8px 10px;background:#F3E5F5;border-radius:8px;font-size:11.5px;color:#4A148C"><b>Critères des distinctions</b> : moyenne ≥ ' + TB1_CRIT.moy + ' · aucune matière sous ' + String(TB1_CRIT.minMat).replace('.', ',') + ' · conduite ≥ ' + TB1_CRIT.conduite
     + ' · au plus ' + TB1_CRIT.absNJ + ' h d\'absence non justifiée' + (D.absOk ? '' : ' <i>(absences non lues : critère non appliqué)</i>') + '. À égalité : matières principales, puis le moins d\'absences.</div>';
   // 10/12/2026 — indicateur de sélectivité : combien sont distingués, et pourquoi les autres ne le sont pas
   (function () {
@@ -21516,7 +21519,7 @@ function _tb1Rendre() { var z = document.getElementById('tb1Zone_' + (TB1.pfx ||
 function tb1Affiche() {
   if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
   var top = _tb1Laureats(TB1.data).slice(0, 15);   // 10/12/2026 — mêmes critères que les distinctions
-  if (!top.length) { showToast('Aucun élève ne remplit les critères du tableau d\'honneur (moyenne ≥ ' + TB1_CRIT.moy + ', aucune matière < ' + TB1_CRIT.minMat + ', conduite ≥ ' + TB1_CRIT.conduite + ')', 'error'); return; }
+  if (!top.length) { showToast('Aucun élève ne remplit les critères du tableau d\'honneur (moyenne ≥ ' + TB1_CRIT.moy + ', aucune matière < ' + String(TB1_CRIT.minMat).replace('.', ',') + ', conduite ≥ ' + TB1_CRIT.conduite + ')', 'error'); return; }
   var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
   var E = (typeof _cbEntete === 'function') ? _cbEntete(TB1.ecole, '') : { ecoleLib: TB1.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
   var f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
@@ -21713,6 +21716,60 @@ function _tb1MajorsOuvrir(L, titre, sans) {
     + '@media print{body{background:#fff}.bar{display:none}.pg{margin:0}@page{size:A4 landscape;margin:0}}</style></head><body>'
     + '<div class="bar"><b>👑 ' + L.length + ' prix d\'excellence</b><span style="font-size:11px;opacity:.85">(3 premiers et moyenne ≥ ' + TB1_SEUILS.excellence + ')' + (sans && sans.length ? ' — non décerné : ' + sans.map(_ebEsc).join(', ') : '') + '</span><button onclick="window.print()">🖨️ Imprimer / PDF</button><span style="font-size:11px;opacity:.8">A4 paysage · marges : aucune · cochez « Graphiques d\'arrière-plan » · papier cartonné · attendez que les photos s\'affichent</span></div>'
     + L.map(page).join('') + '</body></html>');
+  w.document.close();
+}
+// ═══ 10/12/2026 — AFFICHE « COMMENT SONT ATTRIBUÉES LES DISTINCTIONS » : règles expliquées aux élèves et aux parents (sans aucun nom d'élève) ═══
+function tb1AfficheRegles() {
+  var ec = TB1.ecole || (currentStaff && currentStaff.ecole) || '';
+  var E = (typeof _cbEntete === 'function') ? _cbEntete(ec, '') : { ecoleLib: ec, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
+  var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+  var C = TB1_CRIT, S = TB1_SEUILS, v = function (x) { return String(x).replace('.', ','); };
+  var auj = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  var crit = function (ic, t, d, c) { return '<div class="cr" style="border-color:' + c + '"><div class="ic" style="background:' + c + '">' + ic + '</div><div><b>' + t + '</b><span>' + d + '</span></div></div>'; };
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>REGLES_DISTINCTIONS_' + _ebEsc(String(ec).replace(/\s+/g, '_')) + '</title>'
+    + '<style>*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{margin:0;background:#666;font-family:Arial,Helvetica,sans-serif;color:#222}'
+    + '.pg{width:210mm;height:297mm;overflow:hidden;margin:8px auto;background:#fff;padding:7mm 10mm}'
+    + '.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #4A148C;padding-bottom:5px}.hd img{height:58px}'
+    + '.ti{margin:6px 0 4px;background:linear-gradient(90deg,#4A148C,#7B1FA2);color:#fff;border-radius:12px;padding:7px;text-align:center}'
+    + '.ti h1{margin:0;font-size:22px;letter-spacing:1px;color:#FFD54F}.ti div{font-size:13px;margin-top:3px}'
+    + '.in{font-size:12px;text-align:center;color:#444;margin:4px 5mm 4px;line-height:1.4}'
+    + 'h2{font-size:14px;color:#4A148C;margin:7px 0 4px;border-left:5px solid #C9A227;padding-left:7px}'
+    + '.g{display:grid;grid-template-columns:1fr 1fr;gap:7px}.cr{display:flex;gap:9px;align-items:center;border:2px solid;border-radius:10px;padding:5px 8px;background:#fff}'
+    + '.ic{width:34px;height:34px;border-radius:50%;color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none}.cr b{display:block;font-size:14px}.cr span{font-size:11.5px;color:#555}'
+    + 'table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:4px 7px;border:1px solid #ddd}th{background:#4A148C;color:#fff}'
+    + '.box{border-radius:10px;padding:6px 10px;font-size:11.5px;line-height:1.4}.ok{background:#E8F5E9;border:1.5px solid #43A047}.wa{background:#FFF3E0;border:1.5px solid #FB8C00}.bl{background:#E3F2FD;border:1.5px solid #1E88E5}'
+    + '.ex{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}.ex div{background:#fff;border-radius:8px;padding:6px 8px;font-size:11.5px}'
+    + '.sg{display:flex;justify-content:space-between;align-items:flex-end;margin-top:6px;font-size:12px}'
+    + '.bar{position:sticky;top:0;background:#111;color:#fff;padding:8px 12px;font-size:13px}.bar button{padding:6px 12px;border:none;border-radius:6px;background:#C9A227;font-weight:700;cursor:pointer}'
+    + '@media print{body{background:#fff}.bar{display:none}.pg{margin:0}@page{size:A4 portrait;margin:0}}</style></head><body>'
+    + '<div class="bar"><button onclick="window.print()">🖨️ Imprimer / PDF</button> &nbsp;A4 portrait · marges : aucune · cochez « Graphiques d\'arrière-plan »</div>'
+    + '<div class="pg"><div class="hd">' + (typeof CB_LOGO !== 'undefined' ? '<img src="' + CB_LOGO + '">' : '<span></span>')
+    + '<div style="text-align:center"><b style="font-size:15px;color:#1F3864">' + _ebEsc(E.ecoleLib) + '</b><br><span style="font-size:11px">Année scolaire 2026-2027</span></div>'
+    + (typeof CB_EMBLEME !== 'undefined' ? '<img src="' + CB_EMBLEME + '" style="height:42px">' : '<span></span>') + '</div>'
+    + '<div class="ti"><h1>🏆 COMMENT SONT ATTRIBUÉES LES DISTINCTIONS ?</h1><div>Tableau d\'honneur · Encouragements · Félicitations · Prix d\'excellence</div></div>'
+    + '<div class="in">Nos distinctions récompensent l\'élève <b>complet</b> : celui qui travaille dans <b>toutes</b> les matières, se conduit bien et vient régulièrement en classe. '
+    + 'Les règles sont <b>les mêmes pour tous</b> et sont appliquées automatiquement par Princes Smart School, à partir des moyennes publiées par les enseignants.</div>'
+    + '<h2>✅ Les 4 conditions à remplir — TOUTES en même temps</h2><div class="g">'
+    + crit('📊', 'Moyenne générale ≥ ' + v(C.moy) + ' / 20', 'Le niveau d\'excellence attendu.', '#4A148C')
+    + crit('📚', 'Aucune matière sous ' + v(C.minMat) + ' / 20', 'Être bon partout, pas seulement dans quelques matières.', '#1565C0')
+    + crit('🤝', 'Conduite ≥ ' + v(C.conduite) + ' / 20', 'Le respect, la discipline et le comportement comptent.', '#2E7D32')
+    + crit('🕘', 'Au plus ' + v(C.absNJ) + ' h d\'absence non justifiée', 'Sur le trimestre. Les absences justifiées ne comptent pas.', '#E65100')
+    + '</div>'
+    + '<h2>🎓 Les distinctions selon la moyenne</h2><table><tr><th>Moyenne générale</th><th>Distinction (si les 4 conditions sont remplies)</th></tr>'
+    + '<tr><td style="text-align:center"><b>' + v(S.fel) + ' et plus</b></td><td>🥇 Tableau d\'honneur avec <b>FÉLICITATIONS</b></td></tr>'
+    + '<tr><td style="text-align:center"><b>' + v(S.enc) + ' à ' + v(S.fel - 0.01) + '</b></td><td>🎖️ Tableau d\'honneur avec <b>ENCOURAGEMENTS</b></td></tr>'
+    + '<tr><td style="text-align:center"><b>' + v(S.th) + ' à ' + v(S.enc - 0.01) + '</b></td><td>📜 <b>TABLEAU D\'HONNEUR</b></td></tr>'
+    + '<tr style="background:#FFF8E1"><td style="text-align:center"><b>Top 3 de l\'établissement</b><br>et moyenne ≥ ' + v(S.excellence) + '</td><td>👑 <b>PRIX D\'EXCELLENCE</b> — Major, 2<sup>e</sup> et 3<sup>e</sup> de l\'établissement. Il peut ne pas être décerné si personne n\'atteint ' + v(S.excellence) + '.</td></tr></table>'
+    + '<h2>⚖️ En cas d\'égalité</h2><div class="box bl">Les élèves sont départagés par la <b>moyenne des matières principales</b> (les plus forts coefficients), puis par le <b>moins d\'heures d\'absence</b>. S\'ils restent à égalité, ils sont <b>ex æquo</b>.</div>'
+    + '<h2>❓ « J\'ai une bonne moyenne mais je ne suis pas au tableau d\'honneur : pourquoi ? »</h2>'
+    + '<div class="box wa">Parce qu\'au moins <b>une des 4 conditions</b> n\'est pas remplie. Exemples :<div class="ex">'
+    + '<div>📚 Moyenne 15, mais <b>9,2 en anglais</b> → une matière sous ' + v(C.minMat) + '.</div><div>🤝 Moyenne 14,8, mais <b>conduite 11</b> → comportement à améliorer.</div>'
+    + '<div>🕘 Moyenne 15,5, mais <b>16 h d\'absence non justifiée</b> → assiduité insuffisante.</div><div>📊 Moyenne <b>13,8</b> → il manque 0,2 point : c\'est l\'objectif du 2<sup>e</sup> trimestre !</div></div></div>'
+    + '<h2>📝 Une absence justifiée mais comptée comme non justifiée ?</h2><div class="box ok">Apportez le justificatif (certificat médical, mot des parents…) à <b>l\'éducateur</b> <b>avant le conseil de classe</b>. '
+    + 'Dès qu\'il est enregistré dans Princes Smart School, l\'élève est automatiquement réexaminé. Le <b>conseil de classe</b> examine chaque situation et prend la décision finale.</div>'
+    + '<div class="in" style="margin-top:6px;font-size:12.5px;color:#4A148C"><b>Chaque trimestre est une nouvelle chance : travaillez dans toutes les matières, soyez assidus et exemplaires, et votre nom sera au tableau d\'honneur !</b></div>'
+    + '<div class="sg"><div style="font-size:11px;color:#777">Règles en vigueur au 1<sup>er</sup> trimestre 2026-2027</div><div style="text-align:center">Fait à Abidjan, le ' + auj + '<br><b>' + _ebEsc(E.signTitre || 'LE DIRECTEUR DES ETUDES') + '</b><br><br><br>' + _ebEsc(E.signNom || '') + '</div></div>'
+    + '</div></body></html>');
   w.document.close();
 }
 function tb1Imprimer() {   // 10/12/2026 — document officiel A4 : en-tête de l'école, sections, signature
