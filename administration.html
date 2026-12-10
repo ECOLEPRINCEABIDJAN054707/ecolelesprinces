@@ -21402,8 +21402,11 @@ function _tb1Html() {
   h += '</table>';
   // Meilleurs élèves
   var top = cl.slice().sort(function (a, b) { return b.mg - a.mg; }).slice(0, 15);
-  h += '<h4 style="color:#4A148C;margin:14px 0 6px">🏆 Les 15 meilleures moyennes de l\'école</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>#</th><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th><th ' + th + '>Rang classe</th></tr>';
-  top.forEach(function (x, i) { h += '<tr><td ' + td + '>' + (i + 1) + '</td><td ' + td.replace('center', 'left') + '>' + _ebEsc(x.e.nom) + '</td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td.replace('center', 'center;font-weight:700;color:#2E7D32') + '>' + f2(x.mg) + '</td><td ' + td + '>' + (x.rang || '') + '</td></tr>'; });
+  h += '<h4 style="color:#4A148C;margin:14px 0 6px">🏆 Les 15 meilleures moyennes de l\'école</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>#</th><th ' + th + '>Photo</th><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th><th ' + th + '>Rang classe</th></tr>';
+  var photo = function (m) {   // 10/12/2026 — photo MENA (SIGFNE) par matricule ; sans photo : cadre « PHOTO »
+    var ini = '<div style="width:46px;height:58px;margin:auto;border-radius:6px;background:#EDE7F6;color:#4A148C;font-weight:800;align-items:center;justify-content:center;font-size:10px;display:' + (m ? 'none' : 'flex') + '">PHOTO</div>';
+    return (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(String(m).trim().toUpperCase().replace(/\s+/g, '')) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" style="width:46px;height:58px;object-fit:cover;border-radius:6px;display:block;margin:auto">' : '') + ini; };
+  top.forEach(function (x, i) { h += '<tr><td ' + td + '>' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1)) + '</td><td ' + td + '>' + photo(x.e.matricule) + '</td><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.e.nom) + '</b><br><span style="font-size:10px;color:#777">' + _ebEsc(x.e.matricule) + '</span></td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td.replace('center', 'center;font-weight:700;color:#2E7D32') + '>' + f2(x.mg) + '</td><td ' + td + '>' + (x.rang || '') + '</td></tr>'; });
   h += '</table>';
   // Élèves à risque
   var risque = cl.filter(function (x) { return x.mg < 8.5; }).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a.classe)) - MX_NIV.indexOf(_mxNiv(b.classe)) || a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || a.mg - b.mg; });
