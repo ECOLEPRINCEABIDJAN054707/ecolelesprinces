@@ -3980,7 +3980,7 @@ function _satNiveau(c) { c = String(c || '').toUpperCase(); var m = c.match(/^(6
 function _satCleLocale() { return 'pss_sat_' + SAT.trimestre + '_' + (SAT.eleve ? String(SAT.eleve.matricule).toUpperCase() : ''); }
 async function chargerSatisfaction(eleve) {
   var z = document.getElementById('satisfactionZone'); if (!z || !eleve || !eleve.matricule) return;
-  SAT.eleve = eleve; SAT.rep = {};
+  SAT.eleve = eleve; SAT.rep = {}; SAT.etape = 0; SAT.debut = 0;
   if (new Date() > SAT.fin) { z.innerHTML = ''; return; }
   var base = window._sheetsId2026 || eleve.sheetsId; if (!base) { z.innerHTML = ''; return; }
   try { if (localStorage.getItem(_satCleLocale())) { _satMerci(z, true); return; } } catch (e) {}
@@ -3988,35 +3988,59 @@ async function chargerSatisfaction(eleve) {
   if (st && st.deja) { try { localStorage.setItem(_satCleLocale(), '1'); } catch (e) {} _satMerci(z, true); return; }
   _satRendre();
 }
-function _satRendre() {
+function _satRendre() {   // 10/12/2026 — v2 : une question par écran, barre de progression, passage automatique
   var z = document.getElementById('satisfactionZone'); if (!z) return;
-  var r = SAT.rep, b = function (on) { return on ? 'background:#4A148C;color:#fff;border-color:#4A148C' : 'background:#fff;color:#4A148C;border-color:#CE93D8'; };
-  var h = '<div style="background:linear-gradient(135deg,#F3E5F5,#FFF8E1);border:2px solid #7B1FA2;border-radius:14px;padding:12px 12px 10px">'
-    + '<div style="font-weight:800;color:#4A148C;font-size:1.02em">⭐ Votre avis compte !</div>'
-    + '<div style="font-size:0.8em;color:#555;margin:3px 0 8px">5 questions, moins d’une minute. <b>Réponses anonymes</b> : l’école voit les résultats, jamais votre nom.</div>'
-    + '<div style="font-size:0.85em;font-weight:700;color:#333;margin-bottom:4px">Qui répond ?</div><div style="display:flex;gap:6px;margin-bottom:8px">'
-    + ['PARENT', 'ELEVE'].map(function (q) { return '<button onclick="SAT.rep.qui=\'' + q + '\';_satRendre()" style="flex:1;padding:8px;border:1.5px solid;border-radius:10px;font-weight:700;' + b(r.qui === q) + '">' + (q === 'PARENT' ? '👨‍👩‍👧 Le parent' : '🎒 L’élève') + '</button>'; }).join('') + '</div>';
-  SAT_Q.forEach(function (q, i) {
-    h += '<div style="font-size:0.85em;font-weight:700;color:#333;margin:6px 0 3px">' + (i + 1) + '. ' + q.t + '</div><div style="display:flex;gap:4px">';
-    for (var n = 1; n <= 5; n++) h += '<button onclick="SAT.rep.' + q.k + '=' + n + ';_satRendre()" style="flex:1;padding:6px 0;font-size:1.25em;border:none;background:none;cursor:pointer;filter:' + ((r[q.k] || 0) >= n ? 'none' : 'grayscale(1) opacity(.35)') + '">⭐</button>';
+  var r = SAT.rep, et = SAT.etape || 0, N = 7;
+  var b = function (on) { return on ? 'background:#4A148C;color:#fff;border-color:#4A148C' : 'background:#fff;color:#4A148C;border-color:#CE93D8'; };
+  var h = '<div style="background:linear-gradient(135deg,#F3E5F5,#FFF8E1);border:2px solid #7B1FA2;border-radius:14px;padding:12px">'
+    + '<div style="text-align:center;background:linear-gradient(135deg,#4A148C,#7B1FA2);color:#fff;border-radius:10px;padding:10px 8px;margin-bottom:10px">'
+    + '<div style="font-size:1.12em;font-weight:900;line-height:1.25">📣 Parents, votre avis peut changer l’école de votre enfant !</div>'
+    + '<div style="font-size:0.82em;margin-top:4px;color:#FFE082;font-weight:700">⏱️ 1 minute · 🔒 100 % anonyme · 📅 avant le 15 janvier</div></div>';
+  if (et === 0 && !SAT.debut) {
+    h += '<div style="font-size:0.86em;color:#333;line-height:1.5;text-align:center;margin:4px 0 10px"><b>La Direction lira chaque réponse</b> pour améliorer les cours, l’accueil et la sécurité.<br>'
+      + '<span style="color:#6A1B9A">🔒 Votre nom n’est jamais enregistré.</span></div>'
+      + '<button onclick="SAT.debut=1;SAT.etape=1;_satRendre()" style="width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,#E65100,#FB8C00);color:#fff;font-weight:900;font-size:1.05em;box-shadow:0 3px 8px rgba(230,81,0,.35)">👉 Je donne mon avis</button></div>';
+    z.innerHTML = h; return;
+  }
+  if (et < 1) et = SAT.etape = 1;   // 10/12/2026 — plus de question « qui répond » : le contenu des réponses suffit
+  var pct = Math.round((et - 1) / 5 * 100);
+  h += '<div style="display:flex;justify-content:space-between;font-size:0.75em;color:#6A1B9A;font-weight:700;margin-bottom:3px"><span>' + (et <= 5 ? 'Question ' + et + ' sur 5' : 'Dernière étape') + '</span><span>' + pct + ' %</span></div>'
+    + '<div style="height:7px;background:#E1BEE7;border-radius:6px;overflow:hidden;margin-bottom:12px"><div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#7B1FA2,#E65100);transition:width .3s"></div></div>';
+  var suivant = 'setTimeout(function(){SAT.etape=' + (et + 1) + ';_satRendre()},250);';
+  if (et === 0) {
+    h += '<div style="font-size:1em;font-weight:800;color:#222;text-align:center;margin:6px 0 12px">Qui répond au questionnaire ?</div><div style="display:flex;gap:8px">'
+      + ['PARENT', 'ELEVE'].map(function (q) { return '<button onclick="SAT.rep.qui=\'' + q + '\';_satRendre();' + suivant + '" style="flex:1;padding:16px 6px;border:2px solid;border-radius:12px;font-weight:800;font-size:1em;' + b(r.qui === q) + '">' + (q === 'PARENT' ? '👨‍👩‍👧<br>Le parent' : '🎒<br>L’élève') + '</button>'; }).join('') + '</div>';
+  } else if (et >= 1 && et <= 4) {   // 10/12/2026 — 3 visages (décision du Fondateur) : 1 = insatisfait, 3 = moyen, 5 = satisfait
+    var q = SAT_Q[et - 1], v = r[q.k] || 0;
+    var CH = [[1, '😞', 'Insatisfait', '#C62828'], [3, '😐', 'Moyen', '#EF6C00'], [5, '😊', 'Satisfait', '#2E7D32']];   // échelle équilibrée : 1 négatif, 1 neutre, 1 positif
+    h += '<div style="font-size:1em;font-weight:800;color:#222;text-align:center;margin:6px 0 12px;line-height:1.35">' + q.t + '</div><div style="display:flex;gap:8px">';
+    CH.forEach(function (c) { var on = v === c[0];
+      h += '<button onclick="SAT.rep.' + q.k + '=' + c[0] + ';_satRendre();' + suivant + '" style="flex:1;padding:10px 4px;border:2px solid ' + c[3] + ';border-radius:12px;cursor:pointer;background:' + (on ? c[3] : '#fff') + ';color:' + (on ? '#fff' : c[3]) + ';font-weight:800;font-size:0.82em">'
+        + '<div style="font-size:2.2em;line-height:1.1">' + c[1] + '</div>' + c[2] + '</button>'; });
     h += '</div>';
-  });
-  h += '<div style="font-size:0.85em;font-weight:700;color:#333;margin:8px 0 3px">5. Recommanderiez-vous l’école à un parent ou à un ami ? <span style="font-weight:400;color:#777">(0 = pas du tout, 10 = certainement)</span></div><div style="display:flex;gap:3px;flex-wrap:wrap">';
-  for (var k = 0; k <= 10; k++) { var c = k <= 6 ? '#E53935' : k <= 8 ? '#FB8C00' : '#43A047';
-    h += '<button onclick="SAT.rep.q5=' + k + ';_satRendre()" style="flex:1;min-width:24px;padding:7px 0;border:1.5px solid ' + c + ';border-radius:8px;font-weight:800;' + (r.q5 === k ? 'background:' + c + ';color:#fff' : 'background:#fff;color:' + c) + '">' + k + '</button>'; }
-  h += '</div><div style="font-size:0.85em;font-weight:700;color:#333;margin:8px 0 3px">Une suggestion pour nous améliorer ? <span style="font-weight:400;color:#777">(facultatif)</span></div>'
-    + '<textarea id="satSugg" maxlength="500" rows="2" style="width:100%;box-sizing:border-box;border:1.5px solid #CE93D8;border-radius:10px;padding:8px;font-size:0.9em" oninput="SAT.rep.sugg=this.value">' + String(r.sugg || '').replace(/</g, '&lt;') + '</textarea>'
-    + '<div id="satMsg" style="font-size:0.82em;margin:6px 0;color:#C62828"></div>'
-    + '<button id="satBtn" onclick="envoyerSatisfaction()" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#4A148C,#7B1FA2);color:#fff;font-weight:800;font-size:0.95em">📨 Envoyer mon avis</button></div>';
-  z.innerHTML = h;
+  } else if (et === 5) {   // 10/12/2026 — 3 réponses : non = 0, je ne sais pas = 5, oui certainement = 10
+    var R5 = [[0, '❌', 'Non', '#C62828'], [5, '🤔', 'Je ne sais pas', '#757575'], [10, '✅', 'Oui, certainement', '#2E7D32']];
+    h += '<div style="font-size:1em;font-weight:800;color:#222;text-align:center;margin:6px 0 12px;line-height:1.35">Recommanderiez-vous l’école à un parent ou à un ami ?</div><div style="display:flex;gap:8px">';
+    R5.forEach(function (c) { var on = r.q5 === c[0];
+      h += '<button onclick="SAT.rep.q5=' + c[0] + ';_satRendre();' + suivant + '" style="flex:1;padding:10px 4px;border:2px solid ' + c[3] + ';border-radius:12px;cursor:pointer;background:' + (on ? c[3] : '#fff') + ';color:' + (on ? '#fff' : c[3]) + ';font-weight:800;font-size:0.82em">'
+        + '<div style="font-size:1.9em;line-height:1.15">' + c[1] + '</div>' + c[2] + '</button>'; });
+    h += '</div>';
+  } else {
+    h += '<div style="font-size:1em;font-weight:800;color:#222;text-align:center;margin:6px 0 8px">Une idée pour améliorer l’école ? <span style="font-weight:400;color:#777;font-size:0.85em">(facultatif)</span></div>'
+      + '<textarea id="satSugg" maxlength="500" rows="3" placeholder="Écrivez ici votre suggestion…" style="width:100%;box-sizing:border-box;border:1.5px solid #CE93D8;border-radius:10px;padding:9px;font-size:0.92em" oninput="SAT.rep.sugg=this.value">' + String(r.sugg || '').replace(/</g, '&lt;') + '</textarea>'
+      + '<div id="satMsg" style="font-size:0.82em;margin:6px 0;color:#C62828"></div>'
+      + '<button id="satBtn" onclick="envoyerSatisfaction()" style="width:100%;padding:13px;border:none;border-radius:12px;background:linear-gradient(135deg,#2E7D32,#43A047);color:#fff;font-weight:900;font-size:1.05em">📨 Envoyer mon avis</button>';
+  }
+  if (et > 1) h += '<div style="text-align:center;margin-top:10px"><a href="javascript:void(0)" onclick="SAT.etape=' + (et - 1) + ';_satRendre()" style="font-size:0.8em;color:#6A1B9A">← Question précédente</a></div>';
+  z.innerHTML = h + '</div>';
 }
 async function envoyerSatisfaction() {
   var r = SAT.rep, msg = document.getElementById('satMsg'), btn = document.getElementById('satBtn'), e = SAT.eleve;
-  if (!r.qui) { msg.textContent = 'Indiquez qui répond : le parent ou l’élève.'; return; }
-  if (!r.q1 || !r.q2 || !r.q3 || !r.q4 || r.q5 === undefined) { msg.textContent = 'Merci de répondre aux 5 questions.'; return; }
+  var manque = !r.q1 ? 1 : !r.q2 ? 2 : !r.q3 ? 3 : !r.q4 ? 4 : r.q5 === undefined ? 5 : -1;
+  if (manque >= 0) { SAT.etape = manque; _satRendre(); return; }
   btn.disabled = true; btn.textContent = '⏳ Envoi…';
   var d = await _satJsonp({ action: 'enregistrerSatisfaction', sheetsId: window._sheetsId2026 || e.sheetsId, matricule: e.matricule, trimestre: SAT.trimestre,
-    qui: r.qui, niveau: _satNiveau(window._classe2026 || e.classe), q1: r.q1, q2: r.q2, q3: r.q3, q4: r.q4, q5: r.q5, suggestion: r.sugg || '' });
+    qui: '', niveau: _satNiveau(window._classe2026 || e.classe), q1: r.q1, q2: r.q2, q3: r.q3, q4: r.q4, q5: r.q5, suggestion: r.sugg || '' });
   if (d && (d.succes || d.deja)) { try { localStorage.setItem(_satCleLocale(), '1'); } catch (x) {} _satMerci(document.getElementById('satisfactionZone'), !!d.deja); return; }
   btn.disabled = false; btn.textContent = '📨 Envoyer mon avis'; msg.textContent = '❌ ' + ((d && d.message) || 'Envoi impossible, réessayez.');
 }
