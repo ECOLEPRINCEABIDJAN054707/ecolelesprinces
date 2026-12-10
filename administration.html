@@ -3184,6 +3184,20 @@ async function sauvegarderPersonnelDir(idx) {
     </div>
     <div class="sec-body" id="fondSoldesBody"></div>
   </div>
+  <!-- 10/12/2026 — TABLEAU DE BORD RÉSEAU DU 1er TRIMESTRE (Fondateur) -->
+  <div class="section" id="fondSecTB1R">
+  <div class="sec-head" onclick="toggleSec(this)" style="background:linear-gradient(135deg,#4A148C,#7B1FA2);color:#fff">
+    <h3>📊 Résultats du 1er trimestre — réseau</h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button onclick="tb1rCalculer()" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">▶️ Calculer les 14 écoles</button>
+      <button onclick="tb1rImprimer()" style="padding:7px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer / PDF</button>
+      <span style="font-size:0.75em;color:var(--gris)">Lecture de toutes les bases : environ 1 minute. À lancer hors des heures de saisie.</span>
+    </div>
+    <div id="tb1rZone" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Cliquez sur « Calculer les 14 écoles ».</p></div>
+  </div>
+</div>
   <div class="section" id="fondSecPointPaie">
   <div class="sec-head sec-vert" onclick="toggleSec(this); chargerPointPaie('fond', true)">
     <h3>💰 Point de paie du réseau — jour et mois de paie</h3><span class="arr">▼</span>
@@ -20633,7 +20647,21 @@ async function _mxLire(sheetsId, plage) {
   var r = await pssFetch(url);
   if (!r.ok) throw new Error('lecture impossible (' + plage.split('!')[0] + ')');
   var d = await r.json();
-  return d.values || [];
+  return _mxSans20(plage, d.values || []);
+}
+// 10/12/2026 — une note ou une moyenne > 20 est une erreur de saisie (virgule oubliée : 80 pour 8, 1008, 810…) :
+// elle n'est jamais comptée (ni matrice, ni tableau de bord, ni bulletin) et elle est listée dans MX_SUP20 pour correction.
+var MX_SUP20 = [];
+function _mxSans20(plage, v) {
+  var f = String(plage).split('!')[0], cols = f === 'NOTES_T1' ? [4, 5, 6, 7, 8, 9, 10] : f === 'NOTES_T1_MOYENNES' ? [3] : null;
+  if (!cols) return v;
+  v.forEach(function (r) {
+    cols.forEach(function (j) {
+      var x = parseFloat(String(r[j] == null ? '' : r[j]).replace(',', '.'));
+      if (!isNaN(x) && x > 20) { MX_SUP20.push({ onglet: f, mat: r[0], nom: r[1], classe: r[2], matiere: f === 'NOTES_T1' ? r[3] : r[6], col: f === 'NOTES_T1' ? (j === 10 ? 'MOY' : 'D' + (j - 3)) : 'MOY PUBLIÉE', v: r[j] }); r[j] = ''; }
+    });
+  });
+  return v;
 }
 function _mxEtab() { return (document.getElementById('mxEtab') || {}).value || 'PSS'; }
 function _mxLibEtab(et) { return et === 'AUTRES' ? 'Anyama + Dabou (liste 054707)' : et === 'PSS' ? 'Liste PSS (classe entière)' : et === 'PRINCES 2' ? 'CPP Les Princes 2 (240127)' : 'CPP Les Princes 1 (054707)'; }
@@ -21414,6 +21442,90 @@ function tb1Imprimer() {   // 10/12/2026 — document officiel A4 : en-tête de 
     + '<h2 style="text-align:center;color:#4A148C;margin:6px 0 2px;font-size:18px">TABLEAU DE BORD DU 1er TRIMESTRE 2026-2027</h2>'
     + '<div style="text-align:center;font-size:11px;color:#555;margin-bottom:10px">Analyse des résultats — document de travail pour le conseil de classe et le suivi du 2e trimestre</div>'
     + corps + signature + '</body></html>');
+  w.document.close();
+}
+// ═══ 10/12/2026 — RÉSULTATS DU 1er TRIMESTRE — RÉSEAU (Fondateur) ═══
+// Même calcul que le tableau de bord de chaque école, pour les 14 écoles l'une après l'autre. Lecture seule.
+var TB1R = { res: [], maj: '' };
+async function tb1rCalculer() {
+  var z = document.getElementById('tb1rZone'); if (!z) return;
+  var ecoles = Object.keys(SHEETS_IDS_2026_2027), res = [];
+  for (var i = 0; i < ecoles.length; i++) {
+    var ec = ecoles[i];
+    z.innerHTML = '<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.85em">⏳ ' + (i + 1) + '/' + ecoles.length + ' — ' + _ebEsc(ec) + '…</p>';
+    try {
+      delete MX.cache[ec];
+      var D = await _tb1Calculer(ec);
+      TB1.parEcole[ec] = { data: D, maj: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) };
+      res.push({ ec: ec, D: D });
+    } catch (e) { res.push({ ec: ec, err: e.message || String(e) }); }
+  }
+  TB1R.res = res; TB1R.maj = new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  z.innerHTML = _tb1rHtml(true);
+}
+function _tb1rResume(D) {
+  var cl = D.eleves.filter(function (x) { return x.mg !== null && x.complet; }), m = cl.map(function (x) { return x.mg; });
+  var moy = m.length ? m.reduce(function (a, b) { return a + b; }, 0) / m.length : null;
+  var mats = Object.keys(D.parMat).map(function (k) { var n = D.parMat[k].notes; return { lib: D.parMat[k].lib, n: n.length, moy: n.length ? n.reduce(function (a, b) { return a + b; }, 0) / n.length : null }; }).filter(function (x) { return x.n >= 10; }).sort(function (a, b) { return a.moy - b.moy; });
+  var cs = D.classes.filter(function (c) { return c.moy !== null && c.classes >= 5; }).sort(function (a, b) { return b.moy - a.moy; });
+  return { eff: D.eleves.length, cla: m.length, moy: moy, s10: m.filter(function (x) { return x >= 10; }).length, i85: m.filter(function (x) { return x < 8.5; }).length,
+    matFaible: mats[0] || null, matForte: mats.length ? mats[mats.length - 1] : null, clForte: cs[0] || null, clFaible: cs.length ? cs[cs.length - 1] : null, nbCl: D.classes.length };
+}
+function _tb1rHtml(ecran) {
+  var f2 = function (x) { return x === null || x === undefined ? '—' : (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
+  var pc = function (a, b) { return b ? Math.round(a / b * 100) + ' %' : '—'; };
+  var coul = function (x) { return x === null ? '#999' : x >= 10 ? '#2E7D32' : x >= 8.5 ? '#E65100' : '#C62828'; };
+  var th = 'style="background:#4A148C;color:#fff;padding:5px;font-size:11px;text-align:center"', td = 'style="padding:4px 6px;border-bottom:1px solid #eee;font-size:12px;text-align:center"';
+  var L = TB1R.res.filter(function (r) { return r.D && r.D.classes.length; }).map(function (r) { return { ec: r.ec, R: _tb1rResume(r.D) }; });
+  var sansSec = TB1R.res.filter(function (r) { return r.D && !r.D.classes.length; }).map(function (r) { return r.ec; });
+  var err = TB1R.res.filter(function (r) { return r.err; });
+  var T = { eff: 0, cla: 0, s10: 0, i85: 0, som: 0 };
+  TB1R.res.forEach(function (r) { if (!r.D) return; r.D.eleves.forEach(function (x) { T.eff++; if (x.mg !== null && x.complet) { T.cla++; T.som += x.mg; if (x.mg >= 10) T.s10++; if (x.mg < 8.5) T.i85++; } }); });
+  var moyR = T.cla ? T.som / T.cla : null;
+  var carte = function (v, l, c) { return '<div style="flex:1;min-width:120px;background:#fff;border:1px solid #eee;border-top:4px solid ' + c + ';border-radius:10px;padding:10px;text-align:center"><div style="font-size:22px;font-weight:800;color:' + c + '">' + v + '</div><div style="font-size:11px;color:#555">' + l + '</div></div>'; };
+  var h = '<div style="font-size:11px;color:#777;margin-bottom:8px">Secondaire général et technique — 1er trimestre 2026-2027 — calcul du ' + TB1R.maj + ' (moyennes publiées, sinon calculées)</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">' + carte(T.eff, 'Élèves du secondaire', '#4A148C') + carte(T.cla, 'Classés (' + pc(T.cla, T.eff) + ')', '#1565C0')
+    + carte(f2(moyR), 'Moyenne du réseau', coul(moyR)) + carte(pc(T.s10, T.cla), 'Moyenne ≥ 10 (' + T.s10 + ')', '#2E7D32') + carte(pc(T.i85, T.cla), 'Moins de 8,5 (' + T.i85 + ')', '#C62828') + '</div>';
+  L.sort(function (a, b) { return (b.R.moy === null ? -99 : b.R.moy) - (a.R.moy === null ? -99 : a.R.moy); });
+  h += '<h4 style="color:#4A148C;margin:10px 0 6px">🏫 Classement des écoles</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>#</th><th ' + th + '>École</th><th ' + th + '>Élèves</th><th ' + th + '>Classés</th><th ' + th + '>Moyenne</th><th ' + th + '>≥ 10</th><th ' + th + '>&lt; 8,5</th><th ' + th + '>Meilleure classe</th><th ' + th + '>Classe la plus faible</th></tr>';
+  L.forEach(function (x, i) { var R = x.R;
+    h += '<tr' + (ecran ? ' style="cursor:pointer" onclick="tb1rDetail(\'' + x.ec.replace(/'/g, "\\'") + '\')" title="Voir le détail de l\'école"' : '') + '><td ' + td + '>' + (i + 1) + '</td><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.ec) + '</b>' + (ecran ? ' 🔍' : '') + '</td><td ' + td + '>' + R.eff + '</td><td ' + td + '>' + R.cla + ' (' + pc(R.cla, R.eff) + ')</td><td ' + td.replace('center', 'center;font-weight:700;color:' + coul(R.moy)) + '>' + f2(R.moy) + '</td><td ' + td + '>' + pc(R.s10, R.cla) + '</td><td ' + td + '>' + pc(R.i85, R.cla) + '</td><td ' + td + '>' + (R.clForte ? _ebEsc(R.clForte.classe) + ' (' + f2(R.clForte.moy) + ')' : '—') + '</td><td ' + td + '>' + (R.clFaible ? _ebEsc(R.clFaible.classe) + ' (' + f2(R.clFaible.moy) + ')' : '—') + '</td></tr>'; });
+  h += '</table>';
+  h += '<h4 style="color:#4A148C;margin:14px 0 6px">📚 Matière la plus faible et la plus forte de chaque école</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>École</th><th ' + th + '>Matière la plus faible</th><th ' + th + '>Matière la plus forte</th><th ' + th + '>Élèves à risque</th></tr>';
+  L.forEach(function (x) { var R = x.R;
+    h += '<tr><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.ec) + '</b></td><td ' + td.replace('center', 'center;color:#C62828') + '>' + (R.matFaible ? _ebEsc(R.matFaible.lib) + ' (' + f2(R.matFaible.moy) + ')' : '—') + '</td><td ' + td + '>' + (R.matForte ? _ebEsc(R.matForte.lib) + ' (' + f2(R.matForte.moy) + ')' : '—') + '</td><td ' + td + '>' + R.i85 + '</td></tr>'; });
+  h += '</table>';
+  // Matières au niveau du réseau
+  var M = {}; TB1R.res.forEach(function (r) { if (!r.D) return; Object.keys(r.D.parMat).forEach(function (k) { var x = r.D.parMat[k], lib = x.lib; (M[lib] = M[lib] || []).push.apply(M[lib], x.notes); }); });
+  var ms = Object.keys(M).map(function (k) { var n = M[k]; return { lib: k, n: n.length, moy: n.reduce(function (a, b) { return a + b; }, 0) / n.length, s10: n.filter(function (v) { return v >= 10; }).length }; }).filter(function (x) { return x.n >= 30; }).sort(function (a, b) { return a.moy - b.moy; });
+  h += '<h4 style="color:#4A148C;margin:14px 0 6px">📈 Matières dans tout le réseau (de la plus faible à la plus forte)</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Matière</th><th ' + th + '>Moyennes</th><th ' + th + '>Moyenne réseau</th><th ' + th + '>≥ 10</th></tr>';
+  ms.forEach(function (m) { h += '<tr><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(m.lib) + '</b></td><td ' + td + '>' + m.n + '</td><td ' + td.replace('center', 'center;font-weight:700;color:' + coul(m.moy)) + '>' + f2(m.moy) + '</td><td ' + td + '>' + pc(m.s10, m.n) + '</td></tr>'; });
+  h += '</table>';
+  if (sansSec.length) h += '<div style="margin-top:10px;font-size:11px;color:#777">Sans classe du secondaire : ' + sansSec.map(_ebEsc).join(', ') + '.</div>';
+  if (err.length) h += '<div style="margin-top:6px;font-size:11px;color:#C62828">Non lues : ' + err.map(function (r) { return _ebEsc(r.ec) + ' (' + _ebEsc(r.err) + ')'; }).join(', ') + '.</div>';
+  if (ecran) h += '<div id="tb1rDetail" style="margin-top:16px"></div>';
+  return h;
+}
+function tb1rDetail(ec) {
+  var P = TB1.parEcole[ec], z = document.getElementById('tb1rDetail'); if (!P || !z) return;
+  TB1.data = P.data; TB1.maj = P.maj; TB1.ecole = ec;
+  z.innerHTML = '<div style="border-top:3px solid #4A148C;padding-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h3 style="color:#4A148C;margin:0">' + _ebEsc(ec) + '</h3>'
+    + '<button onclick="tb1Imprimer()" style="padding:6px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer cette école</button></div>' + _tb1Html() + '</div>';
+  z.scrollIntoView({ behavior: 'smooth' });
+}
+function tb1rImprimer() {
+  if (!TB1R.res.length) { showToast('Lancez d\'abord le calcul des 14 écoles', 'error'); return; }
+  var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+  var auj = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>RESULTATS_T1_RESEAU_CPP_LES_PRINCES</title>'
+    + '<style>body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:10px;color:#222}table{border-collapse:collapse}tr{page-break-inside:avoid}h4{page-break-after:avoid}th,div{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{.np{display:none}@page{size:A4 portrait;margin:10mm}}</style></head><body>'
+    + '<div class="np" style="padding:8px;background:#eee;margin-bottom:8px;font-size:12px"><button onclick="window.print()" style="padding:8px 16px;background:#000;color:#fff;border:none;border-radius:4px">📄 Imprimer / Enregistrer en PDF</button> &nbsp;Format A4, cochez « Graphiques d\'arrière-plan ».</div>'
+    + '<table style="width:100%;border-bottom:2px solid #4A148C;margin-bottom:8px"><tr><td style="width:18%">' + (typeof CB_LOGO !== 'undefined' ? '<img src="' + CB_LOGO + '" style="height:75px">' : '') + '</td>'
+    + '<td style="text-align:center"><b style="font-size:16px;color:#1F3864">RÉSEAU CPP LES PRINCES D\'ABIDJAN</b><br><span style="font-size:11px">Direction Générale</span></td>'
+    + '<td style="width:18%;text-align:center;font-size:9px">' + (typeof CB_EMBLEME !== 'undefined' ? '<img src="' + CB_EMBLEME + '" style="height:40px"><br>' : '') + 'République de Côte d\'Ivoire<br><b>2026-2027</b></td></tr></table>'
+    + '<h2 style="text-align:center;color:#4A148C;margin:6px 0;font-size:18px">RÉSULTATS DU 1er TRIMESTRE 2026-2027 — RÉSEAU</h2>'
+    + _tb1rHtml(false)
+    + '<table style="width:100%;margin-top:22px;font-size:12px"><tr><td style="width:55%"></td><td style="text-align:center">Fait à Abidjan, le ' + auj + '<br><b>LA DIRECTION GÉNÉRALE</b><br><br><br><br></td></tr></table></body></html>');
   w.document.close();
 }
 // Export Excel : fichier .xls (tableau) qui s'ouvre directement dans Excel
