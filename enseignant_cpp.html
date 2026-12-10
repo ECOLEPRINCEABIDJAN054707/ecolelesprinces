@@ -3606,6 +3606,11 @@ async function envoyerDonnees(type, data) {
     body: JSON.stringify(payload)
   });
   const res = await resp.json();
+  // 10/12/2026 — Dabou : le serveur connaît l'école sous « DABOU » ; si « CPP DABOU » est refusé (École inconnue), on renvoie avec « DABOU »
+  if (payload.ecole === 'CPP DABOU' && res && /cole inconnue/i.test(JSON.stringify([res.message, res.error, res.refuses]))) {
+    const r2 = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify(Object.assign({}, payload, { ecole: 'DABOU' })) });
+    return (await r2.json()) || {ok:true};
+  }
   return res || {ok:true};
 }
 
