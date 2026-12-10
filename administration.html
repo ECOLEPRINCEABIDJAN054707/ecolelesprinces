@@ -826,6 +826,7 @@ table tr:nth-child(even){background:#F8FAFD}
       <button onclick="tb1Ouvrir('dir', true)" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
       <button onclick="tb1Imprimer()" style="padding:7px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer / PDF</button>
       <button onclick="tb1Affiche()" style="padding:7px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button>
+      <button onclick="tb1Diplomes()" style="padding:7px 12px;background:linear-gradient(135deg,#C9A227,#8D6E00);color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">🎓 Diplômes d'honneur</button>
     </div>
     <div id="tb1Zone_dir" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
@@ -3516,6 +3517,7 @@ async function sauvegarderPersonnelDir(idx) {
       <button onclick="tb1Ouvrir('com', true)" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
       <button onclick="tb1Imprimer()" style="padding:7px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer / PDF</button>
       <button onclick="tb1Affiche()" style="padding:7px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button>
+      <button onclick="tb1Diplomes()" style="padding:7px 12px;background:linear-gradient(135deg,#C9A227,#8D6E00);color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">🎓 Diplômes d'honneur</button>
     </div>
     <div id="tb1Zone_com" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
@@ -4608,6 +4610,7 @@ async function attribuerMatriculeCom() {
       <button onclick="tb1Ouvrir('edu', true)" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>
       <button onclick="tb1Imprimer()" style="padding:7px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer / PDF</button>
       <button onclick="tb1Affiche()" style="padding:7px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button>
+      <button onclick="tb1Diplomes()" style="padding:7px 12px;background:linear-gradient(135deg,#C9A227,#8D6E00);color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">🎓 Diplômes d'honneur</button>
     </div>
     <div id="tb1Zone_edu" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
@@ -21479,6 +21482,88 @@ function tb1Affiche() {
     + '<div class="g">' + top.map(carte).join('') + '</div>'
     + '<div class="sg"><div style="font-style:italic;color:#4A148C;font-weight:700">Félicitations à nos lauréats !</div><div style="text-align:center">Fait le ' + auj + '<br><b>' + _ebEsc(E.signTitre || 'LE DIRECTEUR DES ETUDES') + '</b><br><br><br>' + _ebEsc(E.signNom || '') + '</div></div>'
     + '</div></body></html>');
+  w.document.close();
+}
+// ═══ 10/12/2026 — DIPLÔMES D'HONNEUR (1er trimestre) : un diplôme A4 paysage par lauréat ═══
+// Mentions : Tableau d'honneur ≥ 12 ; + Encouragements ≥ 14 ; + Félicitations ≥ 16 (élèves classés). Filtre par classe et par mention dans la fenêtre.
+var TB1_SEUILS = { th: 12, enc: 14, fel: 16 };
+function _tb1Mention(mg) { return mg >= TB1_SEUILS.fel ? { cle: 'FEL', titre: 'FÉLICITATIONS', sous: 'Tableau d\'honneur avec Félicitations', c1: '#8D6E00', c2: '#C9A227' }
+  : mg >= TB1_SEUILS.enc ? { cle: 'ENC', titre: 'ENCOURAGEMENTS', sous: 'Tableau d\'honneur avec Encouragements', c1: '#0D47A1', c2: '#1E88E5' }
+  : mg >= TB1_SEUILS.th ? { cle: 'TH', titre: 'TABLEAU D\'HONNEUR', sous: 'Inscrit(e) au Tableau d\'honneur', c1: '#1B5E20', c2: '#43A047' } : null; }
+function tb1Diplomes() {
+  if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
+  var D = TB1.data, eff = {}, pp = {};
+  D.classes.forEach(function (c) { eff[c.classe] = c.classes; pp[c.classe] = c.pp || ''; });
+  var L = D.eleves.filter(function (x) { return x.mg !== null && x.complet && _tb1Mention(x.mg); })
+    .sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a.classe)) - MX_NIV.indexOf(_mxNiv(b.classe)) || a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || b.mg - a.mg; });
+  if (!L.length) { showToast('Aucun élève n\'a 12 de moyenne (ou plus)', 'error'); return; }
+  var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
+  var E = (typeof _cbEntete === 'function') ? _cbEntete(TB1.ecole, '') : { ecoleLib: TB1.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
+  var f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
+  var rangLib = function (r) { return r === 1 ? '1<sup>er(e)</sup>' : r + '<sup>e</sup>'; };
+  var auj = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  var coin = function (rot, c) { return '<svg class="co" style="transform:rotate(' + rot + 'deg)" viewBox="0 0 100 100"><path d="M4 4 H60 M4 4 V60" stroke="' + c + '" stroke-width="3" fill="none"/>'
+    + '<path d="M12 12 H44 M12 12 V44" stroke="' + c + '" stroke-width="1.5" fill="none"/><circle cx="12" cy="12" r="5" fill="' + c + '"/>'
+    + '<path d="M20 20 C40 20 30 40 50 40 C30 40 40 60 20 60 C28 46 28 34 20 20Z" fill="' + c + '" opacity=".55"/><path d="M20 20 C20 40 40 30 40 50 C40 30 60 40 60 20 C46 28 34 28 20 20Z" fill="' + c + '" opacity=".55"/></svg>'; };
+  var sceau = function (M) { return '<svg class="sc" viewBox="0 0 200 200"><defs><radialGradient id="g' + M.cle + '"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".6" stop-color="' + M.c2 + '"/><stop offset="1" stop-color="' + M.c1 + '"/></radialGradient></defs>'
+    + '<path d="M60 150 L45 198 L70 185 L82 200 L95 150Z" fill="' + M.c1 + '"/><path d="M140 150 L155 198 L130 185 L118 200 L105 150Z" fill="' + M.c1 + '"/>'
+    + Array.from({ length: 24 }, function (_, i) { var a = i * 15 * Math.PI / 180; return '<circle cx="' + (100 + 78 * Math.cos(a)).toFixed(1) + '" cy="' + (90 + 78 * Math.sin(a)).toFixed(1) + '" r="13" fill="url(#g' + M.cle + ')"/>'; }).join('')
+    + '<circle cx="100" cy="90" r="72" fill="url(#g' + M.cle + ')" stroke="#fff" stroke-width="3"/><circle cx="100" cy="90" r="60" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3"/>'
+    + '<text x="100" y="70" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="13" font-weight="700" fill="#fff">EXCELLENCE</text>'
+    + '<text x="100" y="100" text-anchor="middle" font-family="Georgia,serif" font-size="30" fill="#fff">★</text>'
+    + '<text x="100" y="124" text-anchor="middle" font-family="Cinzel,Georgia,serif" font-size="12" font-weight="700" fill="#fff">2026-2027</text></svg>'; };
+  var dip = function (x) {
+    var M = _tb1Mention(x.mg), m = String(x.e.matricule || '').trim().toUpperCase().replace(/\s+/g, '');
+    return '<div class="dp" data-cl="' + _ebEsc(x.classe) + '" data-m="' + M.cle + '" style="--c1:' + M.c1 + ';--c2:' + M.c2 + '">'
+      + '<div class="f1"><div class="f2">' + coin(0, M.c2) + coin(90, M.c2) + coin(270, M.c2) + coin(180, M.c2)
+      + (typeof CB_LOGO !== 'undefined' ? '<img class="wm" src="' + CB_LOGO + '">' : '')
+      + '<div class="hd"><div class="hl">' + (typeof CB_LOGO !== 'undefined' ? '<img src="' + CB_LOGO + '" style="height:70px">' : '') + '</div>'
+      + '<div class="hc">MINISTÈRE DE L\'ÉDUCATION NATIONALE, DE L\'ALPHABÉTISATION<br>ET DE L\'ENSEIGNEMENT TECHNIQUE<div class="ec">' + _ebEsc(E.ecoleLib) + '</div></div>'
+      + '<div class="hr">' + (typeof CB_EMBLEME !== 'undefined' ? '<img src="' + CB_EMBLEME + '" style="height:46px"><br>' : '') + 'RÉPUBLIQUE DE CÔTE D\'IVOIRE<br><i>Union – Discipline – Travail</i></div></div>'
+      + '<div class="ti">Diplôme d\'Honneur</div><div class="me">✦ ' + M.titre + ' ✦</div>'
+      + '<div class="bd"><div class="ph"' + (m ? '' : ' style="display:none"') + '>' + (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m) + '" referrerpolicy="no-referrer" onerror="this.parentNode.style.display=\'none\'">' : '') + '</div>'
+      + '<div class="tx">La Direction de l\'établissement décerne le présent diplôme à<div class="nm" style="font-size:' + (x.e.nom.length > 30 ? 38 : x.e.nom.length > 22 ? 44 : 50) + 'px">' + _ebEsc(x.e.nom) + '</div>'
+      + 'élève en classe de <b>' + _ebEsc(x.classe) + '</b>, en reconnaissance de son travail, de sa rigueur et de son excellence<br>'
+      + 'au <b>premier trimestre</b> de l\'année scolaire <b>2026-2027</b>.'
+      + '<div class="rs"><span>Moyenne générale<b>' + f2(x.mg) + ' / 20</b></span><span>Rang<b>' + (x.rang ? rangLib(x.rang) + (eff[x.classe] ? ' sur ' + eff[x.classe] : '') : '—') + '</b></span><span>Distinction<b>' + M.sous + '</b></span></div></div>'
+      + sceau(M) + '</div>'
+      + '<div class="sg"><div>Le Professeur Principal<div class="ln"></div>' + _ebEsc(pp[x.classe] || '') + '</div>'
+      + '<div class="dt">Fait à Abidjan, le ' + auj + '<div class="mt">Matricule : ' + _ebEsc(m) + '</div></div>'
+      + '<div>' + _ebEsc(E.signTitre || 'LE DIRECTEUR DES ÉTUDES') + '<div class="ln"></div>' + _ebEsc(E.signNom || '') + '</div></div>'
+      + '</div></div></div>';
+  };
+  var classes = []; L.forEach(function (x) { if (classes.indexOf(x.classe) < 0) classes.push(x.classe); });
+  var nb = { FEL: 0, ENC: 0, TH: 0 }; L.forEach(function (x) { nb[_tb1Mention(x.mg).cle]++; });
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>DIPLOMES_HONNEUR_T1_' + _ebEsc(String(TB1.ecole).replace(/\s+/g, '_')) + '</title>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">'
+    + '<style>*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{margin:0;background:#666;font-family:"Cormorant Garamond",Georgia,serif}'
+    + '.dp{width:297mm;height:210mm;margin:8px auto;background:#fff;padding:7mm;page-break-after:always;position:relative;overflow:hidden}.dp:last-child{page-break-after:auto}'
+    + '.f1{height:100%;padding:3mm;background:linear-gradient(135deg,var(--c1),var(--c2),var(--c1),var(--c2),var(--c1));border-radius:4px}'
+    + '.f2{position:relative;height:100%;border:1.5px solid var(--c1);outline:5px double #fff;outline-offset:-9px;padding:8mm 16mm 6mm;'
+    + 'background:radial-gradient(circle at 50% 45%,#fffdf6 0,#fff9e8 55%,#f6ecd0 100%),repeating-linear-gradient(45deg,transparent 0 6px,rgba(201,162,39,.05) 6px 7px);background-blend-mode:multiply;display:flex;flex-direction:column}'
+    + '.co{position:absolute;width:26mm;height:26mm}.co:nth-child(1){top:3mm;left:3mm}.co:nth-child(2){top:3mm;right:3mm}.co:nth-child(3){bottom:3mm;left:3mm}.co:nth-child(4){bottom:3mm;right:3mm}'
+    + '.wm{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);height:120mm;opacity:.06;pointer-events:none}'
+    + '.hd{display:flex;justify-content:space-between;align-items:flex-start;position:relative}.hl,.hr{width:55mm;text-align:center;font-family:Arial;font-size:8.5px;color:#333}.hc{text-align:center;font-family:Arial;font-size:9px;color:#333;line-height:1.35}'
+    + '.ec{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:15px;color:var(--c1);margin-top:3px;letter-spacing:.5px}'
+    + '.ti{font-family:"Great Vibes",cursive;font-size:64px;text-align:center;color:var(--c1);line-height:1;margin-top:2mm;text-shadow:1px 1px 0 rgba(0,0,0,.08)}'
+    + '.me{text-align:center;font-family:Cinzel,Georgia,serif;font-weight:800;letter-spacing:4px;font-size:17px;color:#fff;background:linear-gradient(90deg,transparent,var(--c1) 15%,var(--c2) 50%,var(--c1) 85%,transparent);padding:3px 0;margin:2mm 25mm 0}'
+    + '.bd{flex:1;display:flex;align-items:center;gap:7mm;position:relative}.ph{width:34mm;height:43mm;border:3px solid var(--c2);border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c1);flex:none;background:#eee}'
+    + '.ph img{width:100%;height:100%;object-fit:cover}.tx{flex:1;text-align:center;font-size:17px;color:#2b2b2b;line-height:1.45}'
+    + '.nm{font-family:"Great Vibes",cursive;font-size:50px;color:#1a1a1a;line-height:1.15;margin:1mm 0;border-bottom:1px solid var(--c2);display:table;margin:1mm auto 2mm!important;padding:0 10mm}'
+    + '.rs{display:flex;justify-content:center;gap:5mm;margin-top:3mm}.rs span{border:1.5px solid var(--c2);border-radius:8px;padding:2px 10px;font-size:12px;font-family:Arial;color:#555;background:#fff}'
+    + '.rs b{display:block;font-family:Cinzel,Georgia,serif;font-size:15px;color:var(--c1)}.sc{width:40mm;height:40mm;flex:none}'
+    + '.sg{display:flex;justify-content:space-between;align-items:flex-end;font-family:Arial;font-size:11px;color:#333;text-align:center}.sg>div{width:70mm}.ln{height:14mm;border-bottom:1px dotted #777;margin:0 8mm 2px}'
+    + '.dt{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-size:14px}.mt{font-family:Arial;font-style:normal;font-size:8.5px;color:#888;margin-top:2px}'
+    + '.bar{position:sticky;top:0;z-index:9;background:#222;color:#fff;padding:8px 12px;font-family:Arial;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}'
+    + '.bar select,.bar button{padding:6px 10px;border-radius:6px;border:none;font-size:13px}.bar button{background:#C9A227;color:#000;font-weight:700;cursor:pointer}'
+    + '@media print{body{background:#fff}.bar{display:none}.dp{margin:0}.cache{display:none!important}@page{size:A4 landscape;margin:0}}</style></head><body>'
+    + '<div class="bar"><b>🎓 ' + L.length + ' diplôme(s)</b> — Félicitations ' + nb.FEL + ' · Encouragements ' + nb.ENC + ' · Tableau d\'honneur ' + nb.TH
+    + '<select id="fc" onchange="filt()"><option value="">Toutes les classes</option>' + classes.map(function (c) { return '<option>' + _ebEsc(c) + '</option>'; }).join('') + '</select>'
+    + '<select id="fm" onchange="filt()"><option value="">Toutes les mentions</option><option value="FEL">Félicitations (≥ 16)</option><option value="ENC">Encouragements (≥ 14)</option><option value="TH">Tableau d\'honneur (≥ 12)</option></select>'
+    + '<button onclick="window.print()">🖨️ Imprimer / PDF</button><span style="font-size:11px;opacity:.8">A4 paysage · marges : aucune · cochez « Graphiques d\'arrière-plan » · papier cartonné conseillé</span></div>'
+    + L.map(dip).join('')
+    + '<script>function filt(){var c=document.getElementById("fc").value,m=document.getElementById("fm").value;document.querySelectorAll(".dp").forEach(function(d){d.classList.toggle("cache",(c&&d.dataset.cl!==c)||(m&&d.dataset.m!==m));d.style.display=d.classList.contains("cache")?"none":"";});}<\/script>'
+    + '</body></html>');
   w.document.close();
 }
 function tb1Imprimer() {   // 10/12/2026 — document officiel A4 : en-tête de l'école, sections, signature
