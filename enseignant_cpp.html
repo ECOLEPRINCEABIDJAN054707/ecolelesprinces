@@ -339,6 +339,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
   <div id="ebtCopiesZoneEns" style="padding:0 16px 6px"></div>   <!-- 10/11/2026 — Mes copies à corriger examen blanc TECH / PRO -->
   <div id="eboCopiesZone" style="padding:0 16px 6px"></div>
   <div id="compoZoneEns" style="padding:0 16px 6px"></div>
+  <div id="sup20Zone" style="padding:0 16px 6px"></div>   <!-- 10/12/2026 — mes notes > 20 à corriger -->
   <div id="mesMoyZone" style="padding:0 16px 6px"></div>   <!-- 06/12/2026 — Mes moyennes à compléter (chaque enseignant) -->
   <div id="ppRoleZone" style="padding:0 16px 6px"></div>   <!-- 08/12/2026 — PP : mes classes et mon rôle -->
   <div id="ppSansNotesZone" style="padding:0 16px 6px"></div>   <!-- 03/12/2026 — PP : élèves sans notes de sa classe -->
@@ -1022,7 +1023,8 @@ function demarrerSession() {
   if (typeof chargerDoublonsEns === 'function') setTimeout(chargerDoublonsEns, 700);   // 06/12/2026 — notes en double à trancher
   if (typeof chargerDevoirsExamenEns === 'function') setTimeout(chargerDevoirsExamenEns, 900);   // 08/11/2026
   if (typeof chargerPpSansNotes === 'function') setTimeout(chargerPpSansNotes, 1300);   // 03/12/2026 — PP : élèves sans notes
-  if (typeof chargerMesMoyennes === 'function') setTimeout(chargerMesMoyennes, 1700);   // 06/12/2026 — mes moyennes à compléter
+  if (typeof chargerMesMoyennes === 'function') setTimeout(chargerMesMoyennes, 1700);
+  if (typeof chargerSup20 === 'function') setTimeout(chargerSup20, 2100);   // 10/12/2026 — notes > 20 à corriger   // 06/12/2026 — mes moyennes à compléter
   if (typeof chargerMesSurvBT === 'function') setTimeout(chargerMesSurvBT, 1200);   // 10/11/2026 — surveillances examen blanc TECH / PRO
   if (typeof chargerMesCopiesBT === 'function') setTimeout(chargerMesCopiesBT, 1500);   // 10/11/2026 — copies à corriger examen blanc TECH / PRO
   document.getElementById('bilanMoisLabel').textContent = getMoisLabel();
@@ -5691,6 +5693,68 @@ function _mmcOuvrir(lib) {
   if (!o) { showToast('Choisissez la classe ' + lib + ' dans la liste', 'warn'); return; }
   sel.value = o.value;
   sel.dispatchEvent(new Event('change'));
+}
+// ═══ 10/12/2026 — MES NOTES À CORRIGER : notes ou moyennes > 20 (virgule oubliée : 80 pour 8, 1008, 810…) ═══
+// Lit NOTES_T1 et NOTES_T1_MOYENNES de l'école ; garde les lignes de l'enseignant connecté. Rien ne s'affiche s'il n'y en a pas.
+var S20 = { lignes: [] };
+async function chargerSup20() {
+  var z = document.getElementById('sup20Zone'); if (!z || !user || !user.ecole || !user.nom) return;
+  var id = SHEETS_IDS_2026_2027[user.ecole]; if (!id) { z.innerHTML = ''; return; }
+  try {
+    var rg = ['NOTES_T1!A2:L', 'NOTES_T1_MOYENNES!A2:G'];
+    var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE&' + rg.map(function (r) { return 'ranges=' + encodeURIComponent(r); }).join('&');
+    var rep = await fetch(url); if (!rep.ok) throw new Error('lecture impossible (' + rep.status + ')');
+    var v = ((await rep.json()).valueRanges || []).map(function (x) { return x.values || []; });
+    var num = function (x) { var n = parseFloat(String(x == null ? '' : x).replace(',', '.')); return isNaN(n) ? null : n; };
+    var moi = function (prof) { return prof && _ppsnEstPP(user.nom, String(prof)); };
+    var L = [], vu = {};
+    v[0].forEach(function (r) {
+      if (/^\s*ARCHIVE/i.test(String(r[3] || '')) || !moi(r[11])) return;
+      var trop = []; for (var j = 4; j <= 9; j++) { var x = num(r[j]); if (x !== null && x > 20) trop.push('D' + (j - 3) + ' = ' + r[j]); }
+      if (!trop.length) return;
+      vu[String(r[0]).toUpperCase() + '|' + _ppsnMat(r[3])] = 1;
+      L.push({ classe: String(r[2] || ''), matiere: String(r[3] || ''), nom: String(r[1] || ''), quoi: trop.join(', '), type: 'NOTE' });
+    });
+    v[1].forEach(function (r) {
+      var x = num(r[3]); if (x === null || x <= 20 || !moi(r[4])) return;
+      if (vu[String(r[0]).toUpperCase() + '|' + _ppsnMat(r[6])]) return;   // déjà signalé par la note fausse
+      L.push({ classe: String(r[2] || ''), matiere: String(r[6] || ''), nom: String(r[1] || ''), quoi: 'moyenne publiée = ' + r[3], type: 'MOY' });
+    });
+    L.sort(function (a, b) { return a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || a.matiere.localeCompare(b.matiere) || a.nom.localeCompare(b.nom); });
+    S20.lignes = L;
+    if (!L.length) { z.innerHTML = ''; return; }
+    var h = '<div style="background:#fff;border:2px solid #C62828;border-radius:14px;margin-bottom:10px;overflow:hidden">'
+      + '<div style="background:#C62828;color:#fff;padding:10px 12px;font-weight:800;font-size:14px">⚠️ Notes à corriger (' + L.length + ')</div>'
+      + '<div style="padding:8px 12px;font-size:12px;color:#555">Une note ne peut pas dépasser 20. Ces valeurs sont des erreurs de saisie (virgule oubliée : 80 pour 8, 95 pour 9,5…). '
+      + 'Elles ne sont <b>pas comptées</b> dans les bulletins tant qu\'elles ne sont pas corrigées.</div>';
+    L.forEach(function (x, i) {
+      h += '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #eee">'
+        + '<div style="flex:1;font-size:12px"><b>' + _ppsnEsc(x.nom) + '</b><br><span style="color:#555">' + _ppsnEsc(x.classe) + ' — ' + _ppsnEsc(x.matiere) + '</span><br>'
+        + '<span style="color:#C62828;font-weight:700">' + _ppsnEsc(x.quoi) + '</span>'
+        + (x.type === 'MOY' ? '<br><span style="color:#E65100;font-size:11px">Les notes sont justes : republiez la moyenne de la classe.</span>' : '') + '</div>'
+        + '<button onclick="_s20Corriger(' + i + ')" style="padding:8px 10px;border:none;border-radius:8px;background:#C62828;color:#fff;font-weight:700;font-size:12px;cursor:pointer">' + (x.type === 'MOY' ? '📤 Republier' : '✏️ Corriger') + '</button></div>';
+    });
+    h += '<div style="padding:8px 12px;border-top:1px solid #eee"><button onclick="chargerSup20()" style="width:100%;padding:8px;border:1px solid #C62828;background:#fff;color:#C62828;border-radius:8px;font-weight:700;cursor:pointer">🔄 Actualiser après correction</button></div></div>';
+    z.innerHTML = h;
+  } catch (e) { z.innerHTML = ''; }
+}
+async function _s20Corriger(i) {
+  var x = S20.lignes[i]; if (!x) return;
+  if (x.type === 'MOY') { _mmcOuvrir(x.classe); showToast('Republiez la moyenne de ' + x.matiere + ' pour ' + x.classe, 'warn'); return; }
+  goTo('notes');
+  var sel = document.getElementById('notesClasse'); if (!sel) return;
+  var o = Array.from(sel.options).find(function (k) { return k.value && k.value.indexOf('@@') !== 0 && _evCle(k.value) === _evCle(x.classe); });
+  if (!o) { showToast('Choisissez la classe ' + x.classe + ' puis la matière ' + x.matiere, 'warn'); return; }
+  sel.value = o.value; sel.dispatchEvent(new Event('change'));
+  var ms = document.getElementById('notesMatiereSelect'), cible = _ppsnMat(x.matiere), ok = false;
+  for (var t = 0; t < 30 && !ok; t++) {
+    await new Promise(function (r) { setTimeout(r, 500); });
+    var om = ms && Array.from(ms.options).find(function (k) { return k.value && _ppsnMat(k.value) === cible; });
+    if (om) { ms.value = om.value; if (typeof changerMatiereNotes === 'function') changerMatiereNotes(); ok = true; }
+    else if (ms && document.getElementById('notesGroupMatiere').style.display === 'none' && t > 4) ok = true;   // une seule matière : déjà choisie
+  }
+  showToast('Corrigez ' + x.quoi + ' pour ' + x.nom + ', puis enregistrez', 'warn');
+  if (typeof ouvrirCarnet === 'function') ouvrirCarnet();
 }
 async function chargerMesMoyennes() {
   var z = document.getElementById('mesMoyZone'); if (!z || !user || !user.ecole || !user.nom) return;
