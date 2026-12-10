@@ -282,7 +282,7 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
   </div>
   <div id="messageMenaAction" style="font-size:0.8em;padding:10px;border-radius:8px;text-align:center"></div>
 </div> <div id="compoZoneParent" style="margin:10px 0"></div><div id="devexZoneParent" style="margin:10px 0"></div><div id="ebtResZoneParent" style="margin:10px 0"></div><div id="ebTechZoneParent" style="margin:10px 0"></div><div id="carteNotifs" style="margin:10px 0"></div><div id="sectionAnnonces" style="display:none;">
-    <div id="satisfactionZone" style="margin:10px 0"></div>   <!-- 10/12/2026 — questionnaire de satisfaction -->
+    <div id="satisfactionZone" style="margin:10px 0"></div><div id="vousAvezDitZone" style="margin:10px 0"></div>   <!-- 10/12/2026 — questionnaire de satisfaction -->
     <div class="section" style="border-left:4px solid #C62828;">
       <div class="sec-header" style="background:#C62828;" onclick="toggleSec(this)">&#128226; ANNONCES DE L'ECOLE <span>v</span></div>
       <div class="sec-body" id="annoncesBody"></div>
@@ -1365,7 +1365,8 @@ async function afficherEspaceParent(eleve) {
   var anneeEleve = bases2026list.indexOf(eleve.sheetsId) >= 0 ? '2026-2027' : '2025-2026';
   window._anneeEleve = anneeEleve;
   mettreAJourMontant(eleve); afficherClubs(eleve); chargerReponsesMessages(eleve); chargerHistoriquePaiements(eleve);
-  try { chargerSatisfaction(eleve); } catch (e) {}   // 10/12/2026 — questionnaire de satisfaction
+  try { chargerSatisfaction(eleve); } catch (e) {}
+  try { chargerVousAvezDit(eleve); } catch (e) {}   // 10/12/2026 — réponses de la Direction aux avis   // 10/12/2026 — questionnaire de satisfaction
   enregistrerVisite(eleve);
   if (eleve.gratuit) {
     pay.innerHTML = "<div class='paiement-bar paiement-ok'><div class='pay-icon'>&#127891;</div><div class='pay-text'><h4>Prise en charge etablissement</h4><p class='pay-montant c-vert'>Acces complet active</p></div></div>";
@@ -4048,6 +4049,33 @@ async function envoyerSatisfaction() {
 function _satMerci(z, deja) {
   z.innerHTML = '<div style="background:#E8F5E9;border:1.5px solid #43A047;border-radius:12px;padding:10px 12px;font-size:0.85em;color:#1B5E20">✅ <b>Merci pour votre avis !</b> '
     + (deja ? 'Vous avez déjà répondu au questionnaire de ce trimestre.' : 'Votre réponse anonyme nous aidera à améliorer l’école.') + '</div>';
+}
+</script>
+
+<script>
+// ═══ 10/12/2026 — « VOUS AVEZ DIT, NOUS AVONS FAIT » : réponses publiées par la Direction (onglet REPONSES_AVIS) ═══
+async function chargerVousAvezDit(eleve) {
+  var z = document.getElementById('vousAvezDitZone'); if (!z || !eleve) return;
+  var base = window._sheetsId2026 || eleve.sheetsId; if (!base) return;
+  try {
+    var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + base + '/values/' + encodeURIComponent('REPONSES_AVIS!A2:I') + '?key=' + CONFIG.API_KEY;
+    var rep = await (typeof pssFetch === 'function' ? pssFetch(url) : fetch(url)); if (!rep.ok) { z.innerHTML = ''; return; }
+    var L = ((await rep.json()).values || []).filter(function (x) { return x[0] && String(x[6] || '') === 'OUI'; });
+    if (!L.length) { z.innerHTML = ''; return; }
+    var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var DEC = { ACCEPTE: ['✅ Accepté', '#2E7D32', '#E8F5E9'], ETUDE: ['🔎 À l’étude', '#1565C0', '#E3F2FD'], NON_RETENU: ['ℹ️ Non retenu', '#6D4C41', '#EFEBE9'] };
+    var h = '<div style="background:#fff;border:2px solid #4A148C;border-radius:14px;overflow:hidden">'
+      + '<div style="background:linear-gradient(135deg,#4A148C,#7B1FA2);color:#fff;padding:10px 12px"><div style="font-weight:900;font-size:1.05em">📢 Vous avez dit, nous avons fait</div>'
+      + '<div style="font-size:0.8em;color:#FFE082;margin-top:2px">Merci pour vos avis ! Voici les réponses de la Direction.</div></div><div style="padding:10px 12px">';
+    L.reverse().forEach(function (x) {
+      var D = DEC[String(x[4] || '')] || ['', '#555', '#f5f5f5'];
+      h += '<div style="background:' + D[2] + ';border-left:4px solid ' + D[1] + ';border-radius:8px;padding:8px 10px;margin-bottom:8px">'
+        + '<div style="display:flex;justify-content:space-between;gap:6px;font-size:0.78em"><b style="color:#4A148C">' + esc(x[2]) + '</b><b style="color:' + D[1] + '">' + D[0] + '</b></div>'
+        + '<div style="font-size:0.86em;margin-top:4px;color:#333"><b>💬 Vous avez dit :</b> ' + esc(x[3]) + '</div>'
+        + '<div style="font-size:0.86em;margin-top:4px;color:#222"><b>🏫 Notre réponse :</b> ' + esc(x[5]) + '</div></div>';
+    });
+    z.innerHTML = h + '<div style="font-size:0.75em;color:#888;text-align:center">Vos avis restent anonymes. Continuez à nous écrire !</div></div></div>';
+  } catch (e) { z.innerHTML = ''; }
 }
 </script>
 </body>
