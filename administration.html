@@ -21382,13 +21382,14 @@ var SATA = { trimestre: 'T1-2026-2027', cache: {}, reseau: null };
 var SATA_Q = ['Satisfaction générale', 'Cours et suivi de l\'enfant', 'Information des parents', 'Discipline, sécurité, propreté'];
 async function _sataLire(ec) {
   var id = SHEETS_IDS_2026_2027[ec]; if (!id) return null;
-  var r = await Promise.all([_mxLire(id, 'SATISFACTION!A2:K').catch(function () { return []; }), _mxLire(id, 'SYNTHESE!A2:B6000').catch(function () { return []; })]);
+  var r = await Promise.all([_mxLire(id, 'SATISFACTION!A2:K').catch(function () { return []; }), _mxLire(id, 'SYNTHESE!A2:B6000').catch(function () { return []; }), _mxLire(id, 'REPONSES_AVIS!A2:I').catch(function () { return []; })]);
   var rep = r[0].filter(function (x) { return String(x[1] || '') === SATA.trimestre; });
-  return { ecole: ec, rep: rep, eff: r[1].filter(function (x) { return String(x[1] || '').trim(); }).length };
+  var ra = r[2].filter(function (x) { return x[0] && String(x[1] || '') === SATA.trimestre; }).map(function (x) { return { id: String(x[0]), theme: String(x[2] || ''), dit: String(x[3] || ''), dec: String(x[4] || ''), fait: String(x[5] || ''), pub: String(x[6] || ''), par: String(x[7] || ''), date: String(x[8] || '') }; });
+  return { ecole: ec, rep: rep, ra: ra, eff: r[1].filter(function (x) { return String(x[1] || '').trim(); }).length };
 }
 function _sataStats(D) {
   var num = function (v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; };
-  var S = { n: D.rep.length, eff: D.eff, q: [0, 1, 2, 3].map(function () { return { sat: 0, moy: 0, ins: 0, n: 0 }; }), oui: 0, nsp: 0, non: 0, niv: {}, sugg: [] };
+  var S = { ra: D.ra || [], n: D.rep.length, eff: D.eff, q: [0, 1, 2, 3].map(function () { return { sat: 0, moy: 0, ins: 0, n: 0 }; }), oui: 0, nsp: 0, non: 0, niv: {}, sugg: [] };
   D.rep.forEach(function (x) {
     var tot = 0, cnt = 0;
     for (var j = 0; j < 4; j++) { var v = num(x[5 + j]); if (v === null) continue; var Q = S.q[j]; Q.n++; if (v >= 4) Q.sat++; else if (v >= 3) Q.moy++; else Q.ins++; tot += v; cnt++; }
@@ -21421,7 +21422,7 @@ function _sataHtml(S, ec) {
     + carte(S.n, 'Réponses reçues', '#4A148C') + carte(S.part === null ? '—' : String(S.part).replace('.', ',') + ' %', 'Participation (' + S.eff + ' élèves)', '#1565C0')
     + carte(S.indice === null ? '—' : S.indice + ' %', 'Parents satisfaits (moyenne des 4 questions)', cI)
     + carte(S.reco === null ? '—' : (S.reco > 0 ? '+' : '') + S.reco, 'Indice de recommandation (% oui − % non)', cR) + '</div>';
-  if (!S.n) return h + '<p style="padding:10px;text-align:center;color:#999;font-size:0.85em">Aucune réponse pour le moment. Annoncez le questionnaire aux parents.</p>';
+  if (!S.n) return h + '<p style="padding:10px;text-align:center;color:#999;font-size:0.85em">Aucune réponse pour le moment. Annoncez le questionnaire aux parents.</p>' + _raHtml(S, ec);
   h += '<div style="font-size:11px;margin-bottom:6px"><span style="color:#2E7D32">■</span> Satisfait &nbsp; <span style="color:#EF6C00">■</span> Moyen &nbsp; <span style="color:#C62828">■</span> Insatisfait</div>';
   S.q.forEach(function (q, j) { h += '<div style="margin-bottom:8px"><div style="font-size:12px;font-weight:700;color:#333;margin-bottom:2px">' + (j + 1) + '. ' + SATA_Q[j] + ' <span style="font-weight:400;color:#888">(' + q.n + ')</span></div>' + barre(q.sat, q.moy, q.ins, q.n) + '</div>'; });
   h += '<div style="margin:10px 0 4px;font-size:12px;font-weight:700;color:#333">5. Recommanderaient l\'école <span style="font-weight:400;color:#888">(' + S.n5 + ')</span></div>'
@@ -21433,8 +21434,81 @@ function _sataHtml(S, ec) {
   h += '</table>';
   h += '<h4 style="color:#4A148C;margin:14px 0 6px">💬 Suggestions des parents (' + S.sugg.length + ')</h4>';
   if (!S.sugg.length) h += '<p style="font-size:12px;color:#999">Aucune suggestion écrite.</p>';
-  S.sugg.forEach(function (x) { h += '<div style="background:#F3E5F5;border-left:4px solid #7B1FA2;border-radius:6px;padding:7px 10px;margin-bottom:6px;font-size:12.5px">' + _ebEsc(x.t) + '<div style="font-size:10px;color:#888;margin-top:3px">' + _ebEsc(x.d) + ' · ' + _ebEsc(x.niv) + '</div></div>'; });
+  var _ed = _raPeutEcrire(ec);
+  S.sugg.forEach(function (x, k) { h += '<div style="background:#F3E5F5;border-left:4px solid #7B1FA2;border-radius:6px;padding:7px 10px;margin-bottom:6px;font-size:12.5px">' + _ebEsc(x.t) + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#888;margin-top:3px"><span>' + _ebEsc(x.d) + ' · ' + _ebEsc(x.niv) + '</span>'
+    + (_ed ? '<button onclick="raRepondreSugg(\'' + ec.replace(/'/g, "\\'") + '\',' + k + ')" style="padding:3px 9px;border:1px solid #4A148C;background:#fff;color:#4A148C;border-radius:6px;font-size:11px;cursor:pointer">↩️ Répondre</button>' : '') + '</div></div>'; });
+  return h + _raHtml(S, ec);
+}
+// ═══ 10/12/2026 — « VOUS AVEZ DIT, NOUS AVONS FAIT » : réponses de la Direction (onglet REPONSES_AVIS) ═══
+var RA_THEMES = ['Tenue et uniforme', 'Enseignants et cours', 'Information des parents', 'Discipline et sécurité', 'Propreté et locaux', 'Cantine et transport', 'Scolarité et paiements', 'Activités et sport', 'Autre'];
+var RA_DEC = { ACCEPTE: ['✅ Accepté', '#2E7D32', '#E8F5E9'], ETUDE: ['🔎 À l\'étude', '#1565C0', '#E3F2FD'], NON_RETENU: ['❌ Non retenu', '#C62828', '#FFEBEE'] };
+function _raPeutEcrire(ec) { return currentStaff && currentStaff.profil === 'DIR' && ec === currentStaff.ecole; }
+function _raHtml(S, ec) {
+  var ra = S.ra || [], edit = _raPeutEcrire(ec);
+  var h = '<h4 style="color:#4A148C;margin:16px 0 6px">📢 Vous avez dit, nous avons fait (' + ra.length + ')</h4>'
+    + '<div style="font-size:11.5px;color:#666;margin-bottom:6px">Une réponse par thème, pour tous les parents. Les réponses <b>publiées</b> s\'affichent dans l\'espace Parents, sans aucun nom.</div>';
+  if (edit) h += '<button onclick="raForm(\'' + ec.replace(/'/g, "\\'") + '\')" style="padding:7px 12px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer;margin-bottom:8px">➕ Nouvelle réponse</button>';
+  h += '<div id="raForm"></div>';
+  if (!ra.length) h += '<p style="font-size:12px;color:#999">Aucune réponse rédigée pour le moment.</p>';
+  ra.forEach(function (r, i) {
+    var D = RA_DEC[r.dec] || ['—', '#777', '#f5f5f5'];
+    h += '<div style="border:1.5px solid ' + D[1] + ';border-radius:10px;padding:8px 10px;margin-bottom:8px;background:' + D[2] + '">'
+      + '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px"><b style="color:#4A148C">' + _ebEsc(r.theme) + '</b>'
+      + '<span><b style="color:' + D[1] + '">' + D[0] + '</b> · ' + (r.pub === 'OUI' ? '<b style="color:#2E7D32">🟢 Publiée</b>' : '<b style="color:#999">⚪ Brouillon</b>') + '</span></div>'
+      + '<div style="font-size:12.5px;margin-top:4px"><b>Vous avez dit :</b> ' + _ebEsc(r.dit) + '</div>'
+      + '<div style="font-size:12.5px;margin-top:3px"><b>Nous avons fait :</b> ' + _ebEsc(r.fait) + '</div>'
+      + '<div style="font-size:10px;color:#888;margin-top:3px">' + _ebEsc(r.par) + ' · ' + _ebEsc(r.date) + '</div>'
+      + (edit ? '<div style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button onclick="raForm(\'' + ec.replace(/'/g, "\\'") + '\',' + i + ')" style="padding:4px 10px;border:1px solid #4A148C;background:#fff;color:#4A148C;border-radius:6px;font-size:11px;cursor:pointer">✏️ Modifier</button>'
+        + '<button onclick="raPublier(\'' + ec.replace(/'/g, "\\'") + '\',' + i + ')" style="padding:4px 10px;border:none;background:' + (r.pub === 'OUI' ? '#757575' : '#2E7D32') + ';color:#fff;border-radius:6px;font-size:11px;cursor:pointer">' + (r.pub === 'OUI' ? '⏸️ Retirer' : '📢 Publier') + '</button>'
+        + '<button onclick="raSupprimer(\'' + ec.replace(/'/g, "\\'") + '\',' + i + ')" style="padding:4px 10px;border:1px solid #C62828;background:#fff;color:#C62828;border-radius:6px;font-size:11px;cursor:pointer">🗑️</button></div>' : '')
+      + '</div>';
+  });
   return h;
+}
+function raForm(ec, i, dit) {
+  var z = document.getElementById('raForm'); if (!z) return;
+  var S = SATA.cache[ec], r = (i !== undefined && i !== null && i >= 0) ? S.ra[i] : { theme: '', dit: dit || '', dec: 'ACCEPTE', fait: '', pub: 'NON' };
+  var inp = 'width:100%;box-sizing:border-box;border:1.5px solid #CE93D8;border-radius:8px;padding:7px;font-size:13px;margin-bottom:6px';
+  z.innerHTML = '<div style="border:2px solid #4A148C;border-radius:10px;padding:10px;margin-bottom:10px;background:#fff">'
+    + '<div style="font-weight:800;color:#4A148C;margin-bottom:6px">' + (r.id ? '✏️ Modifier la réponse' : '➕ Nouvelle réponse aux parents') + '</div>'
+    + '<label style="font-size:12px;font-weight:700">Thème</label><select id="raTheme" style="' + inp + '">' + RA_THEMES.map(function (t) { return '<option' + (t === r.theme ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>'
+    + '<label style="font-size:12px;font-weight:700">Vous avez dit… <span style="font-weight:400;color:#888">(résumé de la demande des parents)</span></label><textarea id="raDit" rows="2" maxlength="400" style="' + inp + '">' + _ebEsc(r.dit) + '</textarea>'
+    + '<label style="font-size:12px;font-weight:700">Décision</label><select id="raDec" style="' + inp + '">' + Object.keys(RA_DEC).map(function (k) { return '<option value="' + k + '"' + (k === r.dec ? ' selected' : '') + '>' + RA_DEC[k][0] + '</option>'; }).join('') + '</select>'
+    + '<label style="font-size:12px;font-weight:700">Nous avons fait… <span style="font-weight:400;color:#888">(ce qui change, ou pourquoi ce n\'est pas possible)</span></label><textarea id="raFait" rows="3" maxlength="600" style="' + inp + '">' + _ebEsc(r.fait) + '</textarea>'
+    + '<div id="raMsg" style="font-size:12px;margin-bottom:6px"></div><div style="display:flex;gap:6px;flex-wrap:wrap">'
+    + '<button onclick="raEnregistrer(\'' + ec.replace(/'/g, "\\'") + '\',' + (r.id ? i : -1) + ',\'NON\')" style="padding:7px 12px;border:1px solid #4A148C;background:#fff;color:#4A148C;border-radius:8px;font-size:12px;cursor:pointer">💾 Brouillon</button>'
+    + '<button onclick="raEnregistrer(\'' + ec.replace(/'/g, "\\'") + '\',' + (r.id ? i : -1) + ',\'OUI\')" style="padding:7px 12px;border:none;background:#2E7D32;color:#fff;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📢 Publier aux parents</button>'
+    + '<button onclick="document.getElementById(\'raForm\').innerHTML=\'\'" style="padding:7px 12px;border:none;background:#eee;border-radius:8px;font-size:12px;cursor:pointer">Annuler</button></div></div>';
+  z.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function raRepondreSugg(ec, k) { var S = SATA.cache[ec]; raForm(ec, -1, (S.sugg[k] || {}).t || ''); }
+async function _raEnvoyer(ec, r, pub) {
+  var p = { action: 'enregistrerReponseAvis', sheetsId: SHEETS_IDS_2026_2027[ec], trimestre: SATA.trimestre, theme: r.theme, dit: r.dit, decision: r.dec, fait: r.fait, publie: pub,
+            par: (currentStaff.nom || 'Directeur') + ' (Directeur)', role: 'DIRECTEUR' };
+  if (r.id) p.id = r.id;
+  return appelJSONP(APP_SCRIPT_URL_ADMIN, p, 25000);
+}
+async function raEnregistrer(ec, i, pub) {
+  var m = document.getElementById('raMsg'), S = SATA.cache[ec];
+  var r = { id: i >= 0 ? S.ra[i].id : '', theme: document.getElementById('raTheme').value, dit: document.getElementById('raDit').value.trim(), dec: document.getElementById('raDec').value, fait: document.getElementById('raFait').value.trim() };
+  if (!r.dit || !r.fait) { m.innerHTML = '<span style="color:#C62828">Remplissez « Vous avez dit » et « Nous avons fait ».</span>'; return; }
+  if (pub === 'OUI' && !confirm('Publier cette réponse dans l\'espace Parents de ' + ec + ' ?')) return;
+  m.textContent = '⏳ Enregistrement…';
+  try { var x = await _raEnvoyer(ec, r, pub); if (x && x.succes) { showToast(x.message, 'success'); sataOuvrir(TB1.pfx === 'dir' ? 'dir' : 'dir', true); } else m.innerHTML = '<span style="color:#C62828">❌ ' + _ebEsc((x && x.message) || 'erreur') + '</span>'; }
+  catch (e) { m.innerHTML = '<span style="color:#C62828">❌ réseau</span>'; }
+}
+async function raPublier(ec, i) {
+  var r = SATA.cache[ec].ra[i], pub = r.pub === 'OUI' ? 'NON' : 'OUI';
+  if (pub === 'OUI' && !confirm('Publier cette réponse dans l\'espace Parents ?')) return;
+  try { var x = await _raEnvoyer(ec, r, pub); if (x && x.succes) { showToast(pub === 'OUI' ? 'Réponse publiée' : 'Réponse retirée', 'success'); sataOuvrir('dir', true); } else showToast((x && x.message) || 'erreur', 'error'); }
+  catch (e) { showToast('Erreur réseau', 'error'); }
+}
+async function raSupprimer(ec, i) {
+  var r = SATA.cache[ec].ra[i]; if (!confirm('Supprimer définitivement cette réponse ?')) return;
+  try { var x = await appelJSONP(APP_SCRIPT_URL_ADMIN, { action: 'supprimerReponseAvis', sheetsId: SHEETS_IDS_2026_2027[ec], id: r.id, role: 'DIRECTEUR' }, 25000);
+    if (x && x.succes) { showToast('Réponse supprimée', 'success'); sataOuvrir('dir', true); } else showToast((x && x.message) || 'erreur', 'error'); }
+  catch (e) { showToast('Erreur réseau', 'error'); }
 }
 async function sataOuvrir(pfx, force) {
   var z = document.getElementById('sataZone_' + pfx); if (!z || !currentStaff) return;
