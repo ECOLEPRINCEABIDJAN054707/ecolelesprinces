@@ -830,6 +830,20 @@ table tr:nth-child(even){background:#F8FAFD}
     <div id="tb1Zone_dir" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
 </div>
+  <!-- 10/12/2026 — RÉSULTATS DU 1er TRIMESTRE — TOUTES LES ÉCOLES (Directeur de CPP LES PRINCES uniquement) -->
+  <div class="section" id="dirSecTB1R" style="display:none">
+  <div class="sec-head" onclick="toggleSec(this)" style="background:linear-gradient(135deg,#311B92,#5E35B1);color:#fff">
+    <h3>🌍 Résultats du 1er trimestre — toutes les écoles</h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body">
+    <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button onclick="tb1rCalculer('tb1rZone_dir')" style="padding:7px 12px;background:#311B92;color:#fff;border:none;border-radius:8px;font-size:0.8em;cursor:pointer">▶️ Calculer les 14 écoles</button>
+      <button onclick="tb1rImprimer()" style="padding:7px 12px;background:#fff;color:#311B92;border:1.5px solid #311B92;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer / PDF</button>
+      <span style="font-size:0.75em;color:var(--gris)">Environ 1 minute. À lancer hors des heures de saisie.</span>
+    </div>
+    <div id="tb1rZone_dir" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Cliquez sur « Calculer les 14 écoles ».</p></div>
+  </div>
+</div>
   <!-- PROFESSEURS PRINCIPAUX (09/12/2026) — modifiable par le Directeur, lecture Éducateur / Comptable -->
   <div class="section" id="dirSecPP">
   <div class="sec-head" onclick="toggleSec(this); ppOuvrir('dir')" style="background:linear-gradient(135deg,#0D47A1,#1976D2);color:#fff">
@@ -6909,6 +6923,7 @@ function afficherDir(s){
   if(!isPRIM)remplirMois();
   document.getElementById('dirSecBulletins').style.display=!isSEC?'block':'none';
   var _ibD=document.getElementById('dirSecImpBul');if(_ibD)_ibD.style.display=!isSEC?'block':'none';   // 06/11/2026
+  var _tbr=document.getElementById('dirSecTB1R');if(_tbr)_tbr.style.display=String(s.ecole||'').toUpperCase().trim()==='CPP LES PRINCES'?'block':'none';   // 10/12/2026 — résultats T1 de toutes les écoles
   var _pnD=document.getElementById('dirSecPeriodesNotes');if(_pnD)_pnD.style.display=String(s.ecole||'').toUpperCase().trim()==='CPP LES PRINCES'?'block':'none';   // 06/11/2026
   var _pnJ=document.getElementById('dirSecNotesModif');if(_pnJ)_pnJ.style.display=!isPRIM?'block':'none';   // 06/11/2026
   var _seD=document.getElementById('dirSecSuiviEval');if(_seD)_seD.style.display=!isPRIM?'block':'none';   // 06/11/2026
@@ -21437,22 +21452,23 @@ function tb1Affiche() {
   var med = function (r) { return r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r + '<sup>e</sup>'; };
   var carte = function (x, k) {
     var r = rangs[k], m = String(x.e.matricule || '').trim().toUpperCase().replace(/\s+/g, '');
-    var bord = r === 1 ? '#C9A227' : r === 2 ? '#9E9E9E' : r === 3 ? '#B87333' : '#4A148C';
-    return '<div class="c" style="border-color:' + bord + '"><div class="rg" style="background:' + bord + '">' + med(r) + '</div>'
+    var bord = r === 1 ? '#C9A227' : r === 2 ? '#9E9E9E' : r === 3 ? '#B87333' : '#7B1FA2';
+    var fond = r === 1 ? '#FFF3C4' : r === 2 ? '#EEEEEE' : r === 3 ? '#F6E0CF' : ['#E3F2FD', '#E8F5E9', '#FCE4EC', '#FFF3E0', '#E0F7FA'][k % 5];
+    return '<div class="c" style="border-color:' + bord + ';background:' + fond + '"><div class="rg" style="background:' + bord + '">' + med(r) + '</div>'
       + '<div class="ph">' + (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' : '')
       + '<div class="ini" style="display:' + (m ? 'none' : 'flex') + '">' + _ebEsc(String(x.e.nom).split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('')) + '</div></div>'
       + '<div class="nm">' + _ebEsc(x.e.nom) + '</div><div class="cl">' + _ebEsc(x.classe) + '</div><div class="mg">' + f2(x.mg) + '<span>/20</span></div></div>';
   };
   var auj = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>TABLEAU_D_HONNEUR_T1_' + _ebEsc(String(TB1.ecole).replace(/\s+/g, '_')) + '</title><style>'
-    + '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:8px;color:#222}'
-    + '.pg{width:190mm;margin:auto}.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #C9A227;padding-bottom:4px}'
-    + '.hd img{height:62px}.tt{text-align:center;margin:6px 0 8px}.tt h1{margin:0;font-size:32px;color:#4A148C;letter-spacing:2px}.tt div{font-size:13px;color:#8D6E00;font-weight:700}'
-    + '.g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.c{border:2.5px solid;border-radius:10px;padding:5px 4px 6px;text-align:center;position:relative;background:#fff;page-break-inside:avoid}'
-    + '.rg{position:absolute;top:-1px;left:-1px;color:#fff;font-weight:800;font-size:13px;padding:2px 7px;border-radius:8px 0 8px 0}'
+    + '*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:8px;color:#222}'
+    + '.pg{width:194mm;margin:auto;background:linear-gradient(180deg,#FFF8E1,#FFFDF5 40%,#F3E5F5);border:4px solid #C9A227;border-radius:14px;padding:8px 10px}.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #C9A227;padding-bottom:4px}'
+    + '.hd img{height:62px}.tt{text-align:center;margin:6px 0 8px;background:linear-gradient(90deg,#4A148C,#7B1FA2,#4A148C);border-radius:10px;padding:6px 4px}.tt h1{margin:0;font-size:30px;color:#FFD54F;letter-spacing:2px;text-shadow:1px 1px 0 #311B92}.tt div{font-size:12.5px;color:#fff;font-weight:700}'
+    + '.g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.c{border:3px solid;border-radius:10px;padding:5px 4px 6px;text-align:center;position:relative;page-break-inside:avoid}'
+    + '.rg{position:absolute;top:-1px;left:-1px;color:#fff;font-weight:800;font-size:13px;padding:2px 7px;border-radius:8px 0 8px 0}.c .cl{display:inline-block;background:#4A148C;color:#fff!important;border-radius:8px;padding:1px 7px;margin:2px 0}'
     + '.ph{width:100%;height:150px;display:flex;align-items:center;justify-content:center;margin-top:14px}.ph img{width:112px;height:144px;object-fit:cover;border-radius:6px}'
     + '.ini{width:112px;height:144px;border-radius:6px;background:#EDE7F6;color:#4A148C;font-weight:800;font-size:26px;align-items:center;justify-content:center}'
-    + '.nm{font-size:11px;font-weight:800;min-height:26px;margin-top:3px;line-height:1.2}.cl{font-size:10px;color:#555}.mg{font-size:19px;font-weight:800;color:#2E7D32}.mg span{font-size:10px;color:#777}'
+    + '.nm{font-size:11px;font-weight:800;min-height:26px;margin-top:3px;line-height:1.2}.cl{font-size:10px;color:#555}.mg{font-size:19px;font-weight:800;color:#1B5E20;background:#C8E6C9;border-radius:8px;margin:2px 6px 0}.mg span{font-size:10px;color:#777}'
     + '.sg{display:flex;justify-content:space-between;margin-top:10px;font-size:12px}'
     + '@media print{.np{display:none}@page{size:A4 portrait;margin:8mm}body{padding:0}}</style></head><body>'
     + '<div class="np" style="padding:8px;background:#eee;margin-bottom:8px;font-size:12px"><button onclick="window.print()" style="padding:8px 16px;background:#000;color:#fff;border:none;border-radius:4px">📄 Imprimer / Enregistrer en PDF</button> &nbsp;Attendez que les photos s\'affichent. A4 portrait, cochez « Graphiques d\'arrière-plan ».</div>'
@@ -21493,8 +21509,9 @@ function tb1Imprimer() {   // 10/12/2026 — document officiel A4 : en-tête de 
 // ═══ 10/12/2026 — RÉSULTATS DU 1er TRIMESTRE — RÉSEAU (Fondateur) ═══
 // Même calcul que le tableau de bord de chaque école, pour les 14 écoles l'une après l'autre. Lecture seule.
 var TB1R = { res: [], maj: '' };
-async function tb1rCalculer() {
-  var z = document.getElementById('tb1rZone'); if (!z) return;
+async function tb1rCalculer(zid) {
+  var z = document.getElementById(zid || 'tb1rZone'); if (!z) return;
+  var autre = document.getElementById(zid === 'tb1rZone_dir' ? 'tb1rZone' : 'tb1rZone_dir'); if (autre) autre.innerHTML = '';   // un seul bloc de détail à la fois
   var ecoles = Object.keys(SHEETS_IDS_2026_2027), res = [];
   for (var i = 0; i < ecoles.length; i++) {
     var ec = ecoles[i];
@@ -21554,7 +21571,7 @@ function _tb1rHtml(ecran) {
 }
 function tb1rDetail(ec) {
   var P = TB1.parEcole[ec], z = document.getElementById('tb1rDetail'); if (!P || !z) return;
-  TB1.data = P.data; TB1.maj = P.maj; TB1.ecole = ec;
+  var garde = TB1.pfx; TB1.data = P.data; TB1.maj = P.maj; TB1.ecole = ec;
   z.innerHTML = '<div style="border-top:3px solid #4A148C;padding-top:10px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h3 style="color:#4A148C;margin:0">' + _ebEsc(ec) + '</h3>'
     + '<button onclick="tb1Imprimer()" style="padding:6px 12px;background:#fff;color:#4A148C;border:1.5px solid #4A148C;border-radius:8px;font-size:0.8em;cursor:pointer">🖨️ Imprimer cette école</button> <button onclick="tb1Affiche()" style="padding:6px 12px;background:#FFF8E1;color:#8D6E00;border:1.5px solid #C9A227;border-radius:8px;font-size:0.8em;cursor:pointer">🏆 Affiche des 15 meilleurs</button></div>' + _tb1Html() + '</div>';
   z.scrollIntoView({ behavior: 'smooth' });
