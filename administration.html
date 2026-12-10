@@ -21337,9 +21337,31 @@ async function mxToutesClasses(format) {
 // Toutes les classes du secondaire de la liste PSS de l'école (à CPP LES PRINCES : Princes 1 + Princes 2). Lecture seule.
 // Directeur, Éducateur et Comptable de chaque école : leur école.
 var TB1 = { parEcole: {}, data: null, maj: '', ecole: '' };
+// 10/12/2026 — critères des distinctions (usage des grands établissements) : moyenne, aucune matière faible, conduite, assiduité
+var TB1_CRIT = { moy: 14, minMat: 10, conduite: 15, absNJ: 5 };   // 10/12/2026 — décision du Fondateur : moyenne ≥ 14, aucune matière < 10, conduite ≥ 15, ≤ 5 h d'absence non justifiée   // absNJ = heures d'absence NON justifiées au trimestre (maximum)
+function _tb1Raisons(x) {
+  var f = function (v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ','); }, r = [];
+  if (x.mg === null || !x.complet) { r.push('non classé'); return r; }
+  if (x.mg < TB1_CRIT.moy) r.push('moyenne ' + f(x.mg));
+  if (x.minM !== null && x.minM < TB1_CRIT.minMat) r.push(x.minLib + ' ' + f(x.minM));
+  if (x.cond !== null && x.cond < TB1_CRIT.conduite) r.push('conduite ' + f(x.cond));
+  if (x.absNJ !== null && x.absNJ > TB1_CRIT.absNJ) r.push(Math.round(x.absNJ * 10) / 10 + ' h d\'absence non justifiée');
+  return r;
+}
+function _tb1Elig(x) { return x.mg !== null && x.complet && !_tb1Raisons(x).length; }
+// départage : moyenne générale, puis moyenne des matières principales (plus fort coefficient), puis le moins d'absences
+function _tb1Tri(a, b) { return b.mg - a.mg || (b.prin || 0) - (a.prin || 0) || (a.absNJ || 0) - (b.absNJ || 0); }
+function _tb1Egal(a, b) { return a.mg === b.mg && (a.prin || 0) === (b.prin || 0) && (a.absNJ || 0) === (b.absNJ || 0); }
+function _tb1Laureats(D) {
+  var L = D.eleves.filter(_tb1Elig).sort(_tb1Tri), r = [];
+  L.forEach(function (x, k) { r[k] = (k > 0 && _tb1Egal(x, L[k - 1])) ? r[k - 1] : k + 1; x.rangEcole = r[k]; });
+  return L;
+}
 async function _tb1Calculer(ec) {
   if (!MX.conf) MX.conf = (await _mxLire(SHEETS_IDS_2026_2027['CPP LES PRINCES'], 'CONFORMITE_MENA!A2:J6000')).filter(function (r) { return r[0]; });
   var d = await _mxDonneesEcole(ec), cls = {}, garde = window._MXC;
+  var absL = await _mxLire(SHEETS_IDS_2026_2027[ec], 'ABSENCES!A1:P60000').catch(function () { return null; });   // 10/12/2026 — assiduité
+  var ABS = (absL && typeof _cdtAbsences === 'function') ? _cdtAbsences(absL) : null;
   d.syn.forEach(function (r) { var c = String(r[0] || '').trim(); if (c && _mxNiv(c) && String(r[1] || '').trim()) cls[c] = 1; });
   var liste = Object.keys(cls).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a)) - MX_NIV.indexOf(_mxNiv(b)) || a.localeCompare(b, 'fr', { numeric: true }); });
   var num = function (v) { var x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(x) ? null : x; };
@@ -21355,7 +21377,16 @@ async function _tb1Calculer(ec) {
         var s = 0, n = 0, l2 = false; v.forEach(function (x, j) { if (x !== null && coefs[j] > 0) { if (estLV2[j]) { if (l2) return; l2 = true; } s += x * coefs[j]; n += coefs[j]; } });
         var a2 = v.some(function (x, j) { return estLV2[j] && x !== null; });
         var complet = v.every(function (x, j) { return x !== null || !(coefs[j] > 0) || (estLV2[j] && a2); });
-        return { e: e, v: v, mg: n ? Math.round(s / n * 100) / 100 : null, classe: cl, complet: complet };
+        var cond = null, minM = null, minLib = '', ps = 0, pn = 0, maxC = 0;
+        T.mats.forEach(function (m, j) { if (_mxFamille(m.cle) !== 'CONDUITE' && coefs[j] > maxC) maxC = coefs[j]; });
+        v.forEach(function (x, j) {
+          if (x === null || !(coefs[j] > 0)) return;
+          if (_mxFamille(T.mats[j].cle) === 'CONDUITE') { cond = x; return; }
+          if (minM === null || x < minM) { minM = x; minLib = T.mats[j].nom; }
+          if (coefs[j] === maxC) { ps += x; pn++; }
+        });
+        var aj = ABS ? (ABS[e.matricule] || { nj: 0 }).nj / 60 : null;
+        return { e: e, v: v, mg: n ? Math.round(s / n * 100) / 100 : null, classe: cl, complet: complet, cond: cond, minM: minM, minLib: minLib, prin: pn ? ps / pn : null, absNJ: aj };
       });
       var cla = lignes.filter(function (x) { return x.mg !== null && x.complet; }).sort(function (a, b) { return b.mg - a.mg; });
       cla.forEach(function (x, k) { x.rang = (k > 0 && x.mg === cla[k - 1].mg) ? cla[k - 1].rang : k + 1; });
@@ -21375,7 +21406,7 @@ async function _tb1Calculer(ec) {
       lignes.forEach(function (x) { eleves.push(x); });
     });
   } finally { window._MXC = garde; }
-  return { classes: classes, eleves: eleves, parMat: parMat };
+  return { classes: classes, eleves: eleves, parMat: parMat, absOk: !!ABS };
 }
 async function tb1Ouvrir(pfx, force) {
   pfx = pfx || 'dir'; TB1.pfx = pfx;
@@ -21427,13 +21458,46 @@ function _tb1Html() {
   ms.forEach(function (m) { h += '<tr><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(m.lib) + '</b></td><td ' + td + '>' + m.n + '</td><td ' + td.replace('center', 'center;font-weight:700;color:' + coul(m.moy)) + '>' + f2(m.moy) + '</td><td ' + td + '>' + pc(m.s10, m.n) + '</td><td ' + td + '>' + (m.faible ? _ebEsc(m.faible.c) + ' (' + f2(m.faible.m) + ')' : '—') + '</td></tr>'; });
   h += '</table>';
   // Meilleurs élèves
-  var top = cl.slice().sort(function (a, b) { return b.mg - a.mg; }).slice(0, 15);
-  h += '<h4 style="color:#4A148C;margin:14px 0 6px">🏆 Les 15 meilleures moyennes de l\'école</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>#</th><th ' + th + '>Photo</th><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th><th ' + th + '>Rang classe</th></tr>';
+  var LAU = _tb1Laureats(D), top = LAU.slice(0, 15);
+  h += '<div style="margin:14px 0 4px;padding:8px 10px;background:#F3E5F5;border-radius:8px;font-size:11.5px;color:#4A148C"><b>Critères des distinctions</b> : moyenne ≥ ' + TB1_CRIT.moy + ' · aucune matière sous ' + TB1_CRIT.minMat + ' · conduite ≥ ' + TB1_CRIT.conduite
+    + ' · au plus ' + TB1_CRIT.absNJ + ' h d\'absence non justifiée' + (D.absOk ? '' : ' <i>(absences non lues : critère non appliqué)</i>') + '. À égalité : matières principales, puis le moins d\'absences.</div>';
+  // 10/12/2026 — indicateur de sélectivité : combien sont distingués, et pourquoi les autres ne le sont pas
+  (function () {
+    var nCl = cl.length, nL = LAU.length, mt = { FEL: 0, ENC: 0, TH: 0 };
+    LAU.forEach(function (x) { var M = _tb1Mention(x.mg); if (M) mt[M.cle]++; });
+    var ec = { moy: 0, mat: 0, cond: 0, abs: 0 };
+    cl.forEach(function (x) { if (_tb1Elig(x)) return;
+      if (x.mg < TB1_CRIT.moy) { ec.moy++; return; }
+      if (x.minM !== null && x.minM < TB1_CRIT.minMat) ec.mat++;
+      if (x.cond !== null && x.cond < TB1_CRIT.conduite) ec.cond++;
+      if (x.absNJ !== null && x.absNJ > TB1_CRIT.absNJ) ec.abs++; });
+    var p = nCl ? Math.round(nL / nCl * 1000) / 10 : 0, zone = p > 20 ? ['#E65100', 'peu sélectif (au-dessus de 20 %)'] : p < 5 ? ['#C62828', 'très sélectif (moins de 5 %) : risque de décourager'] : ['#2E7D32', 'bonne sélectivité (entre 5 et 20 %)'];
+    h += '<div style="margin:6px 0 10px;padding:10px;border:1.5px solid ' + zone[0] + ';border-radius:10px;font-size:12px;background:#fff">'
+      + '<div style="font-size:14px;font-weight:800;color:' + zone[0] + '">🎯 ' + nL + ' élève(s) distingué(s) sur ' + nCl + ' classés — ' + String(p).replace('.', ',') + ' % · ' + zone[1] + '</div>'
+      + '<div style="margin-top:4px">🎓 Félicitations : <b>' + mt.FEL + '</b> · Encouragements : <b>' + mt.ENC + '</b> · Tableau d\'honneur : <b>' + mt.TH + '</b></div>'
+      + '<div style="margin-top:4px;color:#555">Non retenus : <b>' + ec.moy + '</b> moyenne &lt; ' + TB1_CRIT.moy + ' · parmi les autres : <b>' + ec.mat + '</b> pour une matière &lt; ' + TB1_CRIT.minMat
+      + ', <b>' + ec.cond + '</b> pour la conduite &lt; ' + TB1_CRIT.conduite + ', <b>' + ec.abs + '</b> pour plus de ' + TB1_CRIT.absNJ + ' h d\'absence non justifiée <i>(un élève peut cumuler)</i></div></div>';
+  })();
+  h += '<h4 style="color:#4A148C;margin:14px 0 6px">🏆 ' + (top.length >= 15 ? 'Les 15 meilleures moyennes de l\'école' : top.length ? 'Les ' + top.length + ' élève(s) au tableau d\'honneur (moins de 15 remplissent les critères)' : 'Tableau d\'honneur : aucun élève ne remplit les critères ce trimestre') + '</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>#</th><th ' + th + '>Photo</th><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th><th ' + th + '>Rang classe</th></tr>';
   var photo = function (m) {   // 10/12/2026 — photo MENA (SIGFNE) par matricule ; sans photo : cadre « PHOTO »
     var ini = '<div style="width:46px;height:58px;margin:auto;border-radius:6px;background:#EDE7F6;color:#4A148C;font-weight:800;align-items:center;justify-content:center;font-size:10px;display:' + (m ? 'none' : 'flex') + '">PHOTO</div>';
     return (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(String(m).trim().toUpperCase().replace(/\s+/g, '')) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" style="width:46px;height:58px;object-fit:cover;border-radius:6px;display:block;margin:auto">' : '') + ini; };
-  top.forEach(function (x, i) { h += '<tr><td ' + td + '>' + (i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1)) + '</td><td ' + td + '>' + photo(x.e.matricule) + '</td><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.e.nom) + '</b><br><span style="font-size:10px;color:#777">' + _ebEsc(x.e.matricule) + '</span></td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td.replace('center', 'center;font-weight:700;color:#2E7D32') + '>' + f2(x.mg) + '</td><td ' + td + '>' + (x.rang || '') + '</td></tr>'; });
+  top.forEach(function (x, i) { var rg = x.rangEcole; h += '<tr><td ' + td + '>' + (rg <= 3 ? ['🥇', '🥈', '🥉'][rg - 1] : rg) + '</td><td ' + td + '>' + photo(x.e.matricule) + '</td><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.e.nom) + '</b><br><span style="font-size:10px;color:#777">' + _ebEsc(x.e.matricule) + '</span></td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td.replace('center', 'center;font-weight:700;color:#2E7D32') + '>' + f2(x.mg) + '</td><td ' + td + '>' + (x.rang || '') + '</td></tr>'; });
   h += '</table>';
+  // 3 meilleurs de chaque niveau (mêmes critères)
+  var parNiv = {}; LAU.forEach(function (x) { var n = _mxNiv(x.classe); (parNiv[n] = parNiv[n] || []).push(x); });
+  h += '<h4 style="color:#4A148C;margin:14px 0 6px">🎖️ Les 3 meilleurs de chaque niveau</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Niveau</th><th ' + th + '>Rang</th><th ' + th + '>Photo</th><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th></tr>';
+  MX_NIV.forEach(function (n) { var t = parNiv[n]; if (!t) return; var rr = [];
+    t.slice(0, 6).forEach(function (x, k) { rr[k] = (k > 0 && _tb1Egal(x, t[k - 1])) ? rr[k - 1] : k + 1; });
+    t.slice(0, 6).forEach(function (x, k) { if (rr[k] > 3) return; h += '<tr><td ' + td + '><b>' + n + '</b></td><td ' + td + '>' + ['🥇', '🥈', '🥉'][rr[k] - 1] + '</td><td ' + td + '>' + photo(x.e.matricule) + '</td><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.e.nom) + '</b></td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td.replace('center', 'center;font-weight:700;color:#2E7D32') + '>' + f2(x.mg) + '</td></tr>'; }); });
+  h += '</table>';
+  // Élèves écartés malgré une bonne moyenne (pour le conseil de classe)
+  var ecart = cl.filter(function (x) { return x.mg >= TB1_CRIT.moy && !_tb1Elig(x); }).sort(_tb1Tri);
+  if (ecart.length) {
+    h += '<h4 style="color:#E65100;margin:14px 0 6px">⚖️ Bonne moyenne mais non retenus (' + ecart.length + ') — à examiner en conseil de classe</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th><th ' + th + '>Raison</th></tr>';
+    ecart.forEach(function (x) { h += '<tr><td ' + td.replace('center', 'left') + '>' + _ebEsc(x.e.nom) + '</td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td + '>' + f2(x.mg) + '</td><td ' + td.replace('center', 'left;color:#E65100') + '>' + _ebEsc(_tb1Raisons(x).join(' · ')) + '</td></tr>'; });
+    h += '</table>';
+  }
   // Élèves à risque
   var risque = cl.filter(function (x) { return x.mg < 8.5; }).sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a.classe)) - MX_NIV.indexOf(_mxNiv(b.classe)) || a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || a.mg - b.mg; });
   h += '<h4 style="color:#C62828;margin:14px 0 6px">⚠️ Élèves à risque — moyenne inférieure à 8,5 (' + risque.length + ')</h4>'
@@ -21451,8 +21515,8 @@ function _tb1Rendre() { var z = document.getElementById('tb1Zone_' + (TB1.pfx ||
 // 10/12/2026 — AFFICHE « TABLEAU D'HONNEUR » : les 15 meilleures moyennes de l'école, avec photos, sur UNE page A4 (pour affichage)
 function tb1Affiche() {
   if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
-  var top = TB1.data.eleves.filter(function (x) { return x.mg !== null && x.complet; }).sort(function (a, b) { return b.mg - a.mg; }).slice(0, 15);
-  if (!top.length) { showToast('Aucun élève classé', 'error'); return; }
+  var top = _tb1Laureats(TB1.data).slice(0, 15);   // 10/12/2026 — mêmes critères que les distinctions
+  if (!top.length) { showToast('Aucun élève ne remplit les critères du tableau d\'honneur (moyenne ≥ ' + TB1_CRIT.moy + ', aucune matière < ' + TB1_CRIT.minMat + ', conduite ≥ ' + TB1_CRIT.conduite + ')', 'error'); return; }
   var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
   var E = (typeof _cbEntete === 'function') ? _cbEntete(TB1.ecole, '') : { ecoleLib: TB1.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
   var f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
@@ -21472,7 +21536,7 @@ function tb1Affiche() {
     + '*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:8px;color:#222}'
     + '.pg{width:194mm;margin:auto;background:linear-gradient(180deg,#FFF8E1,#FFFDF5 40%,#F3E5F5);border:4px solid #C9A227;border-radius:14px;padding:8px 10px}.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #C9A227;padding-bottom:4px}'
     + '.hd img{height:62px}.tt{text-align:center;margin:6px 0 8px;background:linear-gradient(90deg,#4A148C,#7B1FA2,#4A148C);border-radius:10px;padding:6px 4px}.tt h1{margin:0;font-size:30px;color:#FFD54F;letter-spacing:2px;text-shadow:1px 1px 0 #311B92}.tt div{font-size:12.5px;color:#fff;font-weight:700}'
-    + '.g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.c{border:3px solid;border-radius:10px;padding:5px 4px 6px;text-align:center;position:relative;page-break-inside:avoid}'
+    + '.g{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.c{width:calc(20% - 5px);border:3px solid;border-radius:10px;padding:5px 4px 6px;text-align:center;position:relative;page-break-inside:avoid}'
     + '.rg{position:absolute;top:-1px;left:-1px;color:#fff;font-weight:800;font-size:13px;padding:2px 7px;border-radius:8px 0 8px 0}.c .cl{display:inline-block;background:#4A148C;color:#fff!important;border-radius:8px;padding:1px 7px;margin:2px 0}'
     + '.ph{width:100%;height:150px;display:flex;align-items:center;justify-content:center;margin-top:14px}.ph img{width:112px;height:144px;object-fit:cover;border-radius:6px}'
     + '.ini{width:112px;height:144px;border-radius:6px;background:#EDE7F6;color:#4A148C;font-weight:800;font-size:26px;align-items:center;justify-content:center}'
@@ -21483,7 +21547,7 @@ function tb1Affiche() {
     + '<div class="pg"><div class="hd">' + (typeof CB_LOGO !== 'undefined' ? '<img src="' + CB_LOGO + '">' : '<span></span>')
     + '<div style="text-align:center;font-size:11px;line-height:1.3"><b style="font-size:15px;color:#1F3864">' + _ebEsc(E.ecoleLib) + '</b><br>Année scolaire 2026-2027</div>'
     + (typeof CB_EMBLEME !== 'undefined' ? '<img src="' + CB_EMBLEME + '" style="height:46px">' : '<span></span>') + '</div>'
-    + '<div class="tt"><h1>🏆 TABLEAU D\'HONNEUR 🏆</h1><div>LES 15 MEILLEURES MOYENNES DE L\'ÉTABLISSEMENT — 1er TRIMESTRE</div></div>'
+    + '<div class="tt"><h1>🏆 TABLEAU D\'HONNEUR 🏆</h1><div>' + (top.length >= 15 ? 'LES 15 MEILLEURES MOYENNES' : top.length > 1 ? 'LES ' + top.length + ' MEILLEURES MOYENNES' : 'LA MEILLEURE MOYENNE') + ' DE L\'ÉTABLISSEMENT — 1er TRIMESTRE</div></div>'
     + '<div class="g">' + top.map(carte).join('') + '</div>'
     + '<div class="sg"><div style="font-style:italic;color:#4A148C;font-weight:700">Félicitations à nos lauréats !</div><div style="text-align:center">Fait le ' + auj + '<br><b>' + _ebEsc(E.signTitre || 'LE DIRECTEUR DES ETUDES') + '</b><br><br><br>' + _ebEsc(E.signNom || '') + '</div></div>'
     + '</div></body></html>');
@@ -21491,7 +21555,7 @@ function tb1Affiche() {
 }
 // ═══ 10/12/2026 — DIPLÔMES D'HONNEUR (1er trimestre) : un diplôme A4 paysage par lauréat ═══
 // Mentions : Tableau d'honneur ≥ 12 ; + Encouragements ≥ 14 ; + Félicitations ≥ 16 (élèves classés). Filtre par classe et par mention dans la fenêtre.
-var TB1_SEUILS = { th: 12, enc: 14, fel: 16, excellence: 14 };   // 10/12/2026 — prix d'excellence : 3 premiers ET moyenne ≥ 14 (usage des grands lycées : rang + plancher)
+var TB1_SEUILS = { th: 14, enc: 15, fel: 16, excellence: 14 };   // 10/12/2026 — tableau d'honneur ≥ 14 ; + encouragements ≥ 15 ; + félicitations ≥ 16   // 10/12/2026 — prix d'excellence : 3 premiers ET moyenne ≥ 14 (usage des grands lycées : rang + plancher)
 function _tb1Mention(mg) { return mg >= TB1_SEUILS.fel ? { cle: 'FEL', titre: 'FÉLICITATIONS', sous: 'Tableau d\'honneur avec Félicitations', c1: '#8D6E00', c2: '#C9A227' }
   : mg >= TB1_SEUILS.enc ? { cle: 'ENC', titre: 'ENCOURAGEMENTS', sous: 'Tableau d\'honneur avec Encouragements', c1: '#0D47A1', c2: '#1E88E5' }
   : mg >= TB1_SEUILS.th ? { cle: 'TH', titre: 'TABLEAU D\'HONNEUR', sous: 'Inscrit(e) au Tableau d\'honneur', c1: '#1B5E20', c2: '#43A047' } : null; }
@@ -21499,9 +21563,9 @@ function tb1Diplomes() {
   if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
   var D = TB1.data, eff = {}, pp = {};
   D.classes.forEach(function (c) { eff[c.classe] = c.classes; pp[c.classe] = c.pp || ''; });
-  var L = D.eleves.filter(function (x) { return x.mg !== null && x.complet && _tb1Mention(x.mg); })
+  var L = D.eleves.filter(function (x) { return _tb1Elig(x) && _tb1Mention(x.mg); })   // 10/12/2026 — critères : matières, conduite, assiduité
     .sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a.classe)) - MX_NIV.indexOf(_mxNiv(b.classe)) || a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || b.mg - a.mg; });
-  if (!L.length) { showToast('Aucun élève n\'a 12 de moyenne (ou plus)', 'error'); return; }
+  if (!L.length) { showToast('Aucun élève ne remplit les critères du tableau d\'honneur', 'error'); return; }
   var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
   var E = (typeof _cbEntete === 'function') ? _cbEntete(TB1.ecole, '') : { ecoleLib: TB1.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
   var f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
@@ -21573,9 +21637,8 @@ function tb1Diplomes() {
 }
 // ═══ 10/12/2026 — PRIX D'EXCELLENCE : diplôme spécial des 3 meilleures moyennes de l'établissement (Major, 2e, 3e) ═══
 function _tb1Top(D, n) {
-  var cl = D.eleves.filter(function (x) { return x.mg !== null && x.complet; }).sort(function (a, b) { return b.mg - a.mg; });
-  var r = []; cl.forEach(function (x, k) { r[k] = (k > 0 && x.mg === cl[k - 1].mg) ? r[k - 1] : k + 1; });
-  return cl.map(function (x, k) { return { x: x, rang: r[k], eff: cl.length }; }).filter(function (o) { return o.rang <= n && o.x.mg >= TB1_SEUILS.excellence; });
+  var eff = D.eleves.filter(function (x) { return x.mg !== null && x.complet; }).length, L = _tb1Laureats(D);   // 10/12/2026 — critères + plancher
+  return L.map(function (x) { return { x: x, rang: x.rangEcole, eff: eff }; }).filter(function (o) { return o.rang <= n && o.x.mg >= TB1_SEUILS.excellence; });
 }
 function tb1Majors() {
   if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
