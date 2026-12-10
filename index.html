@@ -282,6 +282,7 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
   </div>
   <div id="messageMenaAction" style="font-size:0.8em;padding:10px;border-radius:8px;text-align:center"></div>
 </div> <div id="compoZoneParent" style="margin:10px 0"></div><div id="devexZoneParent" style="margin:10px 0"></div><div id="ebtResZoneParent" style="margin:10px 0"></div><div id="ebTechZoneParent" style="margin:10px 0"></div><div id="carteNotifs" style="margin:10px 0"></div><div id="sectionAnnonces" style="display:none;">
+    <div id="satisfactionZone" style="margin:10px 0"></div>   <!-- 10/12/2026 — questionnaire de satisfaction -->
     <div class="section" style="border-left:4px solid #C62828;">
       <div class="sec-header" style="background:#C62828;" onclick="toggleSec(this)">&#128226; ANNONCES DE L'ECOLE <span>v</span></div>
       <div class="sec-body" id="annoncesBody"></div>
@@ -1364,6 +1365,7 @@ async function afficherEspaceParent(eleve) {
   var anneeEleve = bases2026list.indexOf(eleve.sheetsId) >= 0 ? '2026-2027' : '2025-2026';
   window._anneeEleve = anneeEleve;
   mettreAJourMontant(eleve); afficherClubs(eleve); chargerReponsesMessages(eleve); chargerHistoriquePaiements(eleve);
+  try { chargerSatisfaction(eleve); } catch (e) {}   // 10/12/2026 — questionnaire de satisfaction
   enregistrerVisite(eleve);
   if (eleve.gratuit) {
     pay.innerHTML = "<div class='paiement-bar paiement-ok'><div class='pay-icon'>&#127891;</div><div class='pay-text'><h4>Prise en charge etablissement</h4><p class='pay-montant c-vert'>Acces complet active</p></div></div>";
@@ -3387,8 +3389,11 @@ async function chargerFicheRenseignement(eleve){
     +'</div>'
     +'<div id="'+ficheId+'">'
     +'<div style="padding:14px 16px">'
+    +(_grilleVisible()?'':'<div style="text-align:center;margin:0 0 12px"><a href="javascript:void(0)" onclick="var g=document.getElementById(\'grille-'+eleve.ecoleCode+'\');if(g){g.style.display=g.style.display===\'none\'?\'block\':\'none\';}" style="font-size:12px;color:#1a3a6b;text-decoration:underline">&#128176; Voir la grille des frais de scolarité 2026-2027</a></div>')
+    +'<div id="grille-'+eleve.ecoleCode+'" style="display:'+(_grilleVisible()?'block':'none')+'">'   // 10/12/2026 — grille visible de juin à octobre (inscriptions), sinon sur demande
     +'<div style="font-size:13px;font-weight:700;color:#b8860b;border-bottom:2px solid #b8860b;padding-bottom:4px;margin-bottom:10px;">&#128176; GRILLE DES FRAIS DE SCOLARITE 2026-2027</div>'
     +'<div style="overflow-x:auto;margin-bottom:14px;border-radius:6px;border:1px solid #dde3f0"><table style="width:100%;border-collapse:collapse;min-width:320px"><thead><tr style="background:#1a3a6b;color:#fff"><th style="padding:10px 6px;text-align:left;font-size:12px;white-space:nowrap;">Classes</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">Insc.</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">Scol.</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">Total</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">1er V.</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">2e V.</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">3e V.</th><th style="padding:10px 4px;text-align:center;font-size:11px;white-space:nowrap;">4e V.</th></tr></thead><tbody>'+lt+'</tbody></table></div>'
+    +'</div>'
     +'<div style="font-size:13px;font-weight:700;color:#b8860b;border-bottom:2px solid #b8860b;padding-bottom:4px;margin-bottom:10px;">&#128179; MODE DE PAIEMENT</div>'
     +'<div style="display:flex;gap:10px;margin-bottom:12px"><div style="flex:1;background:#e8faf2;border:2px solid #1a9e6b;border-radius:8px;padding:12px;text-align:center"><div style="font-size:13px;font-weight:700;color:#0d6e49;margin-bottom:6px">&#128153; WAVE</div><div style="font-size:12px;font-weight:700;color:#0d6e49;background:#c8f0de;padding:6px 8px;border-radius:6px;">'+info.wave+'</div></div>'
     +(info.orange?'<div style="display:flex;align-items:center;color:#999;font-weight:700;font-size:14px;flex-shrink:0">OU</div><div style="flex:1;background:#fff3e8;border:2px solid #e07010;border-radius:8px;padding:12px;text-align:center"><div style="font-size:13px;font-weight:700;color:#b85a00;margin-bottom:6px">&#127820; ORANGE MONEY</div><div style="font-size:14px;font-weight:700;color:#b85a00;background:#ffe0c8;padding:6px 8px;border-radius:6px;font-family:monospace;">'+info.orange+'</div></div>':'')
@@ -3872,6 +3877,7 @@ async function chargerExamenBlancParent(eleve) {
 // 📅 PROGRAMME DES DEVOIRS — classes d'examen (3ème, Terminales) — Espace Parents (08/11/2026)
 // N'apparaît que si la classe de l'élève figure dans le programme.
 // ============================================================
+function _grilleVisible() { var m = new Date().getMonth(); return m >= 5 && m <= 9; }   // 10/12/2026 — juin (5) à octobre (9) : période d'inscription
 function chargerDevoirsExamenParent(eleve) {
   var zone = document.getElementById('devexZoneParent'); if (!zone || !eleve) return;
   zone.innerHTML = '';
@@ -3892,6 +3898,8 @@ function _devexParentAfficher(zone, ep, classe) {
   var auj = new Date(); auj.setHours(0, 0, 0, 0);
   ep = ep.slice().sort(function (a, b) { return (dateDe(a.date) - dateDe(b.date)) || (a.debut < b.debut ? -1 : 1); });
   var prochain = ep.filter(function (e) { return dateDe(e.date) >= auj; })[0];
+  if (!prochain) { zone.innerHTML = ''; return; }   // 10/12/2026 — programme terminé : la section disparaît de l'espace Parents
+  ep = ep.filter(function (e) { return dateDe(e.date) >= auj; });   // seulement les devoirs à venir
   var parDate = {}, ordre = [];
   ep.forEach(function (e) { if (!parDate[e.date]) { parDate[e.date] = []; ordre.push(e.date); } parDate[e.date].push(e); });
   var h = '<div style="background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden">'
@@ -3946,6 +3954,75 @@ function _ebtResAfficher(zone, r) {
   }
   h += '<div style="font-size:.75em;color:#666;margin-top:6px">Examen blanc : résultat indicatif pour préparer l\'examen officiel. Pour toute question, contactez la Direction.</div>';
   zone.innerHTML = h + '</div></div>';
+}
+</script>
+
+<script>
+// ═══ 10/12/2026 — QUESTIONNAIRE DE SATISFACTION (5 questions, une réponse par élève et par trimestre, anonyme) ═══
+var SAT = { trimestre: 'T1-2026-2027', fin: new Date(2027, 0, 15, 23, 59), url: 'https://script.google.com/macros/s/AKfycbzwGgqVP502S65OKM_rPVnA5CSpokZ9Btmmg_mEzh_SNC56Z5yXvQxdMVjD_-VyIcx2/exec', rep: {}, eleve: null };
+var SAT_Q = [
+  { k: 'q1', t: 'Globalement, êtes-vous satisfait(e) de l’école ?' },
+  { k: 'q2', t: 'Êtes-vous satisfait(e) de la qualité des cours et du suivi de l’enfant ?' },
+  { k: 'q3', t: 'L’école vous informe-t-elle bien (PSS, annonces, réponses à vos messages) ?' },
+  { k: 'q4', t: 'Êtes-vous satisfait(e) de la discipline, de la sécurité et de la propreté ?' }
+];
+function _satJsonp(params) {
+  return new Promise(function (resolve) {
+    var cb = 'jsonp_sat_' + Date.now() + Math.floor(Math.random() * 1000), sc = document.createElement('script');
+    var fin = function (d) { delete window[cb]; try { document.body.removeChild(sc); } catch (e) {} resolve(d); };
+    window[cb] = fin; sc.onerror = function () { fin({ succes: false, message: 'Connexion impossible' }); };
+    sc.src = SAT.url + '?callback=' + cb + '&' + Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+    document.body.appendChild(sc);
+    setTimeout(function () { if (window[cb]) fin({ succes: false, message: 'Délai dépassé, réessayez' }); }, 15000);
+  });
+}
+function _satNiveau(c) { c = String(c || '').toUpperCase(); var m = c.match(/^(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE|CP1|CP2|CE1|CE2|CM1|CM2)/); return m ? m[1] : c.split(' ')[0].slice(0, 8); }
+function _satCleLocale() { return 'pss_sat_' + SAT.trimestre + '_' + (SAT.eleve ? String(SAT.eleve.matricule).toUpperCase() : ''); }
+async function chargerSatisfaction(eleve) {
+  var z = document.getElementById('satisfactionZone'); if (!z || !eleve || !eleve.matricule) return;
+  SAT.eleve = eleve; SAT.rep = {};
+  if (new Date() > SAT.fin) { z.innerHTML = ''; return; }
+  var base = window._sheetsId2026 || eleve.sheetsId; if (!base) { z.innerHTML = ''; return; }
+  try { if (localStorage.getItem(_satCleLocale())) { _satMerci(z, true); return; } } catch (e) {}
+  var st = await _satJsonp({ action: 'statutSatisfaction', sheetsId: base, matricule: eleve.matricule, trimestre: SAT.trimestre });
+  if (st && st.deja) { try { localStorage.setItem(_satCleLocale(), '1'); } catch (e) {} _satMerci(z, true); return; }
+  _satRendre();
+}
+function _satRendre() {
+  var z = document.getElementById('satisfactionZone'); if (!z) return;
+  var r = SAT.rep, b = function (on) { return on ? 'background:#4A148C;color:#fff;border-color:#4A148C' : 'background:#fff;color:#4A148C;border-color:#CE93D8'; };
+  var h = '<div style="background:linear-gradient(135deg,#F3E5F5,#FFF8E1);border:2px solid #7B1FA2;border-radius:14px;padding:12px 12px 10px">'
+    + '<div style="font-weight:800;color:#4A148C;font-size:1.02em">⭐ Votre avis compte !</div>'
+    + '<div style="font-size:0.8em;color:#555;margin:3px 0 8px">5 questions, moins d’une minute. <b>Réponses anonymes</b> : l’école voit les résultats, jamais votre nom.</div>'
+    + '<div style="font-size:0.85em;font-weight:700;color:#333;margin-bottom:4px">Qui répond ?</div><div style="display:flex;gap:6px;margin-bottom:8px">'
+    + ['PARENT', 'ELEVE'].map(function (q) { return '<button onclick="SAT.rep.qui=\'' + q + '\';_satRendre()" style="flex:1;padding:8px;border:1.5px solid;border-radius:10px;font-weight:700;' + b(r.qui === q) + '">' + (q === 'PARENT' ? '👨‍👩‍👧 Le parent' : '🎒 L’élève') + '</button>'; }).join('') + '</div>';
+  SAT_Q.forEach(function (q, i) {
+    h += '<div style="font-size:0.85em;font-weight:700;color:#333;margin:6px 0 3px">' + (i + 1) + '. ' + q.t + '</div><div style="display:flex;gap:4px">';
+    for (var n = 1; n <= 5; n++) h += '<button onclick="SAT.rep.' + q.k + '=' + n + ';_satRendre()" style="flex:1;padding:6px 0;font-size:1.25em;border:none;background:none;cursor:pointer;filter:' + ((r[q.k] || 0) >= n ? 'none' : 'grayscale(1) opacity(.35)') + '">⭐</button>';
+    h += '</div>';
+  });
+  h += '<div style="font-size:0.85em;font-weight:700;color:#333;margin:8px 0 3px">5. Recommanderiez-vous l’école à un parent ou à un ami ? <span style="font-weight:400;color:#777">(0 = pas du tout, 10 = certainement)</span></div><div style="display:flex;gap:3px;flex-wrap:wrap">';
+  for (var k = 0; k <= 10; k++) { var c = k <= 6 ? '#E53935' : k <= 8 ? '#FB8C00' : '#43A047';
+    h += '<button onclick="SAT.rep.q5=' + k + ';_satRendre()" style="flex:1;min-width:24px;padding:7px 0;border:1.5px solid ' + c + ';border-radius:8px;font-weight:800;' + (r.q5 === k ? 'background:' + c + ';color:#fff' : 'background:#fff;color:' + c) + '">' + k + '</button>'; }
+  h += '</div><div style="font-size:0.85em;font-weight:700;color:#333;margin:8px 0 3px">Une suggestion pour nous améliorer ? <span style="font-weight:400;color:#777">(facultatif)</span></div>'
+    + '<textarea id="satSugg" maxlength="500" rows="2" style="width:100%;box-sizing:border-box;border:1.5px solid #CE93D8;border-radius:10px;padding:8px;font-size:0.9em" oninput="SAT.rep.sugg=this.value">' + String(r.sugg || '').replace(/</g, '&lt;') + '</textarea>'
+    + '<div id="satMsg" style="font-size:0.82em;margin:6px 0;color:#C62828"></div>'
+    + '<button id="satBtn" onclick="envoyerSatisfaction()" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#4A148C,#7B1FA2);color:#fff;font-weight:800;font-size:0.95em">📨 Envoyer mon avis</button></div>';
+  z.innerHTML = h;
+}
+async function envoyerSatisfaction() {
+  var r = SAT.rep, msg = document.getElementById('satMsg'), btn = document.getElementById('satBtn'), e = SAT.eleve;
+  if (!r.qui) { msg.textContent = 'Indiquez qui répond : le parent ou l’élève.'; return; }
+  if (!r.q1 || !r.q2 || !r.q3 || !r.q4 || r.q5 === undefined) { msg.textContent = 'Merci de répondre aux 5 questions.'; return; }
+  btn.disabled = true; btn.textContent = '⏳ Envoi…';
+  var d = await _satJsonp({ action: 'enregistrerSatisfaction', sheetsId: window._sheetsId2026 || e.sheetsId, matricule: e.matricule, trimestre: SAT.trimestre,
+    qui: r.qui, niveau: _satNiveau(window._classe2026 || e.classe), q1: r.q1, q2: r.q2, q3: r.q3, q4: r.q4, q5: r.q5, suggestion: r.sugg || '' });
+  if (d && (d.succes || d.deja)) { try { localStorage.setItem(_satCleLocale(), '1'); } catch (x) {} _satMerci(document.getElementById('satisfactionZone'), !!d.deja); return; }
+  btn.disabled = false; btn.textContent = '📨 Envoyer mon avis'; msg.textContent = '❌ ' + ((d && d.message) || 'Envoi impossible, réessayez.');
+}
+function _satMerci(z, deja) {
+  z.innerHTML = '<div style="background:#E8F5E9;border:1.5px solid #43A047;border-radius:12px;padding:10px 12px;font-size:0.85em;color:#1B5E20">✅ <b>Merci pour votre avis !</b> '
+    + (deja ? 'Vous avez déjà répondu au questionnaire de ce trimestre.' : 'Votre réponse anonyme nous aidera à améliorer l’école.') + '</div>';
 }
 </script>
 </body>
