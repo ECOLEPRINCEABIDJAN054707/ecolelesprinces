@@ -5118,8 +5118,7 @@ function _carMoyenne(e) {
     const x = !_carVide(c.saisie) ? parseFloat(c.saisie) : (!_carVide(c.v) ? parseFloat(c.v) : NaN);
     if (isNaN(x)) manque = true; else { somme += x; nb++; }
   });
-  // 05/12/2026 — examen blanc : chaque note EB compte comme un devoir (même règle que le serveur) ; absent justifié → en attente
-  (e.eb || []).forEach(x => { if (x.v === null || x.v === undefined || x.v === '') manque = true; else { somme += parseFloat(x.v); nb++; } });
+  // 11/12/2026 — décision de la Directrice : les notes de l'examen blanc NE comptent PLUS dans la moyenne (affichées à part)
   if (manque) return 'en attente';
   return nb ? Math.round(somme / nb * 100) / 100 : '';
 }
@@ -5142,7 +5141,7 @@ function _carDessiner() {
     + (vides.some(Boolean) ? '<br>⬜ Cases vides : ' + vides.map((n, q) => n ? _carLib(q) + ' ' + n : '').filter(Boolean).join(' · ') : '')
     + (conflits ? '<br>🟠 <b>' + conflits + ' case(s) en conflit</b> (deux notes différentes) : touchez une case orange pour choisir la bonne note' : '')
     + (aRanger ? '<br>🟣 ' + aRanger + ' élève(s) avec des notes « FRANCAIS » à ranger dans une sous-matière' : '')
-    + (CARNET.avecEB ? '<br>📝 <b>Examen blanc</b> : la note (colonne EB, rouge) compte comme un devoir dans la moyenne. Elle se corrige dans l\'écran Notes → Examen blanc.' : '')
+    + (CARNET.avecEB ? '<br>📝 <b>Examen blanc</b> : la note (colonne EB, rouge) est affichée pour information ; elle ne compte pas dans la moyenne du trimestre.' : '')
     + (autres ? '<br>👤 ' + autres + ' élève(s) avec des notes d\'un autre enseignant (affichées à part, non comptées)' : '')
     + '</div>';
   if (etat === 'SAISIE') h += '<div style="background:#ECEFF1;color:#455A64;border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:10px;font-size:11px;font-weight:600">🔒 Vous pouvez compléter les cases vides. Les notes déjà saisies se corrigent pendant la période de calcul' + (per.debut ? ' (du ' + esc(per.debut) + ' au ' + esc(per.fin) + ')' : '') + '.</div>';
