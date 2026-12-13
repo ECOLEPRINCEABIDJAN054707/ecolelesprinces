@@ -16040,9 +16040,11 @@ function _bsStyle() {
 // 07/12/2026 — informations CNPS complètes sur le bulletin (demande du Fondateur) : n° employeur, n° salarié,
 // cotisations salariales ET patronales (retraite, prestations familiales, accident du travail) + CMU.
 // Taux et plafond comme le modèle de paie de GS RITA ROSANE (à confirmer par le comptable).
-// 07/12/2026 — compte employeur CNPS du réseau (Prince) : N° 384551 · OULAI MANET SERGE YAYA · agence ABOBO.
+// 07/12/2026 — compte employeur CNPS du réseau (Prince) : N° 384551 · agence ABOBO.
 // 07/12/2026 — décision du Fondateur : le compte de Prince s'affiche aussi sur les bulletins de GS RITA ROSANE (toutes les écoles).
-var BS_CNPS_PRINCE = { no: '384551', raison: 'OULAI MANET SERGE YAYA', agence: 'ABOBO' };
+var BS_CNPS_PRINCE = { no: '384551', raison: '', agence: 'ABOBO' };   // 13/12/2026 — décision du Fondateur : nom de l'école (pas le nom du Fondateur) sur les bulletins
+function _bsEcoleCle(e) { return String(e || '').toUpperCase().replace(/^BASE\s+/, '').replace(/\s*\d{4}\s*-\s*\d{4}\s*$/, '').trim(); }
+function _bsNomEcole(e) { var k = _bsEcoleCle(e); return (typeof _ctEcoleInfo === 'function') ? _ctEcoleInfo(k).nom : k; }
 var BS_CNPS_EMPLOYEUR = {};   // exceptions par école (aucune pour l'instant)
 var BS_CNPS = { retSal: 6.3, retPat: 7.7, pf: 5.75, at: 5, plafPfAt: 70000 };
 function _bsBlocCnps(d) {
@@ -16054,10 +16056,10 @@ function _bsBlocCnps(d) {
     var st = gras ? ' style="font-weight:bold;border-top:1.5px solid #000"' : '';
     return '<tr' + st + '><td>' + lib + '</td><td class="montant">' + (b === '' ? '' : M(b)) + '</td><td class="montant">' + ts + '</td><td class="montant">' + (ms === '' ? '' : M(ms)) + '</td><td class="montant">' + tp + '</td><td class="montant">' + (mp === '' ? '' : M(mp)) + '</td></tr>';
   };
-  var E = BS_CNPS_EMPLOYEUR[String(d.ecole || '').toUpperCase().trim()] || BS_CNPS_PRINCE;
+  var E = BS_CNPS_EMPLOYEUR[_bsEcoleCle(d.ecole)] || BS_CNPS_PRINCE;
   return '<div class="bloc"><div class="bloc-titre">Cotisations sociales — CNPS</div>' +
     '<div class="ligne"><span>N° CNPS employeur</span><b>' + (E.no || '……………………') + '</b></div>' +
-    '<div class="ligne"><span>Raison sociale (CNPS)</span><b>' + (E.raison || '') + (E.agence ? ' — agence ' + E.agence : '') + '</b></div>' +
+    '<div class="ligne"><span>Raison sociale (CNPS)</span><b>' + _bsNomEcole(d.ecole) + (E.agence ? ' — agence ' + E.agence : '') + '</b></div>' +
     '<div class="ligne"><span>N° CNPS du salarié</span><b>' + (d.cnpsNumero || 'à déclarer') + '</b></div>' +
     '<div class="ligne"><span>Salaire brut social (hors transport)</span><b>' + M(base) + ' F</b></div>' +
     '<table style="margin-top:6px;font-size:12px"><tr style="font-weight:bold"><td>Cotisation</td><td class="montant">Base</td><td class="montant">Taux sal.</td><td class="montant">Part salariale</td><td class="montant">Taux pat.</td><td class="montant">Part patronale</td></tr>' +
@@ -16079,23 +16081,24 @@ function _bsPeriode(moisAnnee) {   // « novembre 2026 » → { du, au, paye }
   return { du: '01/' + dd(i + 1) + '/' + an, au: fin + '/' + dd(i + 1) + '/' + an, paye: dd(pm.getDate()) + '/' + dd(pm.getMonth() + 1) + '/' + pm.getFullYear() };
 }
 function _bsCompleter(d) {   // nombre de parts lu dans PERSONNEL_SALAIRES (liste chargée), pour le bulletin individuel aussi
-  if (d.parts != null && d.parts !== '') return d;
+  if (d.parts != null && d.parts !== '' && d.matricule) return d;
   var B = window._BS; if (!B || !B.hd) return d;
   var iP = B.hd.findIndex(function (x) { return /PARTS/.test(x); }); if (iP < 0) return d;
   var N = function (x) { return String(x || '').toUpperCase().replace(/\s+/g, ' ').trim(); };
   var l = (B.lignes || []).concat(B.vac || []).filter(function (x) { return N(x.nom) === N(d.nom || d.enseignant); })[0];
-  if (l) d.parts = l.row[iP];
+  if (l) { d.parts = l.row[iP]; if (!d.matricule) d.matricule = l.numero; }
   return d;
 }
 function _bsEnteteConforme(d, moisAnnee, vac) {
-  var P = _bsPeriode(moisAnnee), E = BS_CNPS_EMPLOYEUR[String(d.ecole || '').toUpperCase().trim()] || BS_CNPS_PRINCE;
-  var CT = (typeof CT_ECOLES !== 'undefined' && CT_ECOLES[String(d.ecole || '').toUpperCase().trim()]) || {};
+  var P = _bsPeriode(moisAnnee), E = BS_CNPS_EMPLOYEUR[_bsEcoleCle(d.ecole)] || BS_CNPS_PRINCE;
+  var CT = (typeof _ctEcoleInfo === 'function') ? _ctEcoleInfo(_bsEcoleCle(d.ecole)) : {};
   var temps = vac ? 'selon les heures de cours validées (détail ci-dessous)' : ((d.salaireBase || 0) >= 75000 ? '173,33 h (temps plein, durée légale)' : 'temps partiel — selon l\'emploi du temps');
   var parts = (d.parts == null || d.parts === '') ? '—' : String(d.parts).replace('.', ',');
   var L = function (a, b) { return '<div class="ligne" style="padding:0 6px"><span>' + a + '</span><b>' + b + '</b></div>'; };
   return '<div class="bloc"><div class="bloc-titre">Employeur — période et paiement</div><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:14px">' +
       L('Établissement', (CT.nom || d.ecole || '') + (CT.adresse ? ', ' + CT.adresse : '')) +
       L('N° CNPS employeur', (E.no || '……')) +
+      L('Matricule (registre d\'employeur)', d.matricule ? String(d.matricule) : '……') +
       L('Période de paie', P ? 'du ' + P.du + ' au ' + P.au : moisAnnee) +
       L('Nombre de parts (ITS)', parts) +
       L('Heures du mois', temps) +
@@ -16104,7 +16107,7 @@ function _bsEnteteConforme(d, moisAnnee, vac) {
     '</div></div>';
 }
 function _bsCorps(d, moisAnnee, dateEmission) {
-  return '<div class="ecole">' + (d.ecole || '') + '</div>' +
+  return '<div class="ecole">' + _bsNomEcole(d.ecole) + '</div>' +
     '<h1>Bulletin de paie</h1>' +
     '<div class="periode">Période : ' + moisAnnee + '</div>' +
     _bsEnteteConforme(_bsCompleter(d), moisAnnee, false) +
@@ -16126,6 +16129,7 @@ function _bsCorps(d, moisAnnee, dateEmission) {
         '<tr><td>Salaire de base</td><td class="montant">' + _formaterMontant(d.salaireBase) + ' F</td></tr>' +
         '<tr><td>Prime d\'ancienneté</td><td class="montant">' + _formaterMontant(d.primeAnciennete) + ' F</td></tr>' +
         '<tr><td>Prime de transport (non imposable)</td><td class="montant">' + _formaterMontant(d.indemniteTransport) + ' F</td></tr>' +
+        '<tr><td>Heures supplémentaires (' + (d.heuresSup || 0) + ' h)</td><td class="montant">' + _formaterMontant(d.montantHeuresSup || 0) + ' F</td></tr>' +
         '<tr class="total-row"><td>Salaire brut</td><td class="montant">' + _formaterMontant(d.salaireBrut) + ' F</td></tr>' +
       '</table>' +
     '</div>' +
@@ -16667,6 +16671,14 @@ var CT_ECOLES = {
   // 07/12/2026 — décision du Fondateur : contrats de Rita Rosane signés par Madame BOTI, Directrice ; date d'embauche des CDI au 21/09/2021
   'GS RITA ROSANE': { nom: 'GROUPE SCOLAIRE RITA ROSANNE', adresse: 'BP 160 Abidjan 04', tel: '07 04 44 47', taux: 1200, rep: 'Madame BOTI', titre: 'Directrice', embaucheCdi: '21/09/2021', signatureCdi: '21 septembre 2022' }
 };
+// 13/12/2026 — adresse de l'employeur pour toutes les écoles (décision du Fondateur), sauf adresse propre déjà fixée
+var CT_ADRESSE_RESEAU = '14 BP 1188 Abidjan 14';
+var CT_NOMS_COMPL = { 'CPP LES PRINCES': { nom: 'COLLÈGE PRIVÉ LES PRINCES D\'ABIDJAN', code: '054707' } };   // déjà utilisé sur les bulletins des vacataires
+function _ctEcoleInfo(ec) {
+  var k = String(ec || '').toUpperCase().replace(/^BASE\s+/, '').replace(/\s*\d{4}\s*-\s*\d{4}\s*$/, '').trim(), E = CT_ECOLES[k] || {}, O = (typeof ISL_NOMS_OFFICIELS !== 'undefined' && ISL_NOMS_OFFICIELS[k]) || CT_NOMS_COMPL[k] || {};
+  return { nom: E.nom || O.nom || k, adresse: E.adresse || CT_ADRESSE_RESEAU, tel: E.tel || '', code: O.code || '', rep: E.rep, titre: E.titre, taux: E.taux, embaucheCdi: E.embaucheCdi, signatureCdi: E.signatureCdi };
+}
+var CT_TEXTES = 'la loi n° 2015-532 du 20 juillet 2015 portant Code du travail et ses textes d\'application, notamment le décret n° 96-287 du 3 avril 1996 relatif au contrat de travail et le décret n° 2024-898 du 16 octobre 2024 relatif à la durée du travail, par la Convention collective interprofessionnelle du 19 juillet 1977 et ses annexes, et par le règlement intérieur de l\'établissement';
 var CT_CDD = { debut: '01/10/2026', fin: '15/06/2027', annee: '2026-2027' };   // durée des CDD des vacataires
 function _ctLigne(n) { return '<span style="display:inline-block;min-width:' + (n || 220) + 'px;border-bottom:1px dotted #000">&nbsp;</span>'; }
 function _ctE(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
@@ -16687,7 +16699,7 @@ function _ctStyle() {
     '.r{text-align:right}@media print{@page{size:A4 portrait;margin:0}body{padding:12mm 14mm}}</style>';   // 07/12/2026 — marge 0 : le navigateur n\'imprime plus la date ni l\'adresse en haut et en bas
 }
 function _ctEntete(d, titre, sous) {
-  var E = CT_ECOLES[String(d.ecole || '').toUpperCase().trim()] || { nom: d.ecole, adresse: '', tel: '' };
+  var E = _ctEcoleInfo(d.ecole);
   return '<h1>' + titre + '</h1><div class="sous">' + sous + '</div>' +
     '<p><b>Entre les soussignés :</b></p>' +
     '<p>L\'établissement <b>' + _ctE(E.nom) + '</b>' + (E.adresse ? ', ' + _ctE(E.adresse) : '') + (E.tel ? ', tél. ' + _ctE(E.tel) : '') +
@@ -16696,12 +16708,15 @@ function _ctEntete(d, titre, sous) {
     '<p><b>Et</b></p><table class="id">' +
     '<tr><td>Nom :</td><td><b>' + _ctE(d.nom) + '</b></td></tr>' +
     '<tr><td>Prénoms :</td><td><b>' + _ctE(d.prenoms) + '</b></td></tr>' +
+    '<tr><td>Sexe :</td><td>' + _ctLigne(120) + '</td></tr>' +
     '<tr><td>Date et lieu de naissance :</td><td>' + _ctLigne(300) + '</td></tr>' +
+    '<tr><td>Filiation :</td><td>fils / fille de ' + _ctLigne(130) + ' et de ' + _ctLigne(130) + '</td></tr>' +
     '<tr><td>Nationalité :</td><td>' + _ctE(d.nationalite) + '</td></tr>' +
     '<tr><td>Nature et n° de la pièce d\'identité :</td><td>' + _ctLigne(300) + '</td></tr>' +
     '<tr><td>Situation matrimoniale / enfants :</td><td>' + _ctLigne(300) + '</td></tr>' +
     '<tr><td>Lieu de résidence :</td><td>' + _ctLigne(300) + '</td></tr>' +
     '<tr><td>Contact téléphonique :</td><td>' + _ctLigne(300) + '</td></tr>' +
+    '<tr><td>Profession :</td><td><b>' + _ctE(d.fonction || d.poste || '') + '</b></td></tr>' +
     '<tr><td>Diplôme(s) :</td><td>' + _ctLigne(300) + '</td></tr>' +
     '<tr><td>N° CNPS :</td><td>' + (d.cnps ? '<b>' + _ctE(d.cnps) + '</b>' : 'en cours d\'immatriculation') + '</td></tr></table>' +
     '<p>ci-après désigné « <b>l\'Employé</b> »,</p><p class="r">d\'autre part,</p><p><b>Il a été convenu et arrêté ce qui suit :</b></p>';
@@ -16709,6 +16724,7 @@ function _ctEntete(d, titre, sous) {
 function _ctFin(E, cdi) {
   return '<h2>ARTICLE ' + '%N%' + ' : RÈGLEMENT DES DIFFÉRENDS</h2><p>Les différends nés de l\'exécution du présent contrat seront réglés à l\'amiable ; à défaut, ils seront soumis à l\'Inspection du Travail, puis, le cas échéant, au Tribunal du Travail compétent.</p>' +
     '<h2>ARTICLE ' + '%N2%' + ' : ÉLECTION DE DOMICILE</h2><p>Pour l\'exécution des présentes, les parties font élection de domicile en leur adresse respective.</p>' +
+    '<p>Le présent contrat est mentionné au registre d\'employeur de l\'établissement (article 5 du décret n° 96-287). Un exemplaire original est remis à l\'Employé. Si l\'une des parties ne sait pas lire, il est indiqué ci-dessous que le contenu du contrat lui a été expliqué en présence d\'un témoin : ' + _ctLigne(200) + '.</p>' +
     '<p style="margin-top:14px">Fait en deux (2) exemplaires originaux, à Abidjan, le ' + (cdi && E && E.signatureCdi ? '<b>' + E.signatureCdi + '</b>' : _ctLigne(140)) + '</p>' +   // 07/12/2026 — Rita Rosane : CDI datés du 21 septembre 2022
     '<table class="sig"><tr><td>L\'EMPLOYEUR<br><span style="font-weight:normal;text-decoration:none;font-size:11px">' + (E && E.rep ? _ctE(E.rep) + ', ' + _ctE(E.titre || 'Directrice') : 'Le Directeur') + ', pour le Fondateur<br>(cachet et signature)</span></td>' +
     '<td>L\'EMPLOYÉ<br><span style="font-weight:normal;text-decoration:none;font-size:11px">(« lu et approuvé », signature)</span></td></tr></table>';
@@ -16731,12 +16747,12 @@ function _ctCdi(d) {
   var ens = _ctEstEnseignant(d.poste), tempsPartiel = d.base > 0 && d.base < 75000, k = 0, A = function (t) { k++; return '<h2>ARTICLE ' + k + ' : ' + t + '</h2>'; };
   var taux = d.base ? Math.round(d.pAnc / d.base * 100) : 0;
   var html = _ctEntete(d, 'CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE', '(' + (ens ? 'personnel enseignant' : 'personnel administratif et de service') + ')') +
-    A('DISPOSITIONS LÉGALES APPLICABLES') + '<p>Le présent contrat est régi par la loi n° 2015-532 du 20 juillet 2015 portant Code du Travail et ses textes d\'application, par la convention collective applicable à l\'établissement et par le règlement intérieur de l\'établissement.</p>' +
+    A('DISPOSITIONS LÉGALES APPLICABLES') + '<p>Le présent contrat est régi par ' + CT_TEXTES + '.</p>' +
     A('EMPLOI ET CLASSIFICATION') + '<p>L\'Employé est engagé en qualité de <b>' + _ctE(d.fonction || d.poste || '…………') + '</b>' + (d.categorie ? ', classé en <b>catégorie ' + _ctE(d.categorie) + '</b>' : ', catégorie ' + _ctLigne(60)) + '.' +
       (ens ? ' Tout enseignant étant avant tout un éducateur, l\'Employé contribue à l\'encadrement et à l\'éducation des élèves.' : '') + ' Il est placé sous l\'autorité du Directeur de l\'établissement.</p>' +
     A('DURÉE DU CONTRAT ET ANCIENNETÉ') + _ctDuree(d) +
     A('PÉRIODE D\'ESSAI') + '<p>Compte tenu de l\'ancienneté acquise dans l\'établissement, le présent contrat n\'est soumis à aucune période d\'essai.</p>' +
-    A('LIEU DE TRAVAIL') + '<p>L\'Employé exerce ses fonctions au <b>' + _ctE((CT_ECOLES[String(d.ecole).toUpperCase().trim()] || { nom: d.ecole }).nom) + '</b>. En cas de nécessité de service, il pourra être affecté dans un autre établissement du réseau situé dans la même localité, après information préalable et dans le respect de la réglementation.</p>' +
+    A('LIEU DE TRAVAIL') + '<p>L\'Employé exerce ses fonctions au <b>' + _ctE(_ctEcoleInfo(d.ecole).nom) + '</b>. En cas de nécessité de service, il pourra être affecté dans un autre établissement du réseau situé dans la même localité, après information préalable et dans le respect de la réglementation.</p>' +
     A('DURÉE ET HORAIRES DE TRAVAIL') + (ens && d.edt
       ? _ctBlocEnseignement(d) + (tempsPartiel ? '<p>L\'Employé est engagé à <b>temps partiel</b> ; sa rémunération est calculée au prorata de la durée légale du travail.</p>' : '<p>L\'Employé est engagé à temps plein, dans le respect de la durée légale du travail (40 heures par semaine), activités pédagogiques comprises.</p>')
       : '<p>L\'Employé est engagé à ' + (tempsPartiel ? '<b>temps partiel</b>, pour ' + _ctLigne(60) + ' heures par semaine' : 'temps plein, dans le respect de la durée légale du travail (40 heures par semaine)') + '. Horaires de travail : du ' + _ctLigne(90) + ' au ' + _ctLigne(90) + ', de ' + _ctLigne(60) + ' à ' + _ctLigne(60) + '. Ces horaires sont affichés dans l\'établissement et peuvent être modifiés par la Direction pour les nécessités du service.</p>') +
@@ -16759,15 +16775,15 @@ function _ctCdi(d) {
 
 // ---------- CDD (enseignants vacataires, payés à l'heure) ----------
 function _ctCdd(d) {
-  var E = CT_ECOLES[String(d.ecole || '').toUpperCase().trim()] || {}, k = 0, A = function (t) { k++; return '<h2>ARTICLE ' + k + ' : ' + t + '</h2>'; };
+  var E = _ctEcoleInfo(d.ecole), k = 0, A = function (t) { k++; return '<h2>ARTICLE ' + k + ' : ' + t + '</h2>'; };
   var html = _ctEntete(d, 'CONTRAT DE TRAVAIL À DURÉE DÉTERMINÉE', '(enseignant vacataire — année scolaire ' + CT_CDD.annee + ')') +
-    A('DISPOSITIONS LÉGALES APPLICABLES') + '<p>Le présent contrat est régi par la loi n° 2015-532 du 20 juillet 2015 portant Code du Travail et ses textes d\'application, par la Convention Collective du Personnel Enseignant des Établissements Privés Laïcs de Côte d\'Ivoire et par le règlement intérieur de l\'établissement.</p>' +
+    A('DISPOSITIONS LÉGALES APPLICABLES') + '<p>Le présent contrat est régi par ' + CT_TEXTES + ', ainsi que par le décret n° 2026-201 du 15 avril 2026 relatif au travail à temps partiel.</p>' +
     A('EMPLOI ET CLASSIFICATION') + '<p>L\'Employé est engagé en qualité d\'<b>enseignant vacataire — ' + _ctE(d.fonction || d.poste || 'enseignant') + '</b>' + (d.categorie ? ', classé en <b>catégorie ' + _ctE(d.categorie) + '</b>' : '') + '.</p>' + _ctBlocEnseignement(d) + '<p>Tout enseignant étant avant tout un éducateur, il contribue à l\'encadrement des élèves. Il est placé sous l\'autorité du Directeur de l\'établissement.</p>' +
-    A('DURÉE DU CONTRAT') + '<p>Le présent contrat est conclu pour une durée déterminée, suivant le calendrier scolaire du ministère de tutelle, du <b>' + CT_CDD.debut + '</b> au <b>' + CT_CDD.fin + '</b>.</p>' +
+    A('DURÉE DU CONTRAT') + '<p>Le présent contrat est conclu pour une durée déterminée, suivant le calendrier scolaire du ministère de tutelle, du <b>' + CT_CDD.debut + '</b> au <b>' + CT_CDD.fin + '</b> (article 15.3 du Code du travail). Conformément à l\'article 15.4, sa durée, renouvellements compris, ne peut excéder deux ans ; au-delà, la relation de travail se poursuit en contrat à durée indéterminée.</p>' +
     A('PÉRIODE D\'ESSAI') + '<p>Le présent contrat comporte une période d\'essai d\'un (1) mois, pendant laquelle chacune des parties peut y mettre fin sans préavis ni indemnité.</p>' +
     A('LIEU D\'EXÉCUTION') + '<p>Le présent contrat est exécuté au <b>' + _ctE(E.nom || d.ecole) + '</b>.</p>' +
     A('OBLIGATIONS DE L\'EMPLOYÉ') + '<p>L\'Employé s\'engage notamment à :</p><ul><li>enseigner suivant l\'emploi du temps et suivre rigoureusement la progression ;</li><li>faire l\'appel à chaque cours et remplir correctement le cahier de textes (ce qui sert aussi au décompte des heures) ;</li><li>terminer le programme, évaluer les élèves, saisir et publier les notes dans les délais ;</li><li>participer aux réunions et aux formations pédagogiques ;</li><li>respecter le règlement intérieur et ne pas divulguer les informations confidentielles de l\'établissement.</li></ul>' +
-    A('RÉMUNÉRATION') + '<p>En contrepartie de son travail effectif, l\'Employé perçoit une rémunération horaire de <b>' + (E.taux ? _ctF(E.taux) + ' F CFA' : _ctLigne(80) + ' F CFA') + ' par heure de cours</b> effectivement faite et validée (appel et cahier de textes). La rémunération est payée chaque mois selon le calendrier de paie de l\'établissement, et donne lieu à un bulletin de paie. Elle est soumise aux retenues prévues par la réglementation.</p>' +
+    A('RÉMUNÉRATION') + '<p>En contrepartie de son travail effectif, l\'Employé perçoit une rémunération horaire de <b>' + (d.tauxTxt || (E.taux ? _ctF(E.taux) + ' F CFA' : _ctLigne(80) + ' F CFA')) + ' par heure de cours</b> effectivement faite et validée (appel et cahier de textes). La rémunération est payée chaque mois selon le calendrier de paie de l\'établissement, et donne lieu à un bulletin de paie. Elle est soumise aux retenues prévues par la réglementation.</p>' +
     A('OBLIGATIONS DE L\'EMPLOYEUR') + '<p>L\'Employeur s\'engage à payer régulièrement, en francs CFA, la rémunération convenue durant toute la durée du contrat et à déclarer l\'Employé conformément à la réglementation.</p>' +
     A('FIN DU CONTRAT') + '<p>Le contrat prend fin à son terme. Conformément à l\'article 15.8 du Code du Travail, l\'Employé perçoit à la fin du contrat une indemnité de fin de contrat, sauf dans les cas où la loi l\'exclut (notamment rupture anticipée de son fait, faute lourde, ou embauche en contrat à durée indéterminée). Le contrat peut être rompu avant son terme dans les cas prévus par la loi.</p>';
   return '<div class="page">' + html + _ctFin(CT_ECOLES[String(d.ecole || '').toUpperCase().trim()]).replace('%N%', ++k).replace('%N2%', ++k) + '</div>';
@@ -16989,6 +17005,17 @@ function lettreInspecteurHoraires() {
     '<div class="sig"><b>Serge MANET</b><br>Fondateur</div>' +
     '<p style="margin-top:20px"><b>Pièce jointe :</b> affiche des horaires de travail</p>');
 }
+// 13/12/2026 — taux horaire ACTUEL (décision du Fondateur) : taux individuel s'il existe, sinon tarif de l'école selon le cycle des classes tenues
+function _ctTauxTexte(ecole, d) {
+  var tp = -1;
+  if (typeof _tarifPerso === 'function') { tp = _tarifPerso(ecole, d.nom + ' ' + (d.prenoms || '')); if (tp < 0) tp = _tarifPerso(ecole, d.nom); }
+  if (tp > 0) return _ctF(tp) + ' F CFA';
+  var T = (typeof TARIFS !== 'undefined' && TARIFS[ecole]) || (typeof TARIF_DEFAUT !== 'undefined' ? TARIF_DEFAUT : null); if (!T) return '';
+  var cls = d.edt ? Object.keys(d.edt.classes) : [], lyc = cls.some(function (c) { return /^(2NDE|1ERE|1ÈRE|TLE|TERM|[123]A\s*BT)/i.test(c); }), col = cls.some(function (c) { return !/^(2NDE|1ERE|1ÈRE|TLE|TERM|[123]A\s*BT)/i.test(c); });
+  if (T.college === T.lycee || (col && !lyc)) return _ctF(lyc ? T.lycee : T.college) + ' F CFA';
+  if (lyc && !col) return _ctF(T.lycee) + ' F CFA';
+  return _ctF(T.college) + ' F CFA (1er cycle) et ' + _ctF(T.lycee) + ' F CFA (2nd cycle)';
+}
 function ctImprimer(genre, idx) {   // genre : 'CDI' (permanents) ou 'CDD' (vacataires) ; idx : un seul salarié (facultatif)
   var B = window._BS; if (!B) { alert('Chargez d\'abord la liste.'); return; }
   var L = genre === 'CDD' ? (B.vac || []) : B.lignes.filter(function (l) { return l.net; });
@@ -16996,8 +17023,10 @@ function ctImprimer(genre, idx) {   // genre : 'CDI' (permanents) ou 'CDD' (vaca
   if (!L.length) { alert(genre === 'CDD' ? 'Aucun vacataire dans PERSONNEL_SALAIRES.' : 'Aucun permanent.'); return; }
   var w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
   w.document.write('<p style="font-family:sans-serif;padding:20px">Préparation des contrats (lecture de l\'emploi du temps)…</p>');
-  _ctChargerEdt(B.ecole).then(function (M) {
-    var pages = L.map(function (l) { var d = _ctDonnees(B, l); d.edt = _ctEstEnseignant(d.poste) || genre === 'CDD' ? _ctTrouverEdt(M, d.nom, d.prenoms) : null; d.fonction = _ctFonction(d); return genre === 'CDD' ? _ctCdd(d) : _ctCdi(d); });
+  Promise.all([_ctChargerEdt(B.ecole), (typeof _chargerTarifsPerso === 'function' ? _chargerTarifsPerso(B.ecole) : Promise.resolve())]).then(function (R) {
+    var M = R[0];
+    var pages = L.map(function (l) { var d = _ctDonnees(B, l); d.edt = _ctEstEnseignant(d.poste) || genre === 'CDD' ? _ctTrouverEdt(M, d.nom, d.prenoms) : null; d.fonction = _ctFonction(d);
+      if (genre === 'CDD') d.tauxTxt = _ctTauxTexte(B.ecole, d); return genre === 'CDD' ? _ctCdd(d) : _ctCdi(d); });
     w.document.open();
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Contrats ' + genre + ' — ' + _ctE(B.ecole) + '</title>' + _ctStyle() + '</head><body>' + pages.join('') + '</body></html>');
     w.document.close(); setTimeout(function () { w.print(); }, 600);
@@ -17021,7 +17050,7 @@ function _bsImprimerTous() {
     var d = { ecole: B.ecole, nom: l.nom, prenoms: String(r[C.pre] || '').trim(), poste: l.poste, categorie: r[C.cat] || '', cnpsNumero: String(r[C.cnps] || '').trim(),
               dateEmbauche: dEmb(r[C.emb]), anciennete: n(r[C.anc]), typeContrat: String(r[C.contrat] || '').trim() || 'CDI',
               salaireBase: n(r[C.base]), primeAnciennete: n(r[C.pAnc]), indemniteTransport: n(r[C.tr]), salaireBrut: n(r[C.brut]),
-              cnps: n(r[C.cnpsS]), cmu: n(r[C.cmu]), itsBrut: n(r[C.its]), ricf: n(r[C.ricf]), netAPayer: l.net, parts: C.parts >= 0 ? r[C.parts] : '' };
+              cnps: n(r[C.cnpsS]), cmu: n(r[C.cmu]), itsBrut: n(r[C.its]), ricf: n(r[C.ricf]), netAPayer: l.net, parts: C.parts >= 0 ? r[C.parts] : '', matricule: l.numero };
     return '<div class="page">' + _bsCorps(d, mois, emission) + '</div>';
   })); });
   var mois = listeMois.length > 1 ? listeMois[0] + ' à ' + listeMois[listeMois.length - 1] : listeMois[0];
@@ -17111,6 +17140,7 @@ async function _chargerBulletinsSalaire(ecole, bodyId) {
       + '<button onclick="ctImprimer(\'CDD\')" style="padding:8px 14px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📄 Contrats CDD des vacataires (' + (window._BSvac || []).length + ')</button>'
       + '<button onclick="affImprimerHoraires()" style="padding:8px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🕒 Affiche des horaires</button>'
       + '<button onclick="affImprimerArt45()" style="padding:8px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">⚖️ Affiche articles 4 et 5</button>'
+      + '<button onclick="rassWord((window._BS && window._BS.ecole) || window._bsEcoleSel)" style="padding:8px 14px;background:#00843D;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📝 Points de rassemblement + flèches (Word)</button>'
       + '</div>'
       + '<div style="font-size:0.75em;color:var(--gris);margin:-4px 0 8px">Les montants imprimés sont ceux de PERSONNEL_SALAIRES aujourd\'hui. Si un salaire a changé, vérifiez-le pour les mois passés avant d\'imprimer.</div>'
       + (alertes.length ? '<div style="background:#FFF3E0;border-left:4px solid #E65100;padding:8px 10px;border-radius:6px;margin-bottom:10px;font-size:0.82em"><b>⚠️ À régler avant de remettre les bulletins (inspection du travail) :</b><br>' + alertes.map(function (a) { return '• ' + String(a).replace(/</g, '&lt;'); }).join('<br>') + '</div>' : '');
@@ -25894,7 +25924,7 @@ async function bvCharger(pfx) {
       else p.ecoles.push({ ecole: ec, nb: _bvN(l[c('NB_COURS')]), h: _bvN(l[c('HEURES')]), det: String(l[c('DETAIL_TAUX')] || ''), f: _bvN(l[c('MONTANT')]) });
     });
     // part fixe actuelle (PERSONNEL_SALAIRES, colonne PART FIXE) — lue en direct
-    var fixes = {};
+    var fixes = {}, infos = {};
     try {
       var ps = await _bvLire('PERSONNEL_SALAIRES'), k = 0;
       var estPF = function (x) { x = _ltNorm(x).replace(/_/g, ' '); return x.indexOf('PART') >= 0 && x.indexOf('FIXE') >= 0; };
@@ -25902,9 +25932,14 @@ async function bvCharger(pfx) {
       if (k < ps.length) {
         var iF = -1, iN = -1; ps[k].forEach(function (x, i) { if (iF < 0 && estPF(x)) iF = i; if (iN < 0 && _ltNorm(x).indexOf('NOM') === 0) iN = i; });
         ps.slice(k + 1).forEach(function (l) { var mt = _bvN(l[iF]); if (mt > 0 && l[iN]) fixes[_bvMots(l[iN]).join(' ')] = (fixes[_bvMots(l[iN]).join(' ')] || 0) + mt; });
+        // 13/12/2026 — mentions obligatoires du bulletin (art. 46 CCI) : catégorie, nombre de parts, N° CNPS du salarié
+        var hN = ps[k].map(function (x) { return _ltNorm(x); }), ix = function (re) { return hN.findIndex(function (x) { return re.test(x); }); };
+        var iC = ix(/CATEGORIE/), iP = ix(/PARTS/), iCn = ix(/^N.{0,3}CNPS/), iPr = ix(/^PRENOMS/);
+        ps.slice(k + 1).forEach(function (l) { if (!l[iN]) return; var cle = _bvMots(l[iN] + ' ' + (iPr >= 0 ? l[iPr] || '' : '')).join(' ');
+          infos[cle] = { cat: iC >= 0 ? String(l[iC] || '') : '', parts: iP >= 0 ? l[iP] : '', cnps: iCn >= 0 ? String(l[iCn] || '').trim() : '' }; });
       }
     } catch (e) {}
-    BV[pfx] = { mois: mois, fixes: fixes, detail: null };
+    BV[pfx] = { mois: mois, fixes: fixes, infos: infos, detail: null };
     var ms = Object.keys(mois).sort().reverse();
     z.innerHTML = 'Mois de paie : <select id="' + pfx + 'BvMois" onchange="bvListe(\'' + pfx + '\')" style="padding:4px">' + ms.map(function (m) { return '<option value="' + m + '">' + _bvMois(m) + '</option>'; }).join('') + '</select> '
       + '<input id="' + pfx + 'BvCherche" oninput="bvListe(\'' + pfx + '\')" placeholder="🔎 Rechercher un nom" style="padding:4px;width:180px"> '
@@ -25919,9 +25954,15 @@ function _bvFixe(pfx, p) {
   var best = 0, bn = 0; Object.keys(F).forEach(function (k) { var w = k.split(' '), n = w.filter(function (x) { return m.indexOf(x) >= 0; }).length; if (n > bn) { bn = n; best = F[k]; } });
   return bn >= 2 ? best : 0;
 }
+function _bvInfos(pfx, p) {
+  var F = BV[pfx].infos || {}, m = _bvMots(p.nom), cle = m.join(' ');
+  if (F[cle]) return F[cle];
+  var best = null, bn = 0; Object.keys(F).forEach(function (k) { var w = k.split(' '), n = w.filter(function (x) { return m.indexOf(x) >= 0; }).length; if (n > bn) { bn = n; best = F[k]; } });
+  return bn >= 2 || (bn === 1 && m.length === 1) ? best : null;
+}
 function _bvProfs(pfx) {
   var m = document.getElementById(pfx + 'BvMois').value, M = BV[pfx].mois[m];
-  return Object.keys(M.profs).map(function (k) { var p = M.profs[k]; p.fixe = _bvFixe(pfx, p); p.net = p.total + p.fixe; return p; })
+  return Object.keys(M.profs).map(function (k) { var p = M.profs[k]; p.fixe = _bvFixe(pfx, p); p.net = p.total + p.fixe; p.info = _bvInfos(pfx, p) || {}; return p; })
     .sort(function (a, b) { return _ltNorm(a.nom).localeCompare(_ltNorm(b.nom), 'fr'); });
 }
 function bvListe(pfx) {
@@ -25968,9 +26009,19 @@ function _bvElements(brut) {   // prime de transport incluse dans le montant (ne
 function _bvBulletin(doc, p, mois, periode) {
   var pw = 210;
   _bvEntete(doc, 'BULLETIN DE SALAIRE — ' + _bvMois(mois).toUpperCase(), 'Période de paie : ' + (periode || ''));
-  var y = 53;
-  [['Nom et prénoms', p.nom], ['Code enseignant', p.code], ['Matière', p.mat || '—'], ['Contrat', 'CDD — Enseignant vacataire'], ['Employeur', 'CPP LES PRINCES (cours effectués à CPP LES PRINCES, CPP TECH et CPP PRO)']]
-    .forEach(function (r) { _bvCase(doc, 10, y, 45, 7, r[0], { gras: true, fond: [240, 240, 240] }); _bvCase(doc, 55, y, 145, 7, r[1], { gras: r[0] === 'Nom et prénoms' }); y += 7; });
+  var y = 53, I = p.info || {};
+  // 13/12/2026 — mentions obligatoires (art. 46 Convention collective interprofessionnelle) : employeur et adresse, matricule, catégorie,
+  // date et mode de paiement, période, heures supplémentaires, N° CNPS
+  var mm = String(mois || '').match(/^(\d{4})-(\d{2})/), dp = mm ? new Date(+mm[1], +mm[2], 10) : null;
+  var datePaie = dp ? ('0' + dp.getDate()).slice(-2) + '/' + ('0' + (dp.getMonth() + 1)).slice(-2) + '/' + dp.getFullYear() : '……';
+  _bvCase(doc, 10, y, 32, 7, 'Employeur', { gras: true, fond: [240, 240, 240] });
+  _bvCase(doc, 42, y, 158, 7, 'CPP LES PRINCES — ' + (typeof CT_ADRESSE_RESEAU !== 'undefined' ? CT_ADRESSE_RESEAU : '') + ' — N° CNPS employeur ' + (typeof BS_CNPS_PRINCE !== 'undefined' ? BS_CNPS_PRINCE.no : ''), { fs: 8.5 }); y += 7;
+  [['Nom et prénoms', p.nom, 'Matricule (code)', p.code], ['Matière', p.mat || '—', 'Catégorie', I.cat || 'à classer'],
+   ['Contrat', 'CDD — Enseignant vacataire', 'N° CNPS salarié', I.cnps || 'à déclarer'], ['Nombre de parts', I.parts === '' || I.parts == null ? '—' : String(I.parts).replace('.', ','), 'Heures supplém.', '0 h — 0 F'],
+   ['Date de paiement', datePaie, 'Mode de paiement', (typeof BS_PAIEMENT !== 'undefined' ? BS_PAIEMENT.mode : 'Wave / Mobile Money')]]
+    .forEach(function (r) { _bvCase(doc, 10, y, 32, 7, r[0], { gras: true, fond: [240, 240, 240], fs: 8.5 }); _bvCase(doc, 42, y, 63, 7, r[1], { gras: r[0] === 'Nom et prénoms', fs: 8.5 });
+      _bvCase(doc, 105, y, 32, 7, r[2], { gras: true, fond: [240, 240, 240], fs: 8.5 }); _bvCase(doc, 137, y, 63, 7, r[3], { fs: 8.5 }); y += 7; });
+  _bvCase(doc, 10, y, 190, 6, 'Cours effectués à CPP LES PRINCES, CPP TECH et CPP PRO — rémunération : heures validées × taux horaire (détail ci-dessous)', { fs: 8 }); y += 6;
   y += 6; doc.setFont(undefined, 'bold'); doc.setFontSize(10.5); doc.text('RÉMUNÉRATION PAR ÉTABLISSEMENT', 10, y); y += 3;
   var cols = [['Établissement', 42], ['Cours', 16], ['Heures', 18], ['Détail (heures x taux horaire)', 84], ['Montant', 30]];
   var x = 10; cols.forEach(function (cc) { _bvCase(doc, x, y, cc[1], 8, cc[0], { gras: true, fond: [220, 230, 241], al: 'center', fs: 8.5 }); x += cc[1]; }); y += 8;
