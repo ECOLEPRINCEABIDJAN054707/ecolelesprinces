@@ -1633,6 +1633,67 @@ table tr:nth-child(even){background:#F8FAFD}
     </div>
   </div>
 </div>
+  <!-- 13/12/2026 — PROFESSEURS À CLASSER (mise en demeure de l'Inspection du travail : classification des travailleurs) -->
+  <div class="section" id="dirSecProfsAClasser">
+  <div class="sec-head sec-violet" onclick="chargerProfsAClasser();toggleSec(this)">
+<h3>&#127891; Professeurs à classer <span id="dirProfsAClasserCount" style="font-size:0.78em;opacity:0.85"></span></h3>
+  </div>
+  <div class="sec-body" id="dirProfsAClasserBody">
+    <p style="padding:14px;font-size:0.82em;color:var(--gris)">Cliquez pour charger la liste des professeurs dont il faut indiquer le diplôme.</p>
+  </div>
+</div>
+<script>
+// 13/12/2026 — le Directeur indique le diplôme : DEUG ou BTS → catégorie 7 ; licence, master ou ingénieur → agent de maîtrise
+async function chargerProfsAClasser() {
+  var body = document.getElementById('dirProfsAClasserBody'), cpt = document.getElementById('dirProfsAClasserCount');
+  var ecole = currentStaff && currentStaff.ecole, sid = SHEETS_IDS_2026_2027[ecole];
+  if (!sid) { body.innerHTML = '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Base 2026-2027 non configurée</p>'; return; }
+  body.innerHTML = '<div style="text-align:center;padding:20px"><div class="spinner-sm" style="margin:0 auto"></div></div>';
+  try {
+    var r = await pssFetch('https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/PERSONNEL_SALAIRES?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE');
+    var v = (await r.json()).values || [];
+    var N = function (x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
+    var h = (v[3] || []).map(N), c = function (re) { return h.findIndex(function (x) { return re.test(x); }); };
+    var iNom = c(/^NOM/), iPre = c(/^PRENOMS/), iPoste = c(/^POSTE$|^POSTE |^FONCTION/), iCat = c(/^CATEGORIE/), iAC = c(/^A CLASSER/);
+    if (iAC < 0) { body.innerHTML = '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Aucun professeur à classer.</p>'; cpt.textContent = ''; return; }
+    var L = [];
+    for (var i = 4; i < v.length; i++) {
+      var etat = String(v[i][iAC] || '').trim();
+      if (etat !== 'OUI' && !/D[EÉ]FAUT/i.test(etat)) continue;
+      L.push({ ligne: i + 1, nom: String(v[i][iNom] || '').trim(), pre: iPre >= 0 ? String(v[i][iPre] || '').trim() : '', poste: iPoste >= 0 ? String(v[i][iPoste] || '').trim() : '', cat: iCat >= 0 ? String(v[i][iCat] || '') : '', defaut: etat !== 'OUI' });
+    }
+    window._PAC = L;
+    var nOui = L.filter(function (x) { return !x.defaut; }).length;
+    cpt.textContent = nOui ? '(' + nOui + ' à classer)' : '';
+    if (!L.length) { body.innerHTML = '<p style="padding:14px;font-size:0.85em;color:var(--vert)">✅ Tous les professeurs sont classés.</p>'; return; }
+    var e = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    var html = '<p style="padding:8px 12px;font-size:0.8em;color:#555;margin:0">Indiquez le <b>plus haut diplôme</b> de chaque professeur. <b>DEUG ou BTS</b> → catégorie 7 · <b>Licence, master ou ingénieur</b> → agent de maîtrise.' +
+      (L.some(function (x) { return x.defaut; }) ? ' Les lignes « 7 par défaut » sont déjà classées en 7 : changez seulement si le professeur a une licence ou plus.' : '') + '</p>' +
+      '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.82em"><tr style="background:#f3f3f3"><th style="text-align:left;padding:6px">Professeur</th><th style="text-align:left;padding:6px">Poste</th><th style="padding:6px">Catégorie</th><th style="padding:6px">Diplôme</th><th></th><th></th></tr>';
+    L.forEach(function (x, k) {
+      html += '<tr style="border-top:1px solid #eee"><td style="padding:6px"><b>' + e(x.nom) + '</b> ' + e(x.pre) + '</td><td style="padding:6px">' + e(x.poste) + '</td>' +
+        '<td style="padding:6px;text-align:center" id="pacCat_' + k + '">' + (x.defaut ? '7 <span style="font-size:0.85em;color:#888">(par défaut)</span>' : '<span style="color:#C62828">à classer</span>') + '</td>' +
+        '<td style="padding:6px"><select id="pacDip_' + k + '" style="padding:4px;border-radius:6px"><option value="">— choisir —</option><option value="DEUG">DEUG</option><option value="BTS">BTS</option><option value="LICENCE">Licence</option><option value="MASTER">Master</option><option value="INGENIEUR">Ingénieur</option></select></td>' +
+        '<td style="padding:6px"><button onclick="enregistrerProfAClasser(' + k + ')" style="padding:5px 10px;border:none;border-radius:6px;background:#4A148C;color:#fff;font-weight:700;cursor:pointer">Enregistrer</button></td>' +
+        '<td style="padding:6px;font-size:0.85em" id="pacOk_' + k + '"></td></tr>';
+    });
+    body.innerHTML = html + '</table></div>';
+  } catch (err) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">Erreur de chargement : ' + err.message + '</p>'; }
+}
+async function enregistrerProfAClasser(k) {
+  var x = (window._PAC || [])[k], dip = document.getElementById('pacDip_' + k).value, ok = document.getElementById('pacOk_' + k);
+  if (!x) return; if (!dip) { ok.textContent = 'Choisissez le diplôme'; ok.style.color = 'var(--rouge)'; return; }
+  ok.textContent = '…'; ok.style.color = '#555';
+  try {
+    var res = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'CLASSER_PROF', ecole: currentStaff.ecole, ligne: x.ligne, nom: x.nom, diplome: dip, par: currentStaff.nom || 'Directeur' }, 30000);
+    if (res && res.ok) {
+      document.getElementById('pacCat_' + k).textContent = res.categorie;
+      ok.textContent = '✓ enregistré'; ok.style.color = 'var(--vert)';
+    } else { ok.textContent = (res && res.erreur) || 'Erreur'; ok.style.color = 'var(--rouge)'; }
+  } catch (err) { ok.textContent = 'Erreur réseau'; ok.style.color = 'var(--rouge)'; }
+}
+</script>
+
   <div class="section" id="dirSecListePersonnel">
   <div class="sec-head sec-violet" onclick="chargerListePersonnelDir();toggleSec(this)">
 <h3>&#128203; Personnel Enseignant <span id="dirPersonnelCount" style="font-size:0.78em;opacity:0.85"></span> <span id="dirPersonnelEnsMois" style="font-size:0.78em;opacity:0.85;color:var(--or)"></span></h3><button onclick="event.stopPropagation();telechargerPersonnelEnsPDF('dir')" style="padding:5px 10px;background:#fff;color:var(--violet);border:none;border-radius:6px;font-size:0.72em;font-weight:700;cursor:pointer;margin-right:6px">📥 PDF</button><span class="arr">&#9660;</span>
