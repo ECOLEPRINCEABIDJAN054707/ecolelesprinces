@@ -1691,6 +1691,13 @@ setInterval(function () {
   var voir = ec === 'CPP LES PRINCES';
   if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
 }, 1000);
+// 13/12/2026 — section « Bulletins de salaire » de l'espace Comptable : visible seulement pour CPP LES PRINCES
+setInterval(function () {
+  var sec = document.getElementById('comSecBulletinsSalaire'); if (!sec) return;
+  var ec = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.ecole) ? String(currentStaff.ecole).toUpperCase().trim() : '';
+  var voir = ec === 'CPP LES PRINCES';
+  if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
+}, 1000);
 async function enregistrerProfAClasser(k) {
   var x = (window._PAC || [])[k], dip = document.getElementById('pacDip_' + k).value, ok = document.getElementById('pacOk_' + k);
   if (!x) return; if (!dip) { ok.textContent = 'Choisissez le diplôme'; ok.style.color = 'var(--rouge)'; return; }
@@ -3782,7 +3789,8 @@ async function sauvegarderPersonnelDir(idx) {
     </div>
   </div>
 </div>
- <div class="section" id="comSecBulletinsSalaire">
+ <!-- 13/12/2026 — décision du Fondateur : bulletins de salaire et contrats uniquement dans les espaces Directeur et Comptable de CPP LES PRINCES -->
+ <div class="section" id="comSecBulletinsSalaire" style="display:none">
   <div class="sec-head sec-or" onclick="chargerBulletinsSalaireCom(currentStaff.ecole);toggleSec(this)">
     <h3>&#128220; Bulletins de salaire &mdash; Personnel Permanent</h3><span class="arr">&#9660;</span>
   </div>
@@ -16784,6 +16792,7 @@ function chargerBulletinsSalaireDir(ecole) {
   _chargerBulletinsSalaire(ecole, 'dirBulletinsSalaireBody');
 }
 function chargerBulletinsSalaireCom(ecole) {
+  if (String(ecole || '').toUpperCase().trim() !== 'CPP LES PRINCES') return;   // 13/12/2026 — Comptable de CPP LES PRINCES uniquement
   _chargerBulletinsSalaire(ecole, 'comBulletinsSalaireBody');
 }
 
