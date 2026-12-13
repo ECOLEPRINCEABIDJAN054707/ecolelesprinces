@@ -1634,7 +1634,7 @@ table tr:nth-child(even){background:#F8FAFD}
   </div>
 </div>
   <!-- 13/12/2026 — PROFESSEURS À CLASSER (mise en demeure de l'Inspection du travail : classification des travailleurs) -->
-  <div class="section" id="dirSecProfsAClasser">
+  <div class="section" id="dirSecProfsAClasser" style="display:none">
   <div class="sec-head sec-violet" onclick="chargerProfsAClasser();toggleSec(this)">
 <h3>&#127891; Professeurs à classer <span id="dirProfsAClasserCount" style="font-size:0.78em;opacity:0.85"></span></h3>
   </div>
@@ -1646,7 +1646,11 @@ table tr:nth-child(even){background:#F8FAFD}
 // 13/12/2026 — le Directeur indique le diplôme : DEUG ou BTS → catégorie 7 ; licence, master ou ingénieur → agent de maîtrise
 async function chargerProfsAClasser() {
   var body = document.getElementById('dirProfsAClasserBody'), cpt = document.getElementById('dirProfsAClasserCount');
-  var ecole = currentStaff && currentStaff.ecole, sid = SHEETS_IDS_2026_2027[ecole];
+  var selE = document.getElementById('pacEcole');
+  var ecole = (selE && selE.value) || (currentStaff && currentStaff.ecole), sid = SHEETS_IDS_2026_2027[ecole];
+  window._PAC_ECOLE = ecole;
+  var choixEcole = '<div style="padding:10px 12px 0"><label style="font-size:0.82em;font-weight:700">École : </label><select id="pacEcole" onchange="chargerProfsAClasser()" style="padding:5px;border-radius:6px">' +
+    Object.keys(SHEETS_IDS_2026_2027).map(function (k) { return '<option value="' + k + '"' + (k === ecole ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>';
   if (!sid) { body.innerHTML = '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Base 2026-2027 non configurée</p>'; return; }
   body.innerHTML = '<div style="text-align:center;padding:20px"><div class="spinner-sm" style="margin:0 auto"></div></div>';
   try {
@@ -1655,7 +1659,7 @@ async function chargerProfsAClasser() {
     var N = function (x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
     var h = (v[3] || []).map(N), c = function (re) { return h.findIndex(function (x) { return re.test(x); }); };
     var iNom = c(/^NOM/), iPre = c(/^PRENOMS/), iPoste = c(/^POSTE$|^POSTE |^FONCTION/), iCat = c(/^CATEGORIE/), iAC = c(/^A CLASSER/);
-    if (iAC < 0) { body.innerHTML = '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Aucun professeur à classer.</p>'; cpt.textContent = ''; return; }
+    if (iAC < 0) { body.innerHTML = choixEcole + '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Aucun professeur à classer.</p>'; cpt.textContent = ''; return; }
     var L = [];
     for (var i = 4; i < v.length; i++) {
       var etat = String(v[i][iAC] || '').trim();
@@ -1665,7 +1669,7 @@ async function chargerProfsAClasser() {
     window._PAC = L;
     var nOui = L.filter(function (x) { return !x.defaut; }).length;
     cpt.textContent = nOui ? '(' + nOui + ' à classer)' : '';
-    if (!L.length) { body.innerHTML = '<p style="padding:14px;font-size:0.85em;color:var(--vert)">✅ Tous les professeurs sont classés.</p>'; return; }
+    if (!L.length) { body.innerHTML = choixEcole + '<p style="padding:14px;font-size:0.85em;color:var(--vert)">✅ Tous les professeurs sont classés.</p>'; return; }
     var e = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
     var html = '<p style="padding:8px 12px;font-size:0.8em;color:#555;margin:0"><b>Maître du primaire, adjoint ou maternelle</b> → catégorie 4. Pour un professeur du secondaire, indiquez son <b>plus haut diplôme</b> : <b>DEUG ou BTS</b> → 5 · <b>Licence</b> → 6 · <b>Master, ingénieur, doctorat</b> → 7 (agent de maîtrise).' +
       (L.some(function (x) { return x.defaut; }) ? ' Les lignes « 5 par défaut » sont déjà classées en 5 : changez seulement si le professeur a une licence ou plus.' : '') + '</p>' +
@@ -1677,15 +1681,22 @@ async function chargerProfsAClasser() {
         '<td style="padding:6px"><button onclick="enregistrerProfAClasser(' + k + ')" style="padding:5px 10px;border:none;border-radius:6px;background:#4A148C;color:#fff;font-weight:700;cursor:pointer">Enregistrer</button></td>' +
         '<td style="padding:6px;font-size:0.85em" id="pacOk_' + k + '"></td></tr>';
     });
-    body.innerHTML = html + '</table></div>';
+    body.innerHTML = choixEcole + html + '</table></div>';
   } catch (err) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">Erreur de chargement : ' + err.message + '</p>'; }
 }
+// Section visible uniquement dans l'espace Directeur de CPP LES PRINCES (décision du Fondateur, 13/12/2026)
+setInterval(function () {
+  var sec = document.getElementById('dirSecProfsAClasser'); if (!sec) return;
+  var ec = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.ecole) ? String(currentStaff.ecole).toUpperCase().trim() : '';
+  var voir = ec === 'CPP LES PRINCES';
+  if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
+}, 1000);
 async function enregistrerProfAClasser(k) {
   var x = (window._PAC || [])[k], dip = document.getElementById('pacDip_' + k).value, ok = document.getElementById('pacOk_' + k);
   if (!x) return; if (!dip) { ok.textContent = 'Choisissez le diplôme'; ok.style.color = 'var(--rouge)'; return; }
   ok.textContent = '…'; ok.style.color = '#555';
   try {
-    var res = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'CLASSER_PROF', ecole: currentStaff.ecole, ligne: x.ligne, nom: x.nom, diplome: dip, par: currentStaff.nom || 'Directeur' }, 30000);
+    var res = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'CLASSER_PROF', ecole: window._PAC_ECOLE || currentStaff.ecole, ligne: x.ligne, nom: x.nom, diplome: dip, par: currentStaff.nom || 'Directeur' }, 30000);
     if (res && res.ok) {
       document.getElementById('pacCat_' + k).textContent = res.categorie;
       ok.textContent = '✓ enregistré'; ok.style.color = 'var(--vert)';
