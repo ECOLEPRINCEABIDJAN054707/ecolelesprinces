@@ -390,7 +390,7 @@ table tr:nth-child(even){background:#F8FAFD}
 </div>
 <div class="section" id="dirSecBulletinsSalaire" style="display:none">
   <div class="sec-head sec-or" onclick="chargerBulletinsSalaireDir(window._bsEcoleSel || currentStaff.ecole);toggleSec(this)">
-    <h3>&#128220; Bulletins de salaire &mdash; Personnel Permanent (toutes les &eacute;coles)</h3><span class="arr">&#9660;</span>
+    <h3>&#128220; Bulletins de salaire, contrats et professeurs &agrave; classer (toutes les &eacute;coles)</h3><span class="arr">&#9660;</span>
   </div>
   <div class="sec-body">
     <div id="dirBsEcoleSel" style="padding:8px 8px 0"></div>
@@ -1689,6 +1689,9 @@ setInterval(function () {
   var sec = document.getElementById('dirSecProfsAClasser'); if (!sec) return;
   var ec = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.ecole) ? String(currentStaff.ecole).toUpperCase().trim() : '';
   var voir = ec === 'CPP LES PRINCES';
+  // 13/12/2026 — placée dans la section « Bulletins de salaire » (avec les contrats), demande du Fondateur
+  var bs = document.querySelector('#dirSecBulletinsSalaire > .sec-body');
+  if (voir && bs && sec.parentNode !== bs) { sec.style.margin = '10px 8px'; bs.appendChild(sec); }
   if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
 }, 1000);
 // 13/12/2026 — section « Bulletins de salaire » de l'espace Comptable : visible seulement pour CPP LES PRINCES
@@ -16700,14 +16703,14 @@ function _ctCdi(d) {
   var taux = d.base ? Math.round(d.pAnc / d.base * 100) : 0;
   var html = _ctEntete(d, 'CONTRAT DE TRAVAIL À DURÉE INDÉTERMINÉE', '(' + (ens ? 'personnel enseignant' : 'personnel administratif et de service') + ')') +
     A('DISPOSITIONS LÉGALES APPLICABLES') + '<p>Le présent contrat est régi par la loi n° 2015-532 du 20 juillet 2015 portant Code du Travail et ses textes d\'application, par la convention collective applicable à l\'établissement et par le règlement intérieur de l\'établissement.</p>' +
-    A('EMPLOI') + '<p>L\'Employé est engagé en qualité de <b>' + _ctE(d.poste || '…………') + '</b>' + (d.categorie ? ', catégorie <b>' + _ctE(d.categorie) + '</b>' : '') + '.' +
+    A('EMPLOI ET CLASSIFICATION') + '<p>L\'Employé est engagé en qualité de <b>' + _ctE(d.fonction || d.poste || '…………') + '</b>' + (d.categorie ? ', classé en <b>catégorie ' + _ctE(d.categorie) + '</b>' : ', catégorie ' + _ctLigne(60)) + '.' +
       (ens ? ' Tout enseignant étant avant tout un éducateur, l\'Employé contribue à l\'encadrement et à l\'éducation des élèves.' : '') + ' Il est placé sous l\'autorité du Directeur de l\'établissement.</p>' +
     A('DURÉE DU CONTRAT ET ANCIENNETÉ') + _ctDuree(d) +
     A('PÉRIODE D\'ESSAI') + '<p>Compte tenu de l\'ancienneté acquise dans l\'établissement, le présent contrat n\'est soumis à aucune période d\'essai.</p>' +
     A('LIEU DE TRAVAIL') + '<p>L\'Employé exerce ses fonctions au <b>' + _ctE((CT_ECOLES[String(d.ecole).toUpperCase().trim()] || { nom: d.ecole }).nom) + '</b>. En cas de nécessité de service, il pourra être affecté dans un autre établissement du réseau situé dans la même localité, après information préalable et dans le respect de la réglementation.</p>' +
-    A('DURÉE DU TRAVAIL') + (tempsPartiel
-      ? '<p>L\'Employé est engagé à <b>temps partiel</b>, pour une durée de ' + _ctLigne(60) + ' heures par semaine, selon l\'emploi du temps arrêté par la Direction. Sa rémunération est calculée au prorata de la durée légale du travail.</p>'
-      : '<p>L\'Employé est engagé à temps plein, dans le respect de la durée légale du travail, selon l\'emploi du temps arrêté par la Direction.</p>') +
+    A('DURÉE ET HORAIRES DE TRAVAIL') + (ens && d.edt
+      ? _ctBlocEnseignement(d) + (tempsPartiel ? '<p>L\'Employé est engagé à <b>temps partiel</b> ; sa rémunération est calculée au prorata de la durée légale du travail.</p>' : '<p>L\'Employé est engagé à temps plein, dans le respect de la durée légale du travail (40 heures par semaine), activités pédagogiques comprises.</p>')
+      : '<p>L\'Employé est engagé à ' + (tempsPartiel ? '<b>temps partiel</b>, pour ' + _ctLigne(60) + ' heures par semaine' : 'temps plein, dans le respect de la durée légale du travail (40 heures par semaine)') + '. Horaires de travail : du ' + _ctLigne(90) + ' au ' + _ctLigne(90) + ', de ' + _ctLigne(60) + ' à ' + _ctLigne(60) + '. Ces horaires sont affichés dans l\'établissement et peuvent être modifiés par la Direction pour les nécessités du service.</p>') +
     A('OBLIGATIONS DE L\'EMPLOYÉ') + '<p>L\'Employé s\'engage notamment à :</p><ul>' + (ens
       ? '<li>enseigner suivant l\'emploi du temps et suivre rigoureusement la progression ;</li><li>remplir correctement le cahier de textes et faire l\'appel à chaque cours ;</li><li>terminer le programme, évaluer les élèves et remplir avec soin les bulletins et livrets scolaires ;</li><li>participer aux réunions et aux formations pédagogiques ;</li>'
       : '<li>exécuter avec soin et loyauté les tâches relevant de son poste ;</li><li>respecter les horaires de travail fixés par la Direction ;</li>') +
@@ -16730,7 +16733,7 @@ function _ctCdd(d) {
   var E = CT_ECOLES[String(d.ecole || '').toUpperCase().trim()] || {}, k = 0, A = function (t) { k++; return '<h2>ARTICLE ' + k + ' : ' + t + '</h2>'; };
   var html = _ctEntete(d, 'CONTRAT DE TRAVAIL À DURÉE DÉTERMINÉE', '(enseignant vacataire — année scolaire ' + CT_CDD.annee + ')') +
     A('DISPOSITIONS LÉGALES APPLICABLES') + '<p>Le présent contrat est régi par la loi n° 2015-532 du 20 juillet 2015 portant Code du Travail et ses textes d\'application, par la Convention Collective du Personnel Enseignant des Établissements Privés Laïcs de Côte d\'Ivoire et par le règlement intérieur de l\'établissement.</p>' +
-    A('EMPLOI') + '<p>L\'Employé est engagé en qualité d\'<b>enseignant vacataire</b>' + (d.poste ? ' (' + _ctE(d.poste) + ')' : '') + '. Tout enseignant étant avant tout un éducateur, il contribue à l\'encadrement des élèves. Il est placé sous l\'autorité du Directeur de l\'établissement.</p>' +
+    A('EMPLOI ET CLASSIFICATION') + '<p>L\'Employé est engagé en qualité d\'<b>enseignant vacataire — ' + _ctE(d.fonction || d.poste || 'enseignant') + '</b>' + (d.categorie ? ', classé en <b>catégorie ' + _ctE(d.categorie) + '</b>' : '') + '.</p>' + _ctBlocEnseignement(d) + '<p>Tout enseignant étant avant tout un éducateur, il contribue à l\'encadrement des élèves. Il est placé sous l\'autorité du Directeur de l\'établissement.</p>' +
     A('DURÉE DU CONTRAT') + '<p>Le présent contrat est conclu pour une durée déterminée, suivant le calendrier scolaire du ministère de tutelle, du <b>' + CT_CDD.debut + '</b> au <b>' + CT_CDD.fin + '</b>.</p>' +
     A('PÉRIODE D\'ESSAI') + '<p>Le présent contrat comporte une période d\'essai d\'un (1) mois, pendant laquelle chacune des parties peut y mettre fin sans préavis ni indemnité.</p>' +
     A('LIEU D\'EXÉCUTION') + '<p>Le présent contrat est exécuté au <b>' + _ctE(E.nom || d.ecole) + '</b>.</p>' +
@@ -16742,15 +16745,81 @@ function _ctCdd(d) {
 }
 
 // ---------- impression ----------
+// 13/12/2026 — exigences de l'Inspection du travail : fonction précise (ex. « Professeur de SVT »), classes, cycle et heures
+// hebdomadaires de chaque enseignant, lues dans EDT_PAR_PROF (A enseignant, B jour, C classe, D matière, E début, F fin)
+function _ctNorm(x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function _ctMin(x) {
+  if (typeof x === 'number') return Math.round((x % 1) * 1440);
+  var m = String(x || '').match(/(\d{1,2})\s*[hH:]\s*(\d{0,2})/); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : -1;
+}
+async function _ctChargerEdt(ecole) {
+  window._ctEdt = window._ctEdt || {};
+  if (window._ctEdt[ecole]) return window._ctEdt[ecole];
+  var M = {};
+  try {
+    var r = await pssFetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEETS_IDS_2026_2027[ecole] + '/values/EDT_PAR_PROF!A1:F4000?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE');
+    ((await r.json()).values || []).slice(1).forEach(function (row) {
+      var ens = _ctNorm(row[0]), cl = String(row[2] || '').trim(), mat = String(row[3] || '').trim();
+      if (!ens || !cl || /^ENSEIGNANTS?$/i.test(cl)) return;
+      var e = M[ens] || (M[ens] = { mats: {}, classes: {}, jours: {}, min: 0 });
+      if (mat) e.mats[mat.toUpperCase()] = 1; e.classes[cl.toUpperCase()] = 1;
+      var j = String(row[1] || '').trim().toUpperCase(); if (j) e.jours[j] = 1;
+      var a = _ctMin(row[4]), b = _ctMin(row[5]); if (a >= 0 && b > a) e.min += b - a;
+    });
+  } catch (err) { console.warn('EDT contrats', err); }
+  return (window._ctEdt[ecole] = M);
+}
+function _ctTrouverEdt(M, nom, prenoms) {
+  var complet = _ctNorm(nom + ' ' + (prenoms || '')), mots = {};
+  complet.split(' ').forEach(function (m) { if (m.length > 2) mots[m] = 1; });
+  var best = null, bs = 0;
+  Object.keys(M).forEach(function (k) {
+    var w = k.split(' ').filter(function (m) { return m.length > 2; }); if (!w.length) return;
+    var ok = w.filter(function (m) { return mots[m]; }).length;
+    var sc = (k === complet) ? 99 : (ok === w.length ? 10 + ok : (ok >= 2 ? ok : 0));
+    if (sc > bs) { bs = sc; best = M[k]; }
+  });
+  return best;
+}
+function _ctCycle(classes) {
+  var c = { p: 0, c1: 0, c2: 0, t: 0 };
+  classes.forEach(function (x) {
+    if (/^(CP|CE|CM|MATERNELLE|PS|MS|GS)\b/.test(x)) c.p = 1;
+    else if (/^[3-6](EME|E)\b/.test(x)) c.c1 = 1;
+    else if (/^(2NDE|1ERE|TLE|TERM)/.test(x)) c.c2 = 1;
+    else c.t = 1;
+  });
+  var L = []; if (c.p) L.push('primaire'); if (c.c1) L.push('1er cycle'); if (c.c2) L.push('2nd cycle'); if (c.t && !L.length) L.push('enseignement technique et professionnel');
+  return L.join(' et ');
+}
+function _ctFonction(d) {   // libellé de la fonction exigé par l'inspecteur
+  var e = d.edt, maj = function (t) { return t.charAt(0) + t.slice(1).toLowerCase(); };
+  if (!e) return d.poste || '';
+  var mats = Object.keys(e.mats), cls = Object.keys(e.classes).sort();
+  if (/MAITRE|INSTIT|PRIMAIRE|MATERNEL/.test(_ctNorm(d.poste)) || cls.every(function (x) { return /^(CP|CE|CM|MATERNELLE|PS|MS|GS)\b/.test(x); }))
+    return 'Maître du primaire' + (cls.length ? ', classe' + (cls.length > 1 ? 's' : '') + ' de ' + cls.join(', ') : '');
+  return 'Professeur ' + (mats.length ? 'de ' + mats.map(function (m) { return m.length <= 4 ? m : maj(m); }).join(', ') : '') + ' (' + _ctCycle(cls) + ')';
+}
+function _ctHeures(min) { var h = Math.floor(min / 60), m = min % 60; return h + ' h' + (m ? ' ' + ('0' + m).slice(-2) : ''); }
+function _ctBlocEnseignement(d) {
+  var e = d.edt; if (!e) return '';
+  var cls = Object.keys(e.classes).sort(), jours = ['LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI','SAMEDI'].filter(function (j) { return e.jours[j]; });
+  return '<p>Classes tenues : <b>' + _ctE(cls.join(', ')) + '</b>.' + (e.min ? ' Volume horaire hebdomadaire : <b>' + _ctHeures(e.min) + '</b> de cours' : '') +
+    (jours.length ? ', les ' + jours.map(function (j) { return j.toLowerCase(); }).join(', ') : '') + ', selon l\'emploi du temps arrêté par la Direction, qui peut être modifié pour les nécessités du service.</p>';
+}
 function ctImprimer(genre, idx) {   // genre : 'CDI' (permanents) ou 'CDD' (vacataires) ; idx : un seul salarié (facultatif)
   var B = window._BS; if (!B) { alert('Chargez d\'abord la liste.'); return; }
   var L = genre === 'CDD' ? (B.vac || []) : B.lignes.filter(function (l) { return l.net; });
   if (idx !== undefined && idx !== null) L = [L[idx]].filter(Boolean);
   if (!L.length) { alert(genre === 'CDD' ? 'Aucun vacataire dans PERSONNEL_SALAIRES.' : 'Aucun permanent.'); return; }
-  var pages = L.map(function (l) { var d = _ctDonnees(B, l); return genre === 'CDD' ? _ctCdd(d) : _ctCdi(d); });
   var w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Contrats ' + genre + ' — ' + _ctE(B.ecole) + '</title>' + _ctStyle() + '</head><body>' + pages.join('') + '</body></html>');
-  w.document.close(); setTimeout(function () { w.print(); }, 600);
+  w.document.write('<p style="font-family:sans-serif;padding:20px">Préparation des contrats (lecture de l\'emploi du temps)…</p>');
+  _ctChargerEdt(B.ecole).then(function (M) {
+    var pages = L.map(function (l) { var d = _ctDonnees(B, l); d.edt = _ctEstEnseignant(d.poste) || genre === 'CDD' ? _ctTrouverEdt(M, d.nom, d.prenoms) : null; d.fonction = _ctFonction(d); return genre === 'CDD' ? _ctCdd(d) : _ctCdi(d); });
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Contrats ' + genre + ' — ' + _ctE(B.ecole) + '</title>' + _ctStyle() + '</head><body>' + pages.join('') + '</body></html>');
+    w.document.close(); setTimeout(function () { w.print(); }, 600);
+  });
 }
 
 // 07/12/2026 — tous les bulletins de l'école en une seule impression, au modèle PSS (mêmes montants que PERSONNEL_SALAIRES)
