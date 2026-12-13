@@ -399,6 +399,7 @@ table tr:nth-child(even){background:#F8FAFD}
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
       <button onclick="affImprimerHoraires(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#128338; Affiche des horaires de travail</button>
       <button onclick="affImprimerArt45(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#9878;&#65039; Affiche articles 4 et 5 du Code du travail</button>
+      <button onclick="rassWord(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#00843D;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#128221; Points de rassemblement + fl&egrave;ches (Word)</button>
     </div>
   </div></div>
 </div>
@@ -16891,6 +16892,74 @@ var AFF_ART45 = {   // 13/12/2026 — texte exact (Code du travail, loi n° 2015
     'Constituent un harcèlement moral les comportements abusifs, les menaces, les attaques, les paroles, les intimidations, les écrits, les attitudes, les agissements répétés à l\'encontre d\'un salarié, ayant pour objet ou pour effet la dégradation de ses conditions de travail et qui comme tels sont susceptibles de porter atteinte à ses droits et à sa dignité, d\'altérer sa santé physique ou mentale ou de compromettre son avenir professionnel.</p><p>' +
     'Le harcèlement se prouve par tous moyens.'
 };
+// 13/12/2026 — affiche « POINT DE RASSEMBLEMENT » en Word (modifiable), avec l'en-tête de l'école choisie
+var RASS_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 200 200"><rect width="200" height="200" fill="#00843D"/>' +
+  '<rect x="4" y="4" width="192" height="192" rx="10" fill="none" stroke="#fff" stroke-width="6"/><g fill="#fff">' +
+  '<circle cx="84" cy="80" r="11"/><path d="M70 96h28v44H90v-22h-12v22h-8z"/><circle cx="116" cy="80" r="11"/><path d="M102 96h28v44h-8v-22h-12v22h-8z"/>' +
+  '<circle cx="100" cy="110" r="9"/><path d="M89 123h22v34h-7v-16h-8v16h-7z"/>' +
+  '<path transform="rotate(180 50 50)" d="M30 30 L56 30 L48 38 L70 60 L60 70 L38 48 L30 56 Z"/><path transform="rotate(180 150 50)" d="M170 30 L170 56 L162 48 L140 70 L130 60 L152 38 L144 30 Z"/>' +
+  '<path transform="rotate(180 50 150)" d="M30 170 L30 144 L38 152 L60 130 L70 140 L48 162 L56 170 Z"/><path transform="rotate(180 150 150)" d="M170 170 L144 170 L152 162 L130 140 L140 130 L162 152 L170 144 Z"/></g></svg>';
+var RASS_FLECHE = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 150 100"><rect width="150" height="100" fill="#00843D"/><path fill="#fff" d="M10 38 H90 V12 L140 50 L90 88 V62 H10 Z"/></svg>';
+function _rassPng(svg, w, h) {
+  svg = svg || RASS_SVG; w = w || 800; h = h || 800;
+  return new Promise(function (ok, ko) {
+    var img = new Image();
+    img.onload = function () { var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+      c.toBlob(function (b) { b.arrayBuffer().then(function (x) { ok(new Uint8Array(x)); }); }, 'image/png'); };
+    img.onerror = ko; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+function rassWord(ecChoisie) {
+  var ec = ecChoisie || currentStaff.ecole, k = String(ec || '').toUpperCase().trim();
+  var O = (typeof ISL_NOMS_OFFICIELS !== 'undefined' && ISL_NOMS_OFFICIELS[k]) || {}, E = (typeof CT_ECOLES !== 'undefined' && CT_ECOLES[k]) || {};
+  var nomEc = O.nom || E.nom || k;
+  showToast('Préparation du fichier Word…', 'info');
+  _pssChargerDocx(function () {
+    Promise.all([_rassPng(), _rassPng(RASS_FLECHE, 600, 400), _rassPng(RASS_FLECHE.replace('<path ', '<path transform="translate(150 0) scale(-1 1)" '), 600, 400)]).then(function (imgs) {
+      var png = imgs[0];
+      var D = window.docx, B = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, SANS = { top: B, bottom: B, left: B, right: B };
+      var T = function (t, o) { o = o || {}; return new D.TextRun({ text: t, bold: !!o.b, size: o.s || 28, color: o.c || 'FFFFFF', font: 'Arial' }); };
+      var P = function (runs, o) { o = o || {}; return new D.Paragraph({ alignment: o.al || D.AlignmentType.CENTER, spacing: { before: o.av || 0, after: o.ap || 120 }, children: runs }); };
+      var cons = [['Gardez votre calme : ', 'sortez sans courir', ', par la sortie la plus proche.'], ['Les enseignants ', 'font sortir leurs élèves', ' et prennent la liste d\'appel.'],
+        ['', 'Rejoignez ce point', ' et restez-y ; ne revenez jamais en arrière.'], ['', 'Faites l\'appel', ' et signalez tout absent au responsable.'],
+        ['Attendez l\'autorisation de la ', 'Direction', ' avant de quitter le point.']];
+      var vert = new D.Table({ width: { size: 10772, type: D.WidthType.DXA }, columnWidths: [10772], borders: { top: B, bottom: B, left: B, right: B, insideHorizontal: B, insideVertical: B },
+        rows: [new D.TableRow({ children: [new D.TableCell({ width: { size: 10772, type: D.WidthType.DXA }, borders: SANS,
+          shading: { fill: '00843D', type: D.ShadingType.CLEAR, color: 'auto' }, margins: { top: 300, bottom: 300, left: 400, right: 400 },
+          children: [
+            new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.ImageRun({ type: 'png', data: png, transformation: { width: 300, height: 300 } })] }),
+            P([T('POINT DE', { b: 1, s: 96 })], { av: 200, ap: 0 }), P([T('RASSEMBLEMENT', { b: 1, s: 96 })], { ap: 160 }),
+            P([T('En cas d\'alerte, d\'incendie ou d\'évacuation', { b: 1, s: 32 })], { ap: 240 })
+          ].concat(cons.map(function (c, i) { return P([T((i + 1) + '. ' + c[0], { s: 28 }), T(c[1], { b: 1, s: 28, c: 'FFF59D' }), T(c[2], { s: 28 })], { al: D.AlignmentType.LEFT, ap: 80 }); }))
+        })] })] });
+      // 13/12/2026 — panneaux de direction (flèche vers la droite, puis vers la gauche), à poser près des sorties
+      var fleche = function (sens) {
+        var img = new D.TableCell({ width: { size: 3600, type: D.WidthType.DXA }, borders: SANS, verticalAlign: D.VerticalAlign.CENTER, shading: { fill: '00843D', type: D.ShadingType.CLEAR, color: 'auto' },
+          children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.ImageRun({ type: 'png', data: png, transformation: { width: 210, height: 210 } })] })] });
+        var fl = new D.TableCell({ width: { size: 2600, type: D.WidthType.DXA }, borders: SANS, verticalAlign: D.VerticalAlign.CENTER, shading: { fill: '00843D', type: D.ShadingType.CLEAR, color: 'auto' },
+          children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.ImageRun({ type: 'png', data: sens > 0 ? imgs[1] : imgs[2], transformation: { width: 150, height: 100 } })] })] });
+        var txt = new D.TableCell({ width: { size: 4572, type: D.WidthType.DXA }, borders: SANS, verticalAlign: D.VerticalAlign.CENTER, shading: { fill: '00843D', type: D.ShadingType.CLEAR, color: 'auto' },
+          children: [P([T('POINT DE', { b: 1, s: 64 })], { ap: 0 }), P([T('RASSEMBLEMENT', { b: 1, s: 64 })], { ap: 0 })] });
+        return new D.Table({ width: { size: 15704, type: D.WidthType.DXA }, columnWidths: sens > 0 ? [3600, 4572, 2600] : [2600, 4572, 3600],
+          borders: { top: B, bottom: B, left: B, right: B, insideHorizontal: B, insideVertical: B },
+          rows: [new D.TableRow({ height: { value: 6800, rule: D.HeightRule.ATLEAST }, children: sens > 0 ? [img, txt, fl] : [fl, txt, img] })] });
+      };
+      var paysage = { page: { size: { width: 11906, height: 16838, orientation: D.PageOrientation.LANDSCAPE }, margin: { top: 567, bottom: 567, left: 567, right: 567 } } };
+      var doc = new D.Document({ sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 567, bottom: 567, left: 567, right: 567 } } },
+        children: [
+          P([T('RÉSEAU CPP LES PRINCES D\'ABIDJAN', { s: 20, c: '000000' })], { ap: 0 }),
+          P([T(nomEc, { b: 1, s: 28, c: '000000' })], { ap: 0 }),
+          P([T((O.code ? 'Code MENA : ' + O.code + ' · ' : '') + 'Année scolaire 2026-2027', { s: 18, c: '000000' })], { ap: 160 }),
+          vert,
+          P([T('Responsable de l\'évacuation : …………………………………………   Tél. : ……………………', { s: 20, c: '000000' })], { av: 200, ap: 60 }),
+          P([T('Urgences : Pompiers 180 · SAMU 185 · Police 170', { b: 1, s: 20, c: '000000' })], { ap: 0 })
+        ] },
+        { properties: paysage, children: [P([T(nomEc + ' — direction du point de rassemblement', { s: 18, c: '000000' })], { ap: 120 }), fleche(1)] },
+        { properties: paysage, children: [P([T(nomEc + ' — direction du point de rassemblement', { s: 18, c: '000000' })], { ap: 120 }), fleche(-1)] }] });
+      return D.Packer.toBlob(doc).then(function (b) { _pssTelecharger(b, 'Point de rassemblement - ' + ec + '.docx'); showToast('Fichier Word téléchargé', 'success'); });
+    }).catch(function (e) { showToast('Erreur Word : ' + (e && e.message || e), 'error'); });
+  });
+}
 function affImprimerArt45(ecChoisie) {
   var ec = ecChoisie || (window._BS && window._BS.ecole) || window._bsEcoleSel || currentStaff.ecole, A = AFF_ART45;
   _affFenetre('Articles 4 et 5 du Code du travail — ' + ec,
