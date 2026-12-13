@@ -900,7 +900,20 @@ async function chargerPhotoDrive(matricule, imgElement, fallback) {
 // Tant que les bases restent ouvertes, si le serveur ne répond pas, l'ancienne recherche sert de secours.
 // ══════════════════════════════════════════════
 const PSS_SERVEUR_URL = 'https://script.google.com/macros/s/AKfycbx7nBhAMxM_zAMAHCPfPQPkktJ9avtOXm2igfzgOuw9PF1jW0Y7ElUApPoeHvw_F-pT/exec';
+// 13/12/2026 — PSS PARENTS : serveur léger réservé au portail Parents (démarrage ~0,8 s au lieu de ~7 s).
+// Connexion, recherche et lectures des parents y vont d'abord ; s'il ne répond pas, on repasse automatiquement par COLLEGE LES PRINCES.
+const PSS_PARENTS_URL = 'https://script.google.com/macros/s/AKfycbz-I-nFKoEFgo8zss7d6xxFEg7MrYt--w_mem6xMxJUGvLF4x35IkaSGDPSqt__JH0n/exec';
 function _pssServeur(type, params, delaiMs) {
+  if (PSS_PARENTS_URL && /^PARENT_(CONNEXION|RECHERCHE|LIRE)$/.test(type)) {
+    return _pssServeurUrl(PSS_PARENTS_URL, type, params, Math.min(delaiMs || 30000, 15000)).then(function (d) {
+      if (d) return d;
+      window._pssSecoursParents = (window._pssSecoursParents || 0) + 1;   // PSS PARENTS n'a pas répondu : ancien serveur
+      return _pssServeurUrl(PSS_SERVEUR_URL, type, params, delaiMs);
+    });
+  }
+  return _pssServeurUrl(PSS_SERVEUR_URL, type, params, delaiMs);
+}
+function _pssServeurUrl(urlServeur, type, params, delaiMs) {
   return new Promise(function (resolve) {
     var cb = 'pss_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
     var script = document.createElement('script');
@@ -918,7 +931,7 @@ function _pssServeur(type, params, delaiMs) {
     script.onerror = function () { fin(null, false); };
     var q = 'callback=' + cb + '&type=' + encodeURIComponent(type);
     Object.keys(params || {}).forEach(function (k) { q += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); });
-    script.src = PSS_SERVEUR_URL + '?' + q;
+    script.src = urlServeur + '?' + q;
     document.body.appendChild(script);
   });
 }
