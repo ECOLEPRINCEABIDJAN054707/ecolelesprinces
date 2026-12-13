@@ -388,6 +388,20 @@ table tr:nth-child(even){background:#F8FAFD}
     </div>
   </div>
 </div>
+<!-- 13/12/2026 — Affichages obligatoires (Inspection du travail) : espace Directeur de CPP LES PRINCES uniquement -->
+<div class="section" id="dirSecAffichages" style="display:none">
+  <div class="sec-head sec-violet" onclick="affRemplirEcoles();toggleSec(this)">
+    <h3>&#128204; Affichages obligatoires &mdash; Inspection du travail (toutes les &eacute;coles)</h3><span class="arr">&#9660;</span>
+  </div>
+  <div class="sec-body"><div style="padding:12px">
+    <p style="font-size:0.82em;color:#555;margin:0 0 10px">Choisissez l'&eacute;cole, puis imprimez les affiches avec son en-t&ecirc;te. &Agrave; afficher &agrave; un endroit visible par tout le personnel et &agrave; l'entr&eacute;e du bureau o&ugrave; se fait l'embauche.</p>
+    <label style="font-size:0.85em;font-weight:700">&Eacute;cole : <select id="affEcoleSel" style="padding:6px;border-radius:6px;min-width:220px"></select></label>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+      <button onclick="affImprimerHoraires(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#128338; Affiche des horaires de travail</button>
+      <button onclick="affImprimerArt45(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#9878;&#65039; Affiche articles 4 et 5 du Code du travail</button>
+    </div>
+  </div></div>
+</div>
 <div class="section" id="dirSecBulletinsSalaire" style="display:none">
   <div class="sec-head sec-or" onclick="chargerBulletinsSalaireDir(window._bsEcoleSel || currentStaff.ecole);toggleSec(this)">
     <h3>&#128220; Bulletins de salaire, contrats et professeurs &agrave; classer (toutes les &eacute;coles)</h3><span class="arr">&#9660;</span>
@@ -1699,6 +1713,20 @@ setInterval(function () {
   var sec = document.getElementById('comSecBulletinsSalaire'); if (!sec) return;
   var ec = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.ecole) ? String(currentStaff.ecole).toUpperCase().trim() : '';
   var voir = ec === 'CPP LES PRINCES';
+  if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
+}, 1000);
+// 13/12/2026 — section « Affichages obligatoires » : Directeur de CPP LES PRINCES uniquement
+function affRemplirEcoles() {
+  var z = document.getElementById('affEcoleSel'); if (!z || z.options.length) return;
+  Object.keys(SHEETS_IDS_2026_2027 || {}).sort(function (a, b) { return a.localeCompare(b, 'fr'); }).forEach(function (e) {
+    var o = document.createElement('option'); o.value = o.textContent = e; if (e === 'CPP LES PRINCES') o.selected = true; z.appendChild(o);
+  });
+}
+setInterval(function () {
+  var sec = document.getElementById('dirSecAffichages'), bs = document.getElementById('dirSecBulletinsSalaire'); if (!sec) return;
+  var ec = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.ecole) ? String(currentStaff.ecole).toUpperCase().trim() : '';
+  var voir = ec === 'CPP LES PRINCES' && currentStaff.profil === 'DIR';
+  if (voir && bs && sec.nextSibling !== bs) { bs.parentNode.insertBefore(sec, bs); }
   if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
 }, 1000);
 async function enregistrerProfAClasser(k) {
@@ -16807,6 +16835,91 @@ function _ctBlocEnseignement(d) {
   return '<p>Classes tenues : <b>' + _ctE(cls.join(', ')) + '</b>.' + (e.min ? ' Volume horaire hebdomadaire : <b>' + _ctHeures(e.min) + '</b> de cours' : '') +
     (jours.length ? ', les ' + jours.map(function (j) { return j.toLowerCase(); }).join(', ') : '') + ', selon l\'emploi du temps arrêté par la Direction, qui peut être modifié pour les nécessités du service.</p>';
 }
+// 13/12/2026 — mise en demeure : affiche des horaires (art. 21.1 Code du travail ; décret 2024-898 art. 6 et 7) et lettre à l'inspecteur
+var HORAIRE_RESEAU = { matin: '7 h 15 – 12 h 15', aprem: '14 h 00 – 17 h 00', pause: 'de 12 h 15 à 14 h 00' };
+function _affFenetre(titre, corps) {
+  var w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + titre + '</title><style>body{font-family:"Times New Roman",serif;font-size:13px;color:#000;max-width:720px;margin:0 auto;padding:10px 24px;line-height:1.45}' +
+    'h1{text-align:center;font-size:22px;border:2px solid #000;padding:8px;margin:6px 0 10px;letter-spacing:1px}h2{font-size:15px;margin:14px 0 4px;text-decoration:underline}' +
+    'table{width:100%;border-collapse:collapse;margin:6px 0}td,th{border:1px solid #000;padding:6px;text-align:center;font-size:14px}th{background:#eee}ul{margin:4px 0 4px 18px;padding:0}p{margin:4px 0;text-align:justify}' +
+    '.sig{margin-top:26px;text-align:right}.ref{font-size:11px}@media print{@page{size:A4 portrait;margin:0}body{padding:12mm 14mm}}</style></head><body>' + corps + '</body></html>');
+  w.document.close(); setTimeout(function () { w.print(); }, 500);
+}
+// 13/12/2026 — en-tête de chaque école sur les affiches : logo du réseau, nom officiel (et code MENA quand il est connu)
+function _affEntete(ec) {
+  var k = String(ec || '').toUpperCase().trim(), E = (typeof CT_ECOLES !== 'undefined' && CT_ECOLES[k]) || {};
+  var O = (typeof ISL_NOMS_OFFICIELS !== 'undefined' && ISL_NOMS_OFFICIELS[k]) || {};
+  var nom = O.nom || E.nom || k, code = O.code ? 'Code MENA : ' + O.code : '';
+  var logo = (typeof IMPBUL_LOGO !== 'undefined') ? '<img src="' + IMPBUL_LOGO + '" style="height:70px">' : '';
+  return '<table style="border:none;margin:0 0 6px"><tr>' +
+    '<td style="border:none;width:80px;text-align:left">' + logo + '</td>' +
+    '<td style="border:none;text-align:center"><div style="font-size:12px;letter-spacing:1px">RÉSEAU CPP LES PRINCES D\'ABIDJAN</div>' +
+    '<div style="font-size:16px;font-weight:bold">' + nom + '</div>' +
+    (code || E.adresse || E.tel ? '<div style="font-size:11px">' + [code, E.adresse, E.tel ? 'Tél. ' + E.tel : ''].filter(Boolean).join(' · ') + '</div>' : '') +
+    '<div style="font-size:11px">N° CNPS employeur : ' + ((typeof BS_CNPS_PRINCE !== 'undefined') ? BS_CNPS_PRINCE.no : '') + ' · Année scolaire 2026-2027</div></td>' +
+    '<td style="border:none;width:80px"></td></tr></table><hr style="border:0;border-top:2px solid #000;margin:0 0 8px">';
+}
+function _affNomEcole(ec) { var E = (typeof CT_ECOLES !== 'undefined' && CT_ECOLES[String(ec || '').toUpperCase().trim()]) || {}; return E.nom || ec || ''; }
+function affImprimerHoraires(ecChoisie) {
+  var ec = ecChoisie || (window._BS && window._BS.ecole) || window._bsEcoleSel || currentStaff.ecole, H = HORAIRE_RESEAU;
+  var jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'].map(function (j) { return '<tr><td>' + j + '</td><td>' + H.matin + '</td><td>' + H.aprem + '</td><td>8 h</td></tr>'; }).join('');
+  _affFenetre('Horaires de travail — ' + ec,
+    _affEntete(ec) +
+    '<h1>HORAIRES DE TRAVAIL DU PERSONNEL</h1>' +
+    '<p style="text-align:center">La durée du travail du personnel est de <b>40 heures par semaine</b>, soit <b>8 heures par jour</b>, du lundi au vendredi.</p>' +
+    '<h2>Horaire collectif de travail</h2><table><tr><th>Jours</th><th>Matin</th><th>Après-midi</th><th>Durée</th></tr>' + jours +
+    '<tr><td>Samedi et dimanche</td><td colspan="3">Repos hebdomadaire</td></tr><tr><th colspan="3">Total</th><th>40 h</th></tr></table>' +
+    '<p>Pause de la mi-journée : ' + H.pause + '.</p>' +
+    '<h2>Personnel concerné</h2><ul>' +
+    '<li><b>Personnel administratif</b> (direction, direction des études, secrétariat, comptabilité, caisse) : horaire collectif ci-dessus.</li>' +
+    '<li><b>Éducateurs, surveillants et personnel d\'entretien</b> : horaire collectif ci-dessus.</li>' +
+    '<li><b>Enseignants permanents</b> : heures de cours selon l\'emploi du temps arrêté par la Direction, dans la limite de 8 heures par jour et de 40 heures par semaine, activités pédagogiques comprises.</li>' +
+    '<li><b>Enseignants vacataires (temps partiel)</b> : heures de cours fixées par leur contrat et par l\'emploi du temps.</li></ul>' +
+    '<p>Toute heure de travail demandée au-delà de 8 heures par jour ou de 40 heures par semaine est une heure supplémentaire, rémunérée selon la réglementation.</p>' +
+    '<p class="ref"><b>Références :</b> Code du travail (loi n° 2015-532 du 20 juillet 2015), articles 21.1 et 21.2 · Décret n° 2024-898 du 16 octobre 2024 relatif à la durée du travail, articles 6 et 7 · Décret n° 2026-201 du 15 avril 2026 relatif au travail à temps partiel. Horaire inscrit au règlement intérieur.</p>' +
+    '<div class="sig">Fait à Abidjan, le ' + new Date().toLocaleDateString('fr-FR') + '<br><br><b>Madame BOTI</b><br>Directrice<br><br>(cachet et signature)</div>');
+}
+// 13/12/2026 — article 7 du Code du travail : les articles 4 et 5 sont affichés sur les lieux de travail et d'embauche.
+// ⚠️ Contenu fidèle mais RÉSUMÉ : remplacer AFF_ART45 par le texte exact du Journal officiel dès qu'il est disponible.
+var AFF_ART45 = {   // 13/12/2026 — texte exact (Code du travail, loi n° 2015-532 du 20 juillet 2015)
+  exact: true,
+  art4: 'Sous réserve des dispositions expresses du présent Code ou de tout autre texte de nature législative ou réglementaire protégeant les femmes et les enfants, ainsi que des dispositions relatives à la condition des étrangers, aucun employeur ne peut prendre en considération le sexe, l\'âge, l\'ascendance nationale, la race, la religion, l\'opinion politique et religieuse, l\'origine sociale, l\'appartenance ou la non-appartenance à un syndicat et l\'activité syndicale, la séropositivité au VIH ou le Sida avérés ou présumés, le handicap des travailleurs pour arrêter ses décisions en ce qui concerne, notamment, l\'embauchage, la conduite et la répartition du travail, la formation professionnelle, l\'avancement, la promotion, la rémunération, l\'octroi d\'avantages sociaux, la discipline ou la rupture du contrat de travail.',
+  art5: 'Aucun salarié, aucune personne en formation ou en stage ne peut être sanctionné ni licencié pour avoir refusé de subir les agissements de harcèlement moral ou sexuel d\'un employeur, de son représentant ou de toute personne qui, abusant de l\'autorité que lui confèrent ses fonctions, a donné des ordres, proféré des menaces, imposé des contraintes ou exercé des pressions de toutes natures sur ce salarié.</p><p>' +
+    'Aucun salarié, aucune personne en formation ou en stage ne peut être sanctionné ni licencié pour avoir témoigné des agissements définis à l\'alinéa précédent ou pour les avoir relatés.</p><p>' +
+    'Nul ne peut prendre en considération le fait que la personne intéressée a refusé de subir les agissements de harcèlement ou qu\'une personne témoin les a relatés, pour décider, notamment en matière d\'embauche, de rémunération, de formation, d\'affectation, de qualification, de classification, de promotion professionnelle, de mutation, de résiliation, de renouvellement de contrat de travail ou de sanctions disciplinaires.</p><p>' +
+    'Constituent un harcèlement sexuel les comportements abusifs, les menaces, les attaques, les paroles, les intimidations, les écrits, les attitudes, les agissements répétés à l\'encontre d\'un salarié, ayant une connotation sexuelle, dont le but est d\'obtenir des faveurs de nature sexuelle à son profit ou au profit d\'un tiers.</p><p>' +
+    'Constituent un harcèlement moral les comportements abusifs, les menaces, les attaques, les paroles, les intimidations, les écrits, les attitudes, les agissements répétés à l\'encontre d\'un salarié, ayant pour objet ou pour effet la dégradation de ses conditions de travail et qui comme tels sont susceptibles de porter atteinte à ses droits et à sa dignité, d\'altérer sa santé physique ou mentale ou de compromettre son avenir professionnel.</p><p>' +
+    'Le harcèlement se prouve par tous moyens.'
+};
+function affImprimerArt45(ecChoisie) {
+  var ec = ecChoisie || (window._BS && window._BS.ecole) || window._bsEcoleSel || currentStaff.ecole, A = AFF_ART45;
+  _affFenetre('Articles 4 et 5 du Code du travail — ' + ec,
+    _affEntete(ec) +
+    '<h1>CODE DU TRAVAIL — ARTICLES 4 ET 5</h1><div style="text-align:center;margin-bottom:8px">Loi n° 2015-532 du 20 juillet 2015 portant Code du travail</div>' +
+    '<h2>Article 4</h2><p>' + A.art4 + '</p>' +
+    '<h2>Article 5</h2><p>' + A.art5 + '</p>' +
+    '<p class="ref" style="margin-top:14px">Affichage prévu par l\'article 7 du Code du travail' + (A.exact ? ' : « Les dispositions prévues aux articles 4 et 5 sont affichées sur les lieux de travail ainsi que dans les locaux ou à la porte des locaux où se fait l\'embauche. »' : ' — texte présenté sous forme résumée.') + '</p>' +
+    '<p class="ref">Toute victime ou tout témoin peut s\'adresser à la Direction de l\'établissement ou à l\'Inspection du Travail et des Lois sociales.</p>' +
+    '<div class="sig">La Direction<br><b>Madame BOTI</b>, Directrice</div>');
+}
+function lettreInspecteurHoraires() {
+  var H = HORAIRE_RESEAU, ecoles = Object.keys(SHEETS_IDS_2026_2027 || {}).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+  _affFenetre('Lettre à l\'Inspecteur du travail — horaires',
+    '<p><b>Réseau CPP Les Princes d\'Abidjan</b><br>N° CNPS employeur : ' + (typeof BS_CNPS_PRINCE !== 'undefined' ? BS_CNPS_PRINCE.no : '……') + '</p>' +
+    '<p style="text-align:right">Abidjan, le ' + new Date().toLocaleDateString('fr-FR') + '</p>' +
+    '<p style="margin-left:50%">À Monsieur l\'Inspecteur du Travail et des Lois sociales<br>…………………………………………</p>' +
+    '<p style="margin-top:14px"><b>Objet :</b> communication de la durée et de l\'horaire de travail — suite à la mise en demeure du 07/12/2026</p>' +
+    '<p style="margin-top:12px">Monsieur l\'Inspecteur,</p>' +
+    '<p>En application de l\'article 21.1 du Code du travail et de l\'article 7 du décret n° 2024-898 du 16 octobre 2024 relatif à la durée du travail, nous avons l\'honneur de vous communiquer la durée et l\'horaire de travail applicables dans nos établissements à compter du ……………………</p>' +
+    '<p><b>Durée hebdomadaire :</b> 40 heures, réparties sur cinq jours ouvrables à raison de 8 heures par jour (article 6 du décret n° 2024-898).</p>' +
+    '<p><b>Horaire collectif :</b> du lundi au vendredi, de ' + H.matin.replace('–', 'à') + ' et de ' + H.aprem.replace('–', 'à') + '. Repos hebdomadaire le samedi et le dimanche.</p>' +
+    '<p><b>Enseignants permanents :</b> heures de cours selon l\'emploi du temps, dans la limite de 8 heures par jour et de 40 heures par semaine. <b>Enseignants vacataires :</b> travail à temps partiel, durée et répartition fixées par contrat, conformément au décret n° 2026-201 du 15 avril 2026.</p>' +
+    '<p>Cet horaire est inscrit au règlement intérieur et affiché dans chaque établissement, à un endroit accessible à tous les travailleurs. Établissements concernés : ' + ecoles.join(', ') + '.</p>' +
+    '<p>Nous vous prions également de bien vouloir nous indiquer la grille de classification et les salaires minima catégoriels applicables à notre secteur, afin d\'achever la mise en conformité demandée.</p>' +
+    '<p>Veuillez agréer, Monsieur l\'Inspecteur, l\'expression de notre haute considération.</p>' +
+    '<div class="sig"><b>Serge MANET</b><br>Fondateur</div>' +
+    '<p style="margin-top:20px"><b>Pièce jointe :</b> affiche des horaires de travail</p>');
+}
 function ctImprimer(genre, idx) {   // genre : 'CDI' (permanents) ou 'CDD' (vacataires) ; idx : un seul salarié (facultatif)
   var B = window._BS; if (!B) { alert('Chargez d\'abord la liste.'); return; }
   var L = genre === 'CDD' ? (B.vac || []) : B.lignes.filter(function (l) { return l.net; });
@@ -16926,7 +17039,10 @@ async function _chargerBulletinsSalaire(ecole, bodyId) {
       + opts.map(function (m) { return '<option' + (m === window._bsMois ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>'
       + '<button onclick="_bsImprimerTous()" style="padding:8px 14px;background:#1a3a6b;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🖨 Imprimer tous les bulletins (' + lignes.filter(function (l) { return l.net; }).length + ' par mois)</button>'
       + '<button onclick="ctImprimer(\'CDI\')" style="padding:8px 14px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📄 Contrats CDI des permanents (' + lignes.filter(function (l) { return l.net; }).length + ')</button>'
-      + '<button onclick="ctImprimer(\'CDD\')" style="padding:8px 14px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📄 Contrats CDD des vacataires (' + (window._BSvac || []).length + ')</button></div>'
+      + '<button onclick="ctImprimer(\'CDD\')" style="padding:8px 14px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📄 Contrats CDD des vacataires (' + (window._BSvac || []).length + ')</button>'
+      + '<button onclick="affImprimerHoraires()" style="padding:8px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🕒 Affiche des horaires</button>'
+      + '<button onclick="affImprimerArt45()" style="padding:8px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">⚖️ Affiche articles 4 et 5</button>'
+      + '</div>'
       + '<div style="font-size:0.75em;color:var(--gris);margin:-4px 0 8px">Les montants imprimés sont ceux de PERSONNEL_SALAIRES aujourd\'hui. Si un salaire a changé, vérifiez-le pour les mois passés avant d\'imprimer.</div>'
       + (alertes.length ? '<div style="background:#FFF3E0;border-left:4px solid #E65100;padding:8px 10px;border-radius:6px;margin-bottom:10px;font-size:0.82em"><b>⚠️ À régler avant de remettre les bulletins (inspection du travail) :</b><br>' + alertes.map(function (a) { return '• ' + String(a).replace(/</g, '&lt;'); }).join('<br>') + '</div>' : '');
 
