@@ -400,6 +400,7 @@ table tr:nth-child(even){background:#F8FAFD}
       <button onclick="affImprimerHoraires(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#128338; Affiche des horaires de travail</button>
       <button onclick="affImprimerArt45(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#9878;&#65039; Affiche articles 4 et 5 du Code du travail</button>
       <button onclick="rassWord(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#00843D;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#128221; Points de rassemblement + fl&egrave;ches (Word)</button>
+      <button onclick="registresSecuriteWord(document.getElementById('affEcoleSel').value)" style="padding:9px 14px;background:#B71C1C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">&#9888;&#65039; Registres de s&eacute;curit&eacute; (Word)</button>
     </div>
   </div></div>
 </div>
@@ -16687,7 +16688,7 @@ function _ctDonnees(B, l) {
   var n = function (x) { var v = parseFloat(String(x == null ? '' : x).replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
   var dEmb = function (x) { if (typeof x === 'number' && x > 0) { var d = new Date(Date.UTC(1899, 11, 30) + x * 86400000); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear(); } return String(x || '').trim(); };
   var g = function (re) { var i = c(re); return i >= 0 ? r[i] : ''; };
-  return { ecole: B.ecole, nom: l.nom, prenoms: String(g(/^PRENOMS/) || '').trim(), poste: l.poste || '', categorie: g(/^CATEGORIE/), nationalite: g(/^NATIONALITE/) || 'Ivoirienne',
+  return { ecole: B.ecole, nom: l.nom, prenoms: String(g(/^PRENOMS/) || '').trim(), poste: l.poste || '', categorie: g(/^CATEGORIE/), nationalite: g(/^NATIONALITE/) || 'Ivoirienne', sexe: ({ F: 'Féminin', M: 'Masculin' })[String(g(/^SEXE/) || '').trim().toUpperCase()] || '',
            cnps: String(g(/^N° CNPS/) || '').trim(), embauche: dEmb(g(/^DATE EMBAUCHE/)), anc: n(g(/^ANCIENNETE/)), base: n(g(/^SALAIRE DE BASE/)), pAnc: n(g(/^PRIME ANCIENNETE/)),
            transport: n(g(/^INDEMNITE TRANSPORT/)), brut: n(g(/^SALAIRE BRUT/)), net: l.net };
 }
@@ -16708,7 +16709,7 @@ function _ctEntete(d, titre, sous) {
     '<p><b>Et</b></p><table class="id">' +
     '<tr><td>Nom :</td><td><b>' + _ctE(d.nom) + '</b></td></tr>' +
     '<tr><td>Prénoms :</td><td><b>' + _ctE(d.prenoms) + '</b></td></tr>' +
-    '<tr><td>Sexe :</td><td>' + _ctLigne(120) + '</td></tr>' +
+    '<tr><td>Sexe :</td><td>' + (d.sexe ? '<b>' + d.sexe + '</b>' : _ctLigne(120)) + '</td></tr>' +
     '<tr><td>Date et lieu de naissance :</td><td>' + _ctLigne(300) + '</td></tr>' +
     '<tr><td>Filiation :</td><td>fils / fille de ' + _ctLigne(130) + ' et de ' + _ctLigne(130) + '</td></tr>' +
     '<tr><td>Nationalité :</td><td>' + _ctE(d.nationalite) + '</td></tr>' +
@@ -16925,6 +16926,49 @@ function _rassPng(svg, w, h) {
     img.onerror = ko; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
+// 13/12/2026 — mise en demeure : REGISTRES DE SÉCURITÉ en Word (modifiables), en-tête de l'école
+//   1) Registre des dangers graves et imminents (Code du travail, art. 41.4 et 41.5)
+//   2) Registre des accidents du travail et maladies professionnelles (art. 92.4 : déclaration sous 48 h à la CNPS, à l'inspecteur, et à l'OPJ selon le cas)
+function registresSecuriteWord(ecChoisie) {
+  var ec = ecChoisie || currentStaff.ecole, I = _ctEcoleInfo(ec);
+  showToast('Préparation des registres…', 'info');
+  _pssChargerDocx(function () {
+    var D = window.docx, L = 16838, H = 11906, M = 567, LARG = L - 2 * M;
+    var T = function (t, o) { o = o || {}; return new D.TextRun({ text: t, bold: !!o.b, size: o.s || 20, font: 'Arial', color: o.c || '000000', italics: !!o.i }); };
+    var P = function (runs, o) { o = o || {}; return new D.Paragraph({ alignment: o.al || D.AlignmentType.LEFT, spacing: { before: o.av || 0, after: o.ap == null ? 80 : o.ap }, children: runs }); };
+    var ent = function () { return [
+      P([T('RÉSEAU CPP LES PRINCES D\'ABIDJAN', { s: 16 })], { al: D.AlignmentType.CENTER, ap: 0 }),
+      P([T(I.nom, { b: 1, s: 24 })], { al: D.AlignmentType.CENTER, ap: 0 }),
+      P([T(I.adresse + (I.code ? ' · Code MENA ' + I.code : '') + ' · N° CNPS employeur ' + BS_CNPS_PRINCE.no, { s: 16 })], { al: D.AlignmentType.CENTER, ap: 160 })]; };
+    var bord = { style: D.BorderStyle.SINGLE, size: 4, color: '000000' }, BB = { top: bord, bottom: bord, left: bord, right: bord };
+    var tableau = function (cols, nb, haut) {
+      var tot = cols.reduce(function (a, c) { return a + c[1]; }, 0), w = cols.map(function (c) { return Math.round(c[1] / tot * LARG); });
+      var cell = function (txt, i, tete) { return new D.TableCell({ width: { size: w[i], type: D.WidthType.DXA }, borders: BB, verticalAlign: D.VerticalAlign.CENTER,
+        shading: tete ? { fill: 'E7E6E6', type: D.ShadingType.CLEAR, color: 'auto' } : undefined, margins: { top: 40, bottom: 40, left: 60, right: 60 },
+        children: [P([T(txt, { b: tete, s: tete ? 16 : 18 })], { al: D.AlignmentType.CENTER, ap: 0 })] }); };
+      var rows = [new D.TableRow({ tableHeader: true, children: cols.map(function (c, i) { return cell(c[0], i, true); }) })];
+      for (var k = 0; k < nb; k++) rows.push(new D.TableRow({ height: { value: haut, rule: D.HeightRule.ATLEAST }, children: cols.map(function (c, i) { return cell(i === 0 ? String(k + 1) : '', i, false); }) }));
+      return new D.Table({ width: { size: LARG, type: D.WidthType.DXA }, columnWidths: w, rows: rows });
+    };
+    var page = { page: { size: { width: H, height: L, orientation: D.PageOrientation.LANDSCAPE }, margin: { top: M, bottom: M, left: M, right: M } } };
+    var titre = function (t, ref) { return [P([T(t, { b: 1, s: 30 })], { al: D.AlignmentType.CENTER, ap: 40 }), P([T(ref, { i: 1, s: 18 })], { al: D.AlignmentType.CENTER, ap: 120 })]; };
+    var ouverture = function (nom) { return P([T('Registre ouvert le …………………… · coté et paraphé par la Direction · ' + nom + ' tenu sur place, à la disposition de l\'Inspecteur du Travail et des Lois sociales.', { s: 16 })], { ap: 120 }); };
+    var dgi = [['N°', 3], ['Date et heure', 7], ['Lieu / poste de travail', 10], ['Description du danger grave et imminent', 22], ['Salarié(s) ayant signalé ou exercé son droit de retrait', 14],
+      ['Mesures prises immédiatement', 15], ['Enquête employeur et comité (date, conclusions)', 15], ['Date de fin du danger', 7], ['Signatures (employeur / comité)', 9]];
+    var at = [['N°', 3], ['Date et heure', 7], ['Nom et prénoms de la victime (matricule)', 13], ['Emploi', 8], ['Lieu', 8], ['Circonstances', 17], ['Nature des lésions / maladie', 11],
+      ['Témoins', 9], ['Arrêt de travail (du… au…)', 8], ['Déclaré à la CNPS le', 7], ['Déclaré à l\'inspecteur le', 7], ['Observations', 9]];
+    var doc = new D.Document({ sections: [
+      { properties: page, children: ent().concat(titre('REGISTRE DES DANGERS GRAVES ET IMMINENTS', 'Code du travail, articles 41.4 et 41.5 — tout danger grave et imminent y est mentionné ; l\'employeur procède à une enquête avec le Comité de santé et sécurité au travail.'),
+        [ouverture('Registre'), tableau(dgi, 8, 900),
+         P([T('Rappel : aucun salarié ne peut être sanctionné ni subir de retenue sur salaire pour s\'être retiré d\'une situation de travail dont il avait un motif raisonnable de penser qu\'elle présentait un danger grave et imminent (art. 41.4). En cas de désaccord sur la réalité du danger, l\'Inspecteur du Travail est saisi (art. 41.5).', { s: 16, i: 1 })], { av: 120 })]) },
+      { properties: page, children: ent().concat(titre('REGISTRE DES ACCIDENTS DU TRAVAIL ET MALADIES PROFESSIONNELLES', 'Code du travail, article 92.4 — déclaration dans les 48 heures à la CNPS, à l\'Inspecteur du Travail et des Lois sociales et, selon les cas, à l\'officier de police judiciaire.'),
+        [ouverture('Registre'), tableau(at, 8, 900),
+         P([T('En cas d\'accident : 1) porter secours et appeler les urgences (Pompiers 180, SAMU 185) ; 2) inscrire l\'accident sur ce registre le jour même ; 3) déclarer dans les 48 heures à la CNPS et à l\'Inspecteur du Travail ; 4) conserver une copie des déclarations.', { s: 16, i: 1 })], { av: 120 })]) }
+    ] });
+    D.Packer.toBlob(doc).then(function (b) { _pssTelecharger(b, 'Registres de securite - ' + ec + '.docx'); showToast('Registres téléchargés', 'success'); })
+      .catch(function (e) { showToast('Erreur Word : ' + (e && e.message || e), 'error'); });
+  });
+}
 function rassWord(ecChoisie) {
   var ec = ecChoisie || currentStaff.ecole, k = String(ec || '').toUpperCase().trim();
   var O = (typeof ISL_NOMS_OFFICIELS !== 'undefined' && ISL_NOMS_OFFICIELS[k]) || {}, E = (typeof CT_ECOLES !== 'undefined' && CT_ECOLES[k]) || {};
@@ -17066,6 +17110,68 @@ function registreEmployeur() {
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Registre d\'employeur — ' + E(B.ecole) + '</title>' + css + '</head><body>' + html + '</body></html>');
   w.document.close(); setTimeout(function () { w.print(); }, 600);
 }
+// 13/12/2026 — ÉLECTION DES DÉLÉGUÉS DU PERSONNEL (décret n° 2024-901 du 16 octobre 2024) : avis d'élection, liste électorale, procès-verbal
+// Nombre de sièges (art. 3) calculé sur l'effectif de PERSONNEL_SALAIRES (hors stagiaires et hors personnel). Signé Madame BOTI.
+function _elecSieges(n) {
+  if (n <= 10) return 0; if (n <= 25) return 1; if (n <= 50) return 2; if (n <= 100) return 3; if (n <= 250) return 5; if (n <= 500) return 7; if (n <= 1000) return 9;
+  return 9 + Math.ceil((n - 1000) / 500);
+}
+function electionDelegues() {
+  var B = window._BS; if (!B) { alert('Chargez d\'abord la liste (choisissez l\'école).'); return; }
+  var h = B.hd, c = function (re) { return h.findIndex(function (x) { return re.test(x); }); }, E = _ctE, info = _ctEcoleInfo(B.ecole);
+  var iPre = c(/^PRENOMS/), iCat = c(/CATEGORIE/), iEmb = c(/^DATE EMBAUCHE/), iPoste = c(/^POSTE$|^POSTE |^FONCTION/), iSexe = c(/^SEXE/);
+  var dt = function (x) { if (typeof x === 'number' && x > 0) return new Date(Date.UTC(1899, 11, 30) + x * 86400000); var m = String(x || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null; };
+  var fmt = function (d) { return d ? ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear() : ''; };
+  var auj = new Date(), mois = function (d) { return d ? (auj.getFullYear() - d.getUTCFullYear()) * 12 + auj.getMonth() - d.getUTCMonth() : -1; };
+  var L = (B.lignes || []).concat(B.vac || []).filter(function (l) { var cat = String(iCat >= 0 ? l.row[iCat] : '').toUpperCase(); return !/STAGIAIRE|HORS/.test(cat) && !/^(MEDECIN|SOCIETE)/i.test(String(l.nom)); })
+    .sort(function (a, b) { return String(a.nom).localeCompare(String(b.nom), 'fr'); });
+  var n = L.length, sieges = _elecSieges(n);
+  var css = '<style>body{font-family:"Times New Roman",serif;font-size:12.5px;color:#000;line-height:1.4}.page{page-break-after:always;padding:4px 18px}.ent{text-align:center;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:8px}' +
+    'h1{text-align:center;font-size:17px;margin:8px 0 2px}h2{font-size:13px;margin:10px 0 3px;text-decoration:underline}.sous{text-align:center;font-size:11px;margin-bottom:8px}p{margin:4px 0;text-align:justify}ul{margin:2px 0 2px 18px;padding:0}' +
+    'table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #000;padding:3px 4px;font-size:11px}th{background:#eee}.sig{margin-top:22px;text-align:right}.l{display:inline-block;min-width:140px;border-bottom:1px dotted #000}' +
+    '@media print{@page{size:A4 portrait;margin:12mm}}</style>';
+  var ent = '<div class="ent"><div style="font-size:11px">RÉSEAU CPP LES PRINCES D\'ABIDJAN</div><b style="font-size:15px">' + E(info.nom) + '</b><div style="font-size:11px">' + E(info.adresse) + (info.code ? ' · Code MENA ' + info.code : '') + ' · N° CNPS employeur ' + BS_CNPS_PRINCE.no + '</div></div>';
+  var L_ = function (w) { return '<span class="l" style="min-width:' + (w || 140) + 'px">&nbsp;</span>'; };
+  // 1) Avis d'élection (note de service)
+  var p1 = '<div class="page">' + ent + '<div style="text-align:right">Abidjan, le ' + auj.toLocaleDateString('fr-FR') + '</div>' +
+    '<h1>NOTE DE SERVICE — AVIS D\'ÉLECTION DES DÉLÉGUÉS DU PERSONNEL</h1><div class="sous">Décret n° 2024-901 du 16 octobre 2024 relatif aux délégués du personnel et aux délégués syndicaux</div>' +
+    (sieges ? '<p>Il est porté à la connaissance de l\'ensemble du personnel que l\'élection des délégués du personnel de l\'établissement aura lieu :</p>' +
+      '<ul><li><b>Date :</b> ' + L_() + ' &nbsp; <b>Heures :</b> de ' + L_(60) + ' à ' + L_(60) + '</li><li><b>Lieu :</b> ' + L_(260) + ' (dans l\'établissement — art. 8)</li></ul>' +
+      '<h2>Nombre de sièges</h2><p>Effectif habituel de l\'établissement : <b>' + n + ' travailleurs</b>. Conformément à l\'article 3, il est à élire <b>' + sieges + ' délégué(s) titulaire(s)</b> et <b>' + sieges + ' délégué(s) suppléant(s)</b>, élus séparément.</p>' +
+      '<h2>Qui peut voter (électeurs — art. 16)</h2><p>Les travailleurs des deux sexes, âgés de 18 ans révolus, ayant travaillé au moins <b>six mois</b> dans l\'entreprise et jouissant de leurs droits civiques.</p>' +
+      '<h2>Qui peut être candidat (éligibles — art. 17 et 18)</h2><p>Les électeurs âgés de 18 ans révolus, de nationalité ivoirienne, sachant s\'exprimer en français, ayant travaillé sans interruption au moins <b>douze mois</b> dans l\'entreprise. Chacun ne se présente que dans la catégorie où il est électeur.</p>' +
+      '<h2>Déroulement</h2><ul><li>Premier tour : listes présentées par les organisations syndicales (nom, prénoms, âge, ancienneté, syndicat de chaque candidat — art. 5). À défaut de syndicat ou de liste, la carence est constatée et des candidatures libres sont recevables (art. 6).</li>' +
+      '<li>Dépôt des listes de candidats auprès de la Direction au plus tard le ' + L_(110) + ' ; listes affichées au moins <b>3 jours</b> avant le scrutin (art. 9).</li>' +
+      '<li>Vote à bulletin secret sous enveloppe ; titulaires et suppléants votés séparément ; panachage interdit (art. 10 et 11).</li>' +
+      '<li>Second tour dans les <b>15 jours</b> si moins de la moitié des inscrits ont voté valablement (art. 12).</li>' +
+      '<li>Le bureau de vote est présidé par le chef d\'établissement, assisté d\'un représentant non candidat de chaque liste ; procès-verbal établi dans les <b>2 jours</b> et adressé à l\'Inspecteur du Travail (art. 15).</li></ul>' +
+      '<p>Les délégués sont élus pour <b>deux ans</b> (art. 7). La liste électorale est affichée avec la présente note.</p>'
+    : '<p>L\'effectif habituel de l\'établissement est de <b>' + n + ' travailleur(s)</b>. L\'élection de délégués du personnel n\'est obligatoire qu\'au-delà de <b>dix travailleurs</b> (décret n° 2024-901, art. 2). Aucune élection n\'est donc requise à ce jour ; elle sera organisée dès que l\'effectif dépassera dix travailleurs.</p>') +
+    '<p style="margin-top:10px;font-size:11px"><i>Note affichée au moins 15 jours avant le scrutin (art. 8). Ampliation : Inspection du Travail et des Lois sociales.</i></p>' +
+    '<div class="sig">La Directrice<br><br><br><b>Madame BOTI</b></div></div>';
+  if (!sieges) { var w0 = window.open('', '_blank'); if (!w0) return; w0.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Délégués du personnel</title>' + css + '</head><body>' + p1 + '</body></html>'); w0.document.close(); setTimeout(function () { w0.print(); }, 500); return; }
+  // 2) Liste électorale
+  var lignes = L.map(function (l, i) { var d = iEmb >= 0 ? dt(l.row[iEmb]) : null, m = mois(d);
+    return '<tr><td style="text-align:center">' + (i + 1) + '</td><td><b>' + E(l.nom) + '</b> ' + E(iPre >= 0 ? l.row[iPre] : '') + '</td><td>' + E(iPoste >= 0 ? l.row[iPoste] : l.poste) + '</td><td style="text-align:center">' + E(iCat >= 0 ? l.row[iCat] : '') + '</td>' +
+      '<td style="text-align:center">' + fmt(d) + '</td><td style="text-align:center">' + (m < 0 ? 'à vérifier' : (m >= 6 ? 'Oui' : 'Non')) + '</td><td style="text-align:center">' + (m < 0 ? 'à vérifier' : (m >= 12 ? 'Oui' : 'Non')) + '</td><td></td></tr>'; }).join('');
+  var p2 = '<div class="page">' + ent + '<h1>LISTE ÉLECTORALE — DÉLÉGUÉS DU PERSONNEL</h1><div class="sous">' + n + ' travailleurs · ' + sieges + ' titulaire(s) et ' + sieges + ' suppléant(s) à élire</div>' +
+    '<table><tr><th>N°</th><th>Nom et prénoms</th><th>Emploi</th><th>Cat.</th><th>Date d\'embauche</th><th>Électeur (≥ 6 mois)</th><th>Éligible (≥ 12 mois)</th><th>Émargement (vote)</th></tr>' + lignes + '</table>' +
+    '<p style="font-size:10.5px;margin-top:6px">« À vérifier » : date d\'embauche manquante dans PERSONNEL_SALAIRES. L\'âge (18 ans), la nationalité ivoirienne (éligibilité) et les droits civiques sont vérifiés par le bureau de vote.</p></div>';
+  // 3) Procès-verbal
+  var rangs = ''; for (var k = 0; k < sieges; k++) rangs += '<tr><td style="text-align:center">' + (k + 1) + '</td><td style="height:22px"></td><td></td><td></td><td></td></tr>';
+  var bloc = function (t) { return '<h2>' + t + '</h2><p>Inscrits : ' + L_(60) + ' · Votants : ' + L_(60) + ' · Bulletins nuls ou blancs : ' + L_(60) + ' · Suffrages exprimés : ' + L_(60) + ' · Quotient électoral : ' + L_(60) + '</p>' +
+    '<table><tr><th>N°</th><th>Nom et prénoms de l\'élu(e)</th><th>Liste / syndicat</th><th>Voix obtenues</th><th>Signature</th></tr>' + rangs + '</table>'; };
+  var p3 = '<div class="page">' + ent + '<h1>PROCÈS-VERBAL D\'ÉLECTION DES DÉLÉGUÉS DU PERSONNEL</h1><div class="sous">Décret n° 2024-901 du 16 octobre 2024, art. 13 à 15 · ' + (B.ecole) + '</div>' +
+    '<p>L\'an deux mille ' + L_(80) + ', le ' + L_(110) + ', de ' + L_(50) + ' à ' + L_(50) + ', s\'est déroulé à ' + L_(200) + ' le ' + L_(60) + ' tour de l\'élection des délégués du personnel (' + sieges + ' titulaire(s), ' + sieges + ' suppléant(s)).</p>' +
+    '<p><b>Bureau de vote :</b> Président (chef d\'établissement) : ' + L_(200) + ' · Assesseurs (un par liste, non candidats) : ' + L_(260) + '</p>' +
+    bloc('Collège des TITULAIRES') + bloc('Collège des SUPPLÉANTS') +
+    '<h2>Observations / incidents</h2><p>' + L_(620) + '<br>' + L_(620) + '</p>' +
+    '<p style="font-size:11px">Procès-verbal établi dans les deux jours francs suivant le scrutin, adressé à l\'Inspecteur du Travail et des Lois sociales et à chaque syndicat ayant participé ; un exemplaire est archivé dans l\'établissement (art. 15).</p>' +
+    '<table style="margin-top:12px"><tr><th>Le Président du bureau</th><th>Les assesseurs</th><th>Pour l\'employeur</th></tr><tr><td style="height:60px"></td><td></td><td style="text-align:center;vertical-align:bottom">Madame BOTI, Directrice</td></tr></table></div>';
+  var w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Élection des délégués du personnel — ' + E(B.ecole) + '</title>' + css + '</head><body>' + p1 + p2 + p3 + '</body></html>');
+  w.document.close(); setTimeout(function () { w.print(); }, 600);
+}
 function ctImprimer(genre, idx) {   // genre : 'CDI' (permanents) ou 'CDD' (vacataires) ; idx : un seul salarié (facultatif)
   var B = window._BS; if (!B) { alert('Chargez d\'abord la liste.'); return; }
   var L = genre === 'CDD' ? (B.vac || []) : B.lignes.filter(function (l) { return l.net; });
@@ -17191,6 +17297,8 @@ async function _chargerBulletinsSalaire(ecole, bodyId) {
       + '<button onclick="affImprimerHoraires()" style="padding:8px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🕒 Affiche des horaires</button>'
       + '<button onclick="affImprimerArt45()" style="padding:8px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">⚖️ Affiche articles 4 et 5</button>'
       + '<button onclick="registreEmployeur()" style="padding:8px 14px;background:#5D4037;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📒 Registre d\'employeur (liste du personnel + registre de paie)</button>'
+      + '<button onclick="electionDelegues()" style="padding:8px 14px;background:#283593;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🗳️ Élection des délégués du personnel</button>'
+      + '<button onclick="registresSecuriteWord((window._BS && window._BS.ecole) || window._bsEcoleSel)" style="padding:8px 14px;background:#B71C1C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">⚠️ Registres de sécurité (Word)</button>'
       + '<button onclick="rassWord((window._BS && window._BS.ecole) || window._bsEcoleSel)" style="padding:8px 14px;background:#00843D;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📝 Points de rassemblement + flèches (Word)</button>'
       + '</div>'
       + '<div style="font-size:0.75em;color:var(--gris);margin:-4px 0 8px">Les montants imprimés sont ceux de PERSONNEL_SALAIRES aujourd\'hui. Si un salaire a changé, vérifiez-le pour les mois passés avant d\'imprimer.</div>'
