@@ -26800,80 +26800,11 @@ function ppImprimer() {
 }
 </script>
 <script>
-// ═══ 13/12/2026 — DIPLÔMES D'HONNEUR EN WORD (.docx) : un diplôme A4 paysage par page, modifiable ═══
+// ═══ 13/12/2026 — outils Word (.docx) ═══
 function _pssB64(dataUri) {
   var b = String(dataUri || '').split(',')[1] || '';
   if (typeof atob === 'function') { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   return Buffer.from(b, 'base64');
-}
-function _pssDiplomesDocx(X, L, o) {
-  // X = bibliothèque docx ; L = [{nom, matricule, classe, mg, rang, eff, pp, M:{titre, sous, c1, c2}}] ; o = {E, logo, embleme, auj}
-  var W = 16838, H = 11906, MG = 700, CW = W - 2 * (o.fond ? 1150 : MG);
-  var sans = { top: { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-    left: { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' } };
-  var trait = function (c, sz) { var b = { style: X.BorderStyle.SINGLE, size: sz || 12, color: c }; return { top: b, bottom: b, left: b, right: b }; };
-  var hx = function (c) { return String(c || '#000000').replace('#', '').toUpperCase(); };
-  var f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
-  var T = function (t, p) { p = p || {}; return new X.TextRun(Object.assign({ text: String(t == null ? '' : t), font: 'Georgia', size: 24 }, p)); };
-  var P = function (runs, p) { return new X.Paragraph(Object.assign({ alignment: X.AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: runs }, p || {})); };
-  var cell = function (kids, w, p) { return new X.TableCell(Object.assign({ width: { size: w, type: X.WidthType.DXA }, borders: sans, verticalAlign: X.VerticalAlign.CENTER, children: kids }, p || {})); };
-  var tab = function (cols, cells, p) { var tw = cols.reduce(function (a, b) { return a + b; }, 0);
-    return new X.Table(Object.assign({ width: { size: tw, type: X.WidthType.DXA }, columnWidths: cols, layout: X.TableLayoutType.FIXED, alignment: X.AlignmentType.CENTER,
-      borders: { top: sans.top, bottom: sans.bottom, left: sans.left, right: sans.right, insideHorizontal: sans.top, insideVertical: sans.top }, rows: [new X.TableRow({ children: cells })] }, p || {})); };
-  var img = function (u, w, h) { return u ? new X.ImageRun({ type: 'jpg', data: u, transformation: { width: w, height: h } }) : T(''); };
-  var E = o.E || {};
-  var rangLib = function (r) { return r === 1 ? [T('1', { bold: true }), T('er', { superScript: true, bold: true })] : [T(String(r), { bold: true }), T('e', { superScript: true, bold: true })]; };
-
-  var page = function (x) {
-    var M = x.M, c1 = hx(M.c1), c2 = hx(M.c2), n = String(x.nom || '');
-    var tNom = n.length > 30 ? 40 : n.length > 22 ? 46 : 52;
-    var cs = { color: '333333', font: 'Arial', size: 15 };
-    // En-tête : logo | ministère + école | emblème + république
-    var entete = tab([3200, CW - 6400, 3200], [
-      cell([P([img(o.logo, 36, 72)])], 3200),
-      cell([P([T('MINISTÈRE DE L\'ÉDUCATION NATIONALE, DE L\'ALPHABÉTISATION', cs)]), P([T('ET DE L\'ENSEIGNEMENT TECHNIQUE', cs)]),
-        P([T(E.ecoleLib || '', { font: 'Georgia', bold: true, size: 30, color: c1 })], { spacing: { before: 60 } })], CW - 6400),
-      cell([P([img(o.embleme, 46, 46)]), P([T('RÉPUBLIQUE DE CÔTE D\'IVOIRE', cs)]), P([T('Union – Discipline – Travail', Object.assign({ italics: true }, cs))])], 3200)]);
-    // Bloc central : photo | texte
-    var photo = new X.Table({ width: { size: 2400, type: X.WidthType.DXA }, columnWidths: [2400], layout: X.TableLayoutType.FIXED,
-      rows: [new X.TableRow({ height: { value: 3000, rule: X.HeightRule.EXACT }, children: [new X.TableCell({ width: { size: 2400, type: X.WidthType.DXA }, borders: trait(c2, 24), verticalAlign: X.VerticalAlign.CENTER,
-        children: [x.photo ? P([new X.ImageRun({ type: 'jpg', data: x.photo, transformation: { width: 150, height: 190 } })]) : P([T('PHOTO', { font: 'Arial', size: 18, color: '999999' })])] })] })] });
-    var res = function (lib, val, w) { return new X.TableCell({ width: { size: w, type: X.WidthType.DXA }, borders: trait(c2, 10), margins: { top: 40, bottom: 40, left: 80, right: 80 },
-      children: [P([T(lib, { font: 'Arial', size: 17, color: '555555' })]), P(Array.isArray(val) ? val : [T(val, { bold: true, size: 24, color: c1 })])] }); };
-    var rangRuns = x.rang ? rangLib(x.rang).concat(x.eff ? [T(' sur ' + x.eff, { bold: true })] : []) : [T('—', { bold: true })];
-    var resultats = new X.Table({ width: { size: 9600, type: X.WidthType.DXA }, columnWidths: [2600, 2400, 4600], layout: X.TableLayoutType.FIXED, alignment: X.AlignmentType.CENTER,
-      borders: { insideVertical: { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' } },
-      rows: [new X.TableRow({ children: [res('Moyenne générale', f2(x.mg) + ' / 20', 2600), res('Rang', rangRuns, 2400), res('Distinction', M.sous, 4600)] })] });
-    var txW = CW - 2900 - 300;
-    var texte = [
-      P([T('La Direction de l\'établissement décerne le présent diplôme à', { size: 26, italics: true })]),
-      P([T(n, { font: 'Georgia', bold: true, size: tNom, color: '1A1A1A' })], { spacing: { before: 100, after: 60 },
-        border: { bottom: { style: X.BorderStyle.SINGLE, size: 8, color: c2, space: 2 } }, indent: { left: 1200, right: 1200 } }),
-      P([T('élève en classe de ', { size: 26 }), T(x.classe, { size: 26, bold: true }), T(', en reconnaissance de son travail, de sa rigueur', { size: 26 })], { spacing: { before: 80 } }),
-      P([T('et de son excellence au ', { size: 26 }), T('premier trimestre', { size: 26, bold: true }), T(' de l\'année scolaire ', { size: 26 }), T('2026-2027', { size: 26, bold: true }), T('.', { size: 26 })], { spacing: { after: 160 } }),
-      resultats];
-    var centre = tab([2900, txW], [cell([photo], 2900), cell(texte, txW)]);
-    // Signatures
-    var sg = { font: 'Arial', size: 19, color: '333333' };
-    var signatures = tab([5000, CW - 10000, 5000], [
-      cell([P([T('Le Professeur Principal', sg)]), P([T('')], { spacing: { before: 700 }, border: { bottom: { style: X.BorderStyle.DOTTED, size: 6, color: '777777', space: 1 } }, indent: { left: 600, right: 600 } }), P([T(x.pp || '', sg)])], 5000),
-      cell([P([T('Fait à Abidjan, le ' + o.auj, { italics: true, size: 24 })]), P([T('Matricule : ' + (x.matricule || ''), { font: 'Arial', size: 15, color: '888888' })])], CW - 10000, { verticalAlign: X.VerticalAlign.BOTTOM }),
-      cell([P([T(E.signTitre || 'LE DIRECTEUR DES ÉTUDES', sg)]), P([T('')], { spacing: { before: 700 }, border: { bottom: { style: X.BorderStyle.DOTTED, size: 6, color: '777777', space: 1 } }, indent: { left: 600, right: 600 } }), P([T(E.signNom || '', sg)])], 5000)]);
-    return {
-      properties: { page: { size: { width: 11906, height: 16838, orientation: X.PageOrientation.LANDSCAPE }, margin: { top: o.fond ? 1050 : MG, bottom: o.fond ? 700 : 500, left: o.fond ? 1150 : MG, right: o.fond ? 1150 : MG },
-        borders: o.fond ? undefined : { pageBorders: { display: X.PageBorderDisplay.ALL_PAGES, offsetFrom: X.PageBorderOffsetFrom.PAGE, zOrder: X.PageBorderZOrder.BACK },
-          pageBorderTop: { style: X.BorderStyle.THICK_THIN_LARGE_GAP, size: 36, color: c1, space: 18 }, pageBorderBottom: { style: X.BorderStyle.THIN_THICK_LARGE_GAP, size: 36, color: c1, space: 18 },
-          pageBorderLeft: { style: X.BorderStyle.THICK_THIN_LARGE_GAP, size: 36, color: c1, space: 18 }, pageBorderRight: { style: X.BorderStyle.THIN_THICK_LARGE_GAP, size: 36, color: c1, space: 18 } } } },
-      children: [entete,
-        P([].concat(o.fond ? [_pssFondRun(X, o.fond('#' + c1, '#' + c2))] : []).concat([T('Diplôme d\'Honneur', { font: 'Monotype Corsiva', size: 104, color: c1 })]), { spacing: { before: 120, after: 40 } }),
-        P([T('✦  ' + M.titre + '  ✦', { font: 'Georgia', bold: true, size: 30, color: 'FFFFFF', characterSpacing: 60 })], { shading: { type: X.ShadingType.CLEAR, color: 'auto', fill: c1 }, indent: { left: 3600, right: 3600 }, spacing: { after: 240 } }),
-        centre,
-        P([T('')], { spacing: { before: 500 } }),
-        signatures]
-    };
-  };
-  return new X.Document({ creator: 'Princes Smart School', title: 'Diplômes d\'honneur — 1er trimestre 2026-2027',
-    styles: { default: { document: { run: { font: 'Georgia' } } } }, sections: L.map(page) });
 }
 function _pssChargerDocx(cb) {
   if (window.docx) return cb();
@@ -26893,165 +26824,194 @@ function _pssPhoto(m, ms) {   // photo de l'élève si le serveur l'autorise, si
       return r.arrayBuffer().then(function (b) { return new Uint8Array(b); }); })
     .catch(function () { clearTimeout(t); return null; });
 }
+// ═══ 13/12/2026 — WORD « FIDÈLE AU PDF » : même dessin que la version PDF (fond = rendu exact du PDF),
+//     textes variables (nom, classe, moyenne, rang, signataires, date) posés par-dessus et MODIFIABLES dans Word ═══
+var PSS_POLICES = [   // mêmes polices que le PDF (Google Fonts), en TTF
+  { fam: 'Cinzel', w: 600, st: 'normal', u: 'cinzel@0.4.2/600SemiBold/Cinzel_600SemiBold.ttf' },
+  { fam: 'Cinzel', w: 700, st: 'normal', u: 'cinzel@0.4.2/700Bold/Cinzel_700Bold.ttf', word: 1 },
+  { fam: 'Cinzel', w: 800, st: 'normal', u: 'cinzel@0.4.2/800ExtraBold/Cinzel_800ExtraBold.ttf' },
+  { fam: 'Cinzel', w: 900, st: 'normal', u: 'cinzel@0.4.2/900Black/Cinzel_900Black.ttf' },
+  { fam: 'Great Vibes', w: 400, st: 'normal', u: 'great-vibes@0.4.1/400Regular/GreatVibes_400Regular.ttf' },
+  { fam: 'Playfair Display', w: 700, st: 'normal', u: 'playfair-display@0.4.2/700Bold/PlayfairDisplay_700Bold.ttf', word: 1 },
+  { fam: 'Playfair Display', w: 900, st: 'normal', u: 'playfair-display@0.4.2/900Black/PlayfairDisplay_900Black.ttf' },
+  { fam: 'Cormorant Garamond', w: 500, st: 'normal', u: 'cormorant-garamond@0.4.1/500Medium/CormorantGaramond_500Medium.ttf' },
+  { fam: 'Cormorant Garamond Word', w: 400, st: 'normal', u: 'cormorant-garamond@0.4.1/400Regular/CormorantGaramond_400Regular.ttf', word: 'Cormorant Garamond' },
+  { fam: 'Cormorant Garamond', w: 700, st: 'normal', u: 'cormorant-garamond@0.4.1/700Bold/CormorantGaramond_700Bold.ttf' },
+  { fam: 'Cormorant Garamond', w: 500, st: 'italic', u: 'cormorant-garamond@0.4.1/500Medium_Italic/CormorantGaramond_500Medium_Italic.ttf' }];
+var _pssPolCache = null;
+function _pssPolices() {
+  if (_pssPolCache) return _pssPolCache;
+  var b64 = function (buf) { var u = new Uint8Array(buf), s = '', k = 0x8000; for (var i = 0; i < u.length; i += k) s += String.fromCharCode.apply(null, u.subarray(i, i + k)); return btoa(s); };
+  _pssPolCache = Promise.all(PSS_POLICES.map(function (p) {
+    return fetch('https://cdn.jsdelivr.net/npm/@expo-google-fonts/' + p.u).then(function (r) { if (!r.ok) throw new Error('police ' + p.fam); return r.arrayBuffer(); })
+      .then(function (buf) { return { p: p, buf: buf, css: '@font-face{font-family:"' + p.fam + '";font-weight:' + p.w + ';font-style:' + p.st + ';src:url(data:font/ttf;base64,' + b64(buf) + ') format("truetype")}' }; });
+  })).then(function (L) {
+    return { css: L.map(function (x) { return x.css; }).join(''),
+      word: L.filter(function (x) { return x.p.word; }).map(function (x) { return { name: typeof x.p.word === 'string' ? x.p.word : x.p.fam, data: new Uint8Array(x.buf) }; }) };
+  }).catch(function (e) { _pssPolCache = null; throw e; });
+  return _pssPolCache;
+}
+function _pssCapturer(fn) {   // exécute la fonction PDF existante et récupère son HTML au lieu d'ouvrir une fenêtre
+  var html = '', ow = window.open;
+  window.open = function () { return { document: { write: function (h) { html += h; }, close: function () {} }, focus: function () {} }; };
+  try { fn(); } finally { window.open = ow; }
+  return html;
+}
+function _pssRgbHex(c) { var m = String(c).match(/\d+/g); return m ? m.slice(0, 3).map(function (v) { return ('0' + (+v).toString(16)).slice(-2); }).join('').toUpperCase() : '000000'; }
+function _pssEnvelopper(doc, nodes, tag) {   // regroupe des nœuds dans un élément marqué « variable »
+  nodes = nodes.filter(function (n) { return n.nodeType === 1 || String(n.textContent).trim(); });
+  if (!nodes.length) return null;
+  var w = doc.createElement(tag === 'div' ? 'pss-b' : 'pss-i'); w.className = 'pssv'; w.style.display = tag === 'div' ? 'block' : 'inline'; nodes[0].parentNode.insertBefore(w, nodes[0]); nodes.forEach(function (n) { w.appendChild(n); }); return w;
+}
+function _pssMarquer(doc, pg) {   // repère les textes variables dans une page (diplôme .dp ou prix .pg)
+  var V = [];
+  var nm = pg.querySelector('.nm'); if (nm) { nm.classList.add('pssv'); V.push(nm); }
+  var tx = pg.querySelector('.tx');
+  if (tx && nm) { var apres = [], n = nm.nextSibling;
+    while (n && !(n.nodeType === 1 && /\b(rs|mo)\b/.test(n.className))) { apres.push(n); n = n.nextSibling; }
+    var ph = _pssEnvelopper(doc, apres, 'div'); if (ph) V.push(ph); }
+  pg.querySelectorAll('.rs b').forEach(function (b) { b.classList.add('pssv'); V.push(b); });
+  var mo = pg.querySelector('.mo');
+  if (mo) { var tn = [].filter.call(mo.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); }); var s = _pssEnvelopper(doc, tn, 'span'); if (s) V.push(s); }
+  pg.querySelectorAll('.sg > div').forEach(function (d) { var ln = d.querySelector('.ln'); if (!ln) return; var a = [], n = ln.nextSibling; while (n) { a.push(n); n = n.nextSibling; }
+    var w = _pssEnvelopper(doc, a, 'div'); if (w) V.push(w); });
+  pg.querySelectorAll('.dt').forEach(function (d) { var w = _pssEnvelopper(doc, [].filter.call(d.childNodes, function (n) { return n.nodeType === 3; }), 'div'); if (w) V.push(w); });
+  pg.querySelectorAll('.mt').forEach(function (m) { m.classList.add('pssv'); V.push(m); });
+  return V;
+}
+function _pssRuns(el, h) {   // texte d'un élément → morceaux (gras, italique, exposant, retour à la ligne)
+  var out = [];
+  (function walk(n, st) {
+    if (n.nodeType === 3) { var t = n.textContent.replace(/\s+/g, ' '); if (t) out.push({ t: t, b: st.b, i: st.i, sup: st.sup, c: st.c }); return; }
+    if (n.nodeType !== 1) return;
+    var tg = n.tagName.toUpperCase(); if (tg === 'BR') { out.push({ br: 1 }); return; }
+    var cs = n.ownerDocument.defaultView.getComputedStyle(n);
+    var s2 = { b: +cs.fontWeight >= 600, i: cs.fontStyle === 'italic', sup: st.sup || tg === 'SUP', c: _pssRgbHex(cs.color) };
+    [].forEach.call(n.childNodes, function (c) { walk(c, s2); });
+  })(el, { b: false, i: false, sup: false, c: null });
+  if (out.length && out[0].t) out[0].t = out[0].t.replace(/^\s+/, '');
+  if (out.length && out[out.length - 1].t) out[out.length - 1].t = out[out.length - 1].t.replace(/\s+$/, '');
+  return out;
+}
+function _pssPagesFideles(html, garder, cb) {
+  // html = page PDF existante ; garder(page) = true pour les pages à exporter ; cb(err, pages)
+  _pssPolices().then(function (P) {
+    var ifr = document.createElement('iframe');
+    ifr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';
+    document.body.appendChild(ifr);
+    var d = ifr.contentDocument;
+    html = html.replace(/<link[^>]+fonts\.googleapis[^>]+>/g, '');
+    var ajout = '<style>' + P.css + 'body{margin:0!important;background:#fff!important}.bar{display:none!important}.dp,.pg{margin:0!important}</style>';
+    d.open(); d.write(html.replace('</head>', ajout + '</head>')); d.close();
+    var css = [].map.call(d.querySelectorAll('style'), function (s) { return s.textContent; }).join('\n') + '\n.pssv,.pssv *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}';
+    var pages = [].filter.call(d.querySelectorAll('.dp, .pg'), function (pg) { return garder(pg); });
+    if (!pages.length) { ifr.remove(); return cb(new Error('aucune page')); }
+    var res = [], i = 0;
+    var suivant = function () {
+      if (i >= pages.length) { ifr.remove(); return cb(null, res); }
+      if (typeof showToast === 'function' && i % 5 === 0) showToast('⏳ Mise en page Word… ' + i + ' / ' + pages.length, 'info');
+      var pg = pages[i++];
+      [].forEach.call(d.querySelectorAll('.dp, .pg'), function (p) { p.style.display = p === pg ? '' : 'none'; });
+      d.fonts.ready.then(function () {
+        var R = pg.getBoundingClientRect(), W = Math.round(R.width), H = Math.round(R.height);
+        var V = _pssMarquer(d, pg), win = d.defaultView;
+        var zones = V.map(function (el) {
+          var r = el.getBoundingClientRect(), cs = win.getComputedStyle(el), fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
+          return { x: r.left - R.left, y: r.top - R.top, w: r.width, h: r.height, fam: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), fs: fs, lh: isNaN(lh) ? fs * 1.2 : lh,
+            gras: +cs.fontWeight >= 600, ital: cs.fontStyle === 'italic', coul: _pssRgbHex(cs.color), al: cs.textAlign, runs: _pssRuns(el) };
+        }).filter(function (z) { return z.w > 0 && z.runs.length; });
+        var phEl = pg.querySelector('.ph'), phR = phEl ? phEl.getBoundingClientRect() : null, im = phEl ? phEl.querySelector('img') : null;
+        var photo = phR ? { x: phR.left - R.left, y: phR.top - R.top, w: phR.width, h: phR.height, mat: im ? decodeURIComponent((im.getAttribute('src') || '').split('/').pop()) : '' } : null;
+        var clone = pg.cloneNode(true); clone.querySelectorAll('.ph img').forEach(function (x) { x.remove(); });
+        clone.style.display = ''; clone.style.margin = '0';
+        var xhtml = new XMLSerializer().serializeToString(clone);
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W * 2 + '" height="' + H * 2 + '" viewBox="0 0 ' + W + ' ' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">'
+          + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + H + 'px"><style>' + css.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</style>' + xhtml + '</div></foreignObject></svg>';
+        var img = new Image();
+        img.onload = function () {
+          var cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2;
+          var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+          g.drawImage(img, 0, 0, cv.width, cv.height);
+          setTimeout(function () { g.drawImage(img, 0, 0, cv.width, cv.height);   // 2e passage : polices bien chargées
+            res.push({ W: W, H: H, fond: _pssB64(cv.toDataURL('image/jpeg', 0.86)), zones: zones, photo: photo });
+            V.forEach(function (el) { el.classList.remove('pssv'); });
+            suivant(); }, 60);
+        };
+        img.onerror = function () { ifr.remove(); cb(new Error('rendu du dessin impossible')); };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      });
+    };
+    suivant();
+  }).catch(function (e) { cb(e); });
+}
+function _pssDocxFidele(X, pages, polices, titre) {
+  if (typeof window.Buffer === 'undefined') window.Buffer = { concat: function (L) {   // utilisé par docx pour intégrer les polices
+    var n = 0; L.forEach(function (a) { n += a.length; }); var u = new Uint8Array(n), k = 0; L.forEach(function (a) { u.set(a, k); k += a.length; }); return u; } };
+  var EMB = { 'Cinzel': 1, 'Playfair Display': 1, 'Cormorant Garamond': 1 };
+  var TW = 15;   // 1 px écran = 15 twips
+  var sections = pages.map(function (p) {
+    var fond = new X.ImageRun({ type: 'jpg', data: p.fond, transformation: { width: p.W, height: p.H },
+      floating: { horizontalPosition: { relative: X.HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: X.VerticalPositionRelativeFrom.PAGE, offset: 0 },
+        behindDocument: true, allowOverlap: true, lockAnchor: true, wrap: { type: X.TextWrappingType.NONE } } });
+    var kids = [new X.Paragraph({ spacing: { before: 0, after: 0, line: 20, lineRule: X.LineRuleType.EXACT }, children: [fond].concat(p.photoData ? [new X.ImageRun({ type: 'jpg', data: p.photoData,
+      transformation: { width: Math.round(p.photo.w), height: Math.round(p.photo.h) },
+      floating: { horizontalPosition: { relative: X.HorizontalPositionRelativeFrom.PAGE, offset: Math.round(p.photo.x * 9525) }, verticalPosition: { relative: X.VerticalPositionRelativeFrom.PAGE, offset: Math.round(p.photo.y * 9525) },
+        allowOverlap: true, lockAnchor: true, wrap: { type: X.TextWrappingType.NONE } } })] : []) })];
+    p.zones.forEach(function (z) {
+      var fam = EMB[z.fam] ? z.fam : (/arial|helvetica|sans/i.test(z.fam) ? 'Arial' : 'Georgia');
+      var grasData = fam === 'Playfair Display' || fam === 'Cinzel';   // police intégrée déjà grasse
+      var runs = z.runs.map(function (r) {
+        if (r.br) return new X.TextRun({ break: 1 });
+        return new X.TextRun({ text: r.t, font: fam, size: Math.max(8, Math.round(z.fs * (r.sup ? 1 : 1.5))), bold: grasData ? false : r.b, italics: r.i, superScript: r.sup, color: r.c || z.coul });
+      });
+      var marge = 30;
+      kids.push(new X.Paragraph({
+        alignment: z.al === 'center' ? X.AlignmentType.CENTER : z.al === 'right' ? X.AlignmentType.RIGHT : X.AlignmentType.LEFT,
+        spacing: { before: 0, after: 0, line: Math.round(z.lh * TW), lineRule: X.LineRuleType.EXACT },
+        frame: { type: 'absolute', position: { x: Math.round(z.x * TW) - marge, y: Math.round(z.y * TW) }, width: Math.round(z.w * TW) + 2 * marge, height: Math.round(z.h * TW),
+          anchor: { horizontal: X.FrameAnchorType.PAGE, vertical: X.FrameAnchorType.PAGE }, rule: X.HeightRule.ATLEAST, wrap: X.FrameWrap.NONE, anchorLock: true },
+        children: runs }));
+    });
+    return { properties: { page: { size: { width: 11906, height: 16838, orientation: X.PageOrientation.LANDSCAPE }, margin: { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 } } }, children: kids };
+  });
+  return new X.Document({ creator: 'Princes Smart School', title: titre, fonts: polices.word, sections: sections });
+}
+function _pssWordFidele(fnPdf, garder, nomFichier, titre) {
+  showToast('⏳ Préparation du fichier Word…', 'info');
+  var html = _pssCapturer(fnPdf);
+  if (!html) return;   // la fonction PDF a déjà affiché le message (aucun élève, etc.)
+  _pssChargerDocx(function () {
+    _pssPagesFideles(html, garder, function (err, pages) {
+      if (err) { showToast('Erreur Word : ' + err.message, 'error'); return; }
+      var m0 = pages[0].photo && pages[0].photo.mat;
+      _pssPhoto(m0).then(function (p0) {
+        return (p0 ? Promise.all(pages.map(function (p) { return p.photo && p.photo.mat ? _pssPhoto(p.photo.mat, 8000) : null; })) : Promise.resolve([]))
+          .then(function (ph) { pages.forEach(function (p, k) { p.photoData = ph[k] || null; }); return _pssPolices(); })
+          .then(function (P) { return window.docx.Packer.toBlob(_pssDocxFidele(window.docx, pages, P, titre)); })
+          .then(function (blob) { _pssTelecharger(blob, nomFichier + '.docx'); showToast('✅ Fichier Word téléchargé (' + pages.length + ' page(s))', 'succes'); });
+      }).catch(function (e) { showToast('Erreur Word : ' + e.message, 'error'); });
+    });
+  });
+}
 function tb1DiplomesWord() {
   if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
-  var D = TB1.data, eff = {}, pp = {};
-  D.classes.forEach(function (c) { eff[c.classe] = c.classes; pp[c.classe] = c.pp || ''; });
-  var L = D.eleves.filter(function (x) { return _tb1Elig(x) && _tb1Mention(x.mg); })
-    .sort(function (a, b) { return MX_NIV.indexOf(_mxNiv(a.classe)) - MX_NIV.indexOf(_mxNiv(b.classe)) || a.classe.localeCompare(b.classe, 'fr', { numeric: true }) || b.mg - a.mg; });
-  if (!L.length) { showToast('Aucun élève ne remplit les critères du tableau d\'honneur', 'error'); return; }
-  var classes = []; L.forEach(function (x) { if (classes.indexOf(x.classe) < 0) classes.push(x.classe); });
-  var choix = prompt(L.length + ' diplôme(s) dans ' + classes.length + ' classe(s).\n\nTapez le nom d\'UNE classe (ex. ' + classes[0] + ')\nou laissez vide pour TOUTES les classes :', '');
+  var D = TB1.data, classes = [];
+  D.eleves.forEach(function (x) { if (_tb1Elig(x) && _tb1Mention(x.mg) && classes.indexOf(x.classe) < 0) classes.push(x.classe); });
+  if (!classes.length) { showToast('Aucun élève ne remplit les critères du tableau d\'honneur', 'error'); return; }
+  var choix = prompt('Diplômes dans ' + classes.length + ' classe(s).\n\nTapez le nom d\'UNE classe (ex. ' + classes[0] + ')\nou laissez vide pour TOUTES les classes :', '');
   if (choix === null) return;
   choix = String(choix).trim().toUpperCase();
-  if (choix) { L = L.filter(function (x) { return String(x.classe).toUpperCase() === choix; }); if (!L.length) { showToast('Classe introuvable : ' + choix, 'error'); return; } }
-  showToast('⏳ Préparation du fichier Word (' + L.length + ' diplôme(s))…', 'info');
-  _pssChargerDocx(function () {
-    var X = window.docx, m0 = String(L[0].e.matricule || '').trim().toUpperCase().replace(/\s+/g, '');
-    _pssPhoto(m0).then(function (p0) {
-      var photos = p0 ? Promise.all(L.map(function (x) { return _pssPhoto(String(x.e.matricule || '').trim().toUpperCase().replace(/\s+/g, ''), 8000); })) : Promise.resolve(L.map(function () { return null; }));
-      return photos.then(function (ph) {
-        var items = L.map(function (x, i) { var M = _tb1Mention(x.mg);
-          return { nom: x.e.nom, matricule: String(x.e.matricule || '').trim().toUpperCase().replace(/\s+/g, ''), classe: x.classe, mg: x.mg, rang: x.rang, eff: eff[x.classe], pp: pp[x.classe] || '', photo: ph[i], M: M }; });
-        var E = (typeof _cbEntete === 'function') ? _cbEntete(TB1.ecole, '') : { ecoleLib: TB1.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
-        var doc = _pssDiplomesDocx(X, items, { E: E, auj: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
-          fond: _pssFondCache(), logo: typeof CB_LOGO !== 'undefined' ? _pssB64(CB_LOGO) : null, embleme: typeof CB_EMBLEME !== 'undefined' ? _pssB64(CB_EMBLEME) : null });
-        return X.Packer.toBlob(doc).then(function (blob) {
-          _pssTelecharger(blob, 'DIPLOMES_HONNEUR_T1_' + String(TB1.ecole).replace(/\s+/g, '_') + (choix ? '_' + choix.replace(/\s+/g, '_') : '') + '.docx');
-          showToast('✅ Fichier Word téléchargé' + (p0 ? '' : ' (photos à insérer dans Word)'), 'succes');
-        });
-      });
-    }).catch(function (e) { showToast('Erreur Word : ' + e.message, 'error'); });
-  });
-}
-// ═══ 13/12/2026 — PRIX D'EXCELLENCE EN WORD (.docx) : 3 meilleurs, un prix A4 paysage par page ═══
-function _pssPrixDocx(X, L, o) {
-  // L = [{nom, matricule, classe, mg, rang, eff, photo, E:{ecoleLib, signTitre, signNom}}] ; o = {logo, embleme, auj}
-  var W = 16838, MG = 700, CW = W - 2 * (o.fond ? 1150 : MG), NAVY = '1F3864', OR = 'B8860B';
-  var N = { style: X.BorderStyle.NONE, size: 0, color: 'FFFFFF' }, sans = { top: N, bottom: N, left: N, right: N };
-  var trait = function (c, sz) { var b = { style: X.BorderStyle.SINGLE, size: sz || 12, color: c }; return { top: b, bottom: b, left: b, right: b }; };
-  var f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); };
-  var T = function (t, p) { return new X.TextRun(Object.assign({ text: String(t == null ? '' : t), font: 'Georgia', size: 24 }, p || {})); };
-  var P = function (runs, p) { return new X.Paragraph(Object.assign({ alignment: X.AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: runs }, p || {})); };
-  var cell = function (kids, w, p) { return new X.TableCell(Object.assign({ width: { size: w, type: X.WidthType.DXA }, borders: sans, verticalAlign: X.VerticalAlign.CENTER, children: kids }, p || {})); };
-  var tab = function (cols, cells) { var tw = cols.reduce(function (a, b) { return a + b; }, 0);
-    return new X.Table({ width: { size: tw, type: X.WidthType.DXA }, columnWidths: cols, layout: X.TableLayoutType.FIXED, alignment: X.AlignmentType.CENTER,
-      borders: { top: N, bottom: N, left: N, right: N, insideHorizontal: N, insideVertical: N }, rows: [new X.TableRow({ children: cells })] }); };
-  var img = function (u, w, h) { return u ? new X.ImageRun({ type: 'jpg', data: u, transformation: { width: w, height: h } }) : T(''); };
-  var R = function (r) { return r === 1 ? { t: 'MAJOR DE L\'ÉTABLISSEMENT', s: 'la meilleure moyenne générale de l\'établissement', n: '1', e: 'er', m: 'C9A227', f: 'FFF3C4' }
-    : r === 2 ? { t: '2e MEILLEURE MOYENNE DE L\'ÉTABLISSEMENT', s: 'la 2e meilleure moyenne générale de l\'établissement', n: '2', e: 'e', m: '78909C', f: 'ECEFF1' }
-    : { t: '3e MEILLEURE MOYENNE DE L\'ÉTABLISSEMENT', s: 'la 3e meilleure moyenne générale de l\'établissement', n: '3', e: 'e', m: '8D5524', f: 'F6DEC4' }; };
-  var ligne = function () { return P([T('')], { spacing: { before: 700 }, border: { bottom: { style: X.BorderStyle.DOTTED, size: 6, color: '777777', space: 1 } }, indent: { left: 600, right: 600 } }); };
-  var page = function (x) {
-    var M = R(x.rang), E = x.E || {}, n = String(x.nom || ''), tNom = n.length > 30 ? 36 : n.length > 22 ? 44 : 52;
-    var cs = { color: '333333', font: 'Arial', size: 15 };
-    var entete = tab([3200, CW - 6400, 3200], [
-      cell([P([img(o.logo, 36, 72)])], 3200),
-      cell([P([T('MINISTÈRE DE L\'ÉDUCATION NATIONALE, DE L\'ALPHABÉTISATION', cs)]), P([T('ET DE L\'ENSEIGNEMENT TECHNIQUE', cs)]),
-        P([T(E.ecoleLib || '', { bold: true, size: 30, color: NAVY })], { spacing: { before: 60 } })], CW - 6400),
-      cell([P([img(o.embleme, 46, 46)]), P([T('RÉPUBLIQUE DE CÔTE D\'IVOIRE', cs)]), P([T('Union – Discipline – Travail', Object.assign({ italics: true }, cs))])], 3200)]);
-    var photo = new X.Table({ width: { size: 2400, type: X.WidthType.DXA }, columnWidths: [2400], layout: X.TableLayoutType.FIXED,
-      rows: [new X.TableRow({ height: { value: 3000, rule: X.HeightRule.EXACT }, children: [new X.TableCell({ width: { size: 2400, type: X.WidthType.DXA }, borders: trait(OR, 24), verticalAlign: X.VerticalAlign.CENTER,
-        children: [x.photo ? P([img(x.photo, 150, 190)]) : P([T('PHOTO', { font: 'Arial', size: 18, color: '999999' })])] })] })] });
-    var medaille = new X.Table({ width: { size: 2200, type: X.WidthType.DXA }, columnWidths: [2200], layout: X.TableLayoutType.FIXED,
-      rows: [new X.TableRow({ height: { value: 2200, rule: X.HeightRule.EXACT }, children: [new X.TableCell({ width: { size: 2200, type: X.WidthType.DXA }, borders: trait(M.m, 36), verticalAlign: X.VerticalAlign.CENTER,
-        shading: { type: X.ShadingType.CLEAR, color: 'auto', fill: M.f },
-        children: [P([T('EXCELLENCE', { bold: true, size: 18, color: NAVY, characterSpacing: 30 })]), P([T(M.n, { bold: true, size: 80, color: NAVY }), T(M.e, { bold: true, size: 36, color: NAVY, superScript: true })]),
-          P([T('2026 · 2027', { bold: true, size: 18, color: NAVY })])] })] })] });
-    var txW = CW - 2900 - 2700;
-    var texte = [
-      P([T('Le présent prix est décerné à', { size: 26, italics: true })]),
-      P([T(n, { bold: true, size: tNom, color: '1A1A1A' })], { spacing: { before: 100, after: 60 }, border: { bottom: { style: X.BorderStyle.SINGLE, size: 8, color: OR, space: 2 } }, indent: { left: 900, right: 900 } }),
-      P([T('élève en classe de ', { size: 26 }), T(x.classe, { size: 26, bold: true }), T(', qui a obtenu ' + M.s, { size: 26 })], { spacing: { before: 80 } }),
-      P([T('au ', { size: 26 }), T('premier trimestre', { size: 26, bold: true }), T(' de l\'année scolaire ', { size: 26 }), T('2026-2027', { size: 26, bold: true }),
-        T(', parmi ', { size: 26 }), T(String(x.eff || ''), { size: 26, bold: true }), T(' élèves classés.', { size: 26 })], { spacing: { after: 160 } }),
-      P([T('Moyenne générale  ', { font: 'Arial', size: 20, color: '555555' }), T(f2(x.mg), { bold: true, size: 44, color: NAVY }), T(' / 20', { size: 22, color: '777777' })])];
-    var centre = tab([2900, txW, 2700], [cell([photo], 2900), cell(texte, txW), cell([medaille], 2700)]);
-    var sg = { font: 'Arial', size: 19, color: '333333' };
-    var signatures = tab([5000, CW - 10000, 5000], [
-      cell([P([T('LE FONDATEUR', sg)]), ligne()], 5000),
-      cell([P([T('Fait à Abidjan, le ' + o.auj, { italics: true, size: 24 })]), P([T('Matricule : ' + (x.matricule || ''), { font: 'Arial', size: 15, color: '888888' })])], CW - 10000, { verticalAlign: X.VerticalAlign.BOTTOM }),
-      cell([P([T(E.signTitre || 'LE DIRECTEUR DES ÉTUDES', sg)]), ligne(), P([T(E.signNom || '', sg)])], 5000)]);
-    var bord = function (st) { return { style: st, size: 36, color: NAVY, space: 18 }; };
-    return {
-      properties: { page: { size: { width: 11906, height: 16838, orientation: X.PageOrientation.LANDSCAPE }, margin: { top: o.fond ? 1050 : MG, bottom: o.fond ? 700 : 500, left: o.fond ? 1150 : MG, right: o.fond ? 1150 : MG },
-        borders: o.fond ? undefined : { pageBorders: { display: X.PageBorderDisplay.ALL_PAGES, offsetFrom: X.PageBorderOffsetFrom.PAGE, zOrder: X.PageBorderZOrder.BACK },
-          pageBorderTop: bord(X.BorderStyle.THICK_THIN_LARGE_GAP), pageBorderBottom: bord(X.BorderStyle.THIN_THICK_LARGE_GAP),
-          pageBorderLeft: bord(X.BorderStyle.THICK_THIN_LARGE_GAP), pageBorderRight: bord(X.BorderStyle.THIN_THICK_LARGE_GAP) } } },
-      children: [entete,
-        P([].concat(o.fond ? [_pssFondRun(X, o.fond('#' + NAVY, '#C9A227'))] : []).concat([T('Prix d\'Excellence', { font: 'Monotype Corsiva', size: 104, color: NAVY })]), { spacing: { before: 120, after: 40 } }),
-        P([T('✦  ' + M.t + '  ✦', { bold: true, size: 28, color: NAVY, characterSpacing: 40 })], { shading: { type: X.ShadingType.CLEAR, color: 'auto', fill: 'F3D46B' }, indent: { left: 2600, right: 2600 }, spacing: { after: 240 } }),
-        centre, P([T('')], { spacing: { before: 400 } }), signatures]
-    };
-  };
-  return new X.Document({ creator: 'Princes Smart School', title: 'Prix d\'excellence — 1er trimestre 2026-2027',
-    styles: { default: { document: { run: { font: 'Georgia' } } } }, sections: L.map(page) });
-}
-function _pssPrixWord(L, nomFichier) {   // L = résultat de _tb1Top : [{x, rang, eff, ecole}]
-  showToast('⏳ Préparation du fichier Word (' + L.length + ' prix)…', 'info');
-  _pssChargerDocx(function () {
-    var X = window.docx, mat = function (o) { return String(o.x.e.matricule || '').trim().toUpperCase().replace(/\s+/g, ''); };
-    Promise.all(L.map(function (o) { return _pssPhoto(mat(o), 8000); })).then(function (ph) {
-      var items = L.map(function (o, i) {
-        var E = (typeof _cbEntete === 'function') ? _cbEntete(o.ecole, '') : { ecoleLib: o.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
-        return { nom: o.x.e.nom, matricule: mat(o), classe: o.x.classe, mg: o.x.mg, rang: o.rang, eff: o.eff, photo: ph[i], E: E }; });
-      var doc = _pssPrixDocx(X, items, { auj: new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }),
-        fond: _pssFondCache(), logo: typeof CB_LOGO !== 'undefined' ? _pssB64(CB_LOGO) : null, embleme: typeof CB_EMBLEME !== 'undefined' ? _pssB64(CB_EMBLEME) : null });
-      return X.Packer.toBlob(doc).then(function (blob) {
-        _pssTelecharger(blob, nomFichier + '.docx');
-        showToast('✅ Fichier Word téléchargé' + (ph.some(Boolean) ? '' : ' (photos à insérer dans Word)'), 'succes');
-      });
-    }).catch(function (e) { showToast('Erreur Word : ' + e.message, 'error'); });
-  });
+  if (choix && !classes.some(function (c) { return String(c).toUpperCase() === choix; })) { showToast('Classe introuvable : ' + choix, 'error'); return; }
+  _pssWordFidele(tb1Diplomes, function (pg) { return !choix || String(pg.getAttribute('data-cl') || '').toUpperCase() === choix; },
+    'DIPLOMES_HONNEUR_T1_' + String(TB1.ecole).replace(/\s+/g, '_') + (choix ? '_' + choix.replace(/\s+/g, '_') : ''), 'Diplômes d\'honneur — 1er trimestre 2026-2027');
 }
 function tb1MajorsWord() {
   if (!TB1.data) { showToast('Ouvrez d\'abord le tableau de bord', 'error'); return; }
-  var L = _tb1Top(TB1.data, 3).map(function (o) { o.ecole = TB1.ecole; return o; });
-  if (!L.length) { showToast('Prix d\'excellence non décerné : aucun des 3 premiers n\'atteint ' + TB1_SEUILS.excellence + ' de moyenne', 'error'); return; }
-  _pssPrixWord(L, 'PRIX_EXCELLENCE_T1_' + String(TB1.ecole).replace(/\s+/g, '_'));
+  _pssWordFidele(tb1Majors, function () { return true; }, 'PRIX_EXCELLENCE_T1_' + String(TB1.ecole).replace(/\s+/g, '_'), 'Prix d\'excellence — 1er trimestre 2026-2027');
 }
 function tb1rMajorsWord() {
   if (!TB1R.res.length) { showToast('Lancez d\'abord le calcul des 14 écoles', 'error'); return; }
-  var L = [];
-  TB1R.res.forEach(function (r) { if (r.D && r.D.classes.length) _tb1Top(r.D, 3).forEach(function (o) { o.ecole = r.ec; L.push(o); }); });
-  if (!L.length) { showToast('Aucun élève n\'atteint ' + TB1_SEUILS.excellence + ' de moyenne', 'error'); return; }
-  _pssPrixWord(L, 'PRIX_EXCELLENCE_T1_RESEAU');
-}
-// 13/12/2026 — fond coloré (parchemin + cadre dégradé) posé DERRIÈRE le texte : s'imprime avec Word sans réglage
-function _pssFond(c1, c2) {
-  var W = 1754, H = 1240, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  var g = cv.getContext('2d'), m = 44;
-  var lg = g.createLinearGradient(0, 0, W, H);
-  [0, .25, .5, .75, 1].forEach(function (p, i) { lg.addColorStop(p, i % 2 ? c2 : c1); });
-  g.fillStyle = lg; g.fillRect(0, 0, W, H);
-  var rg = g.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H / 2, W * 0.62);
-  rg.addColorStop(0, '#FFFDF6'); rg.addColorStop(0.55, '#FFF8E4'); rg.addColorStop(1, '#F1E2BC');
-  g.fillStyle = rg; g.fillRect(m, m, W - 2 * m, H - 2 * m);
-  g.globalAlpha = 0.05; g.strokeStyle = '#C9A227'; g.lineWidth = 1;   // fines hachures
-  for (var d = -H; d < W; d += 12) { g.beginPath(); g.moveTo(d, m); g.lineTo(d + H, m + H); g.stroke(); }
-  g.globalAlpha = 1;
-  g.strokeStyle = c1; g.lineWidth = 4; g.strokeRect(m + 12, m + 12, W - 2 * m - 24, H - 2 * m - 24);
-  g.strokeStyle = c2; g.lineWidth = 2; g.strokeRect(m + 22, m + 22, W - 2 * m - 44, H - 2 * m - 44);
-  var coin = function (x, y, sx, sy) {
-    g.save(); g.translate(x, y); g.scale(sx, sy); g.strokeStyle = c1; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(0, 110); g.lineTo(0, 0); g.lineTo(110, 0); g.stroke();
-    g.lineWidth = 2.5; g.strokeStyle = c2; g.beginPath(); g.moveTo(16, 70); g.lineTo(16, 16); g.lineTo(70, 16); g.stroke();
-    g.fillStyle = c1; g.beginPath(); g.arc(16, 16, 8, 0, 7); g.fill();
-    g.globalAlpha = 0.55; g.fillStyle = c2;
-    g.beginPath(); g.moveTo(28, 28); g.bezierCurveTo(70, 28, 50, 70, 92, 70); g.bezierCurveTo(50, 70, 70, 112, 28, 112); g.bezierCurveTo(40, 85, 40, 55, 28, 28); g.fill();
-    g.beginPath(); g.moveTo(28, 28); g.bezierCurveTo(28, 70, 70, 50, 70, 92); g.bezierCurveTo(70, 50, 112, 70, 112, 28); g.bezierCurveTo(85, 40, 55, 40, 28, 28); g.fill();
-    g.restore(); };
-  var k = m + 30;
-  coin(k, k, 1, 1); coin(W - k, k, -1, 1); coin(k, H - k, 1, -1); coin(W - k, H - k, -1, -1);
-  return _pssB64(cv.toDataURL('image/jpeg', 0.88));
-}
-function _pssFondRun(X, u) {   // image pleine page, derrière le texte
-  return new X.ImageRun({ type: 'jpg', data: u, transformation: { width: 1123, height: 794 },
-    floating: { horizontalPosition: { relative: X.HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: X.VerticalPositionRelativeFrom.PAGE, offset: 0 },
-      behindDocument: true, allowOverlap: true, lockAnchor: true, wrap: { type: X.TextWrappingType.NONE } } });
-}
-function _pssFondCache() {   // un seul dessin par couleur
-  var c = {}; return function (a, b) { var k = a + b; if (!c[k]) { try { c[k] = _pssFond(a, b); } catch (e) { c[k] = null; } } return c[k]; };
+  _pssWordFidele(tb1rMajors, function () { return true; }, 'PRIX_EXCELLENCE_T1_RESEAU', 'Prix d\'excellence — réseau — 1er trimestre 2026-2027');
 }
 </script>
 </body>
