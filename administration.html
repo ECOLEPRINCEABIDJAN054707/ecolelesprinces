@@ -26906,7 +26906,7 @@ function _pssPagesFideles(html, garder, cb) {
     var css = [].map.call(d.querySelectorAll('style'), function (s) { return s.textContent; }).join('\n') + '\n.pssv,.pssv *{color:transparent!important;text-shadow:none!important;-webkit-text-fill-color:transparent!important}';
     var pages = [].filter.call(d.querySelectorAll('.dp, .pg'), function (pg) { return garder(pg); });
     if (!pages.length) { ifr.remove(); return cb(new Error('aucune page')); }
-    var res = [], i = 0;
+    var res = [], i = 0, sansPhoto = false;
     var suivant = function () {
       if (i >= pages.length) { ifr.remove(); return cb(null, res); }
       if (typeof showToast === 'function' && i % 5 === 0) showToast('⏳ Mise en page Word… ' + i + ' / ' + pages.length, 'info');
@@ -26922,7 +26922,13 @@ function _pssPagesFideles(html, garder, cb) {
         }).filter(function (z) { return z.w > 0 && z.runs.length; });
         var phEl = pg.querySelector('.ph'), phR = phEl ? phEl.getBoundingClientRect() : null, im = phEl ? phEl.querySelector('img') : null;
         var photo = phR ? { x: phR.left - R.left, y: phR.top - R.top, w: phR.width, h: phR.height, mat: im ? decodeURIComponent((im.getAttribute('src') || '').split('/').pop()) : '' } : null;
-        var clone = pg.cloneNode(true); clone.querySelectorAll('.ph img').forEach(function (x) { x.remove(); });
+        var clone = pg.cloneNode(true);
+        (sansPhoto || !photo || !photo.mat ? Promise.resolve(null) : _pssPhoto(photo.mat, 6000)).then(function (u) {
+        if (!u && i === 1) sansPhoto = true;   // 1re photo refusée par le serveur : on n'insiste pas pour les autres
+        clone.querySelectorAll('.ph img').forEach(function (x) {   // la photo est dessinée dans le fond, comme dans le PDF
+          if (u) { var b = '', k = 0x8000; for (var j = 0; j < u.length; j += k) b += String.fromCharCode.apply(null, u.subarray(j, j + k));
+            x.setAttribute('src', 'data:image/jpeg;base64,' + btoa(b)); x.removeAttribute('onerror'); x.removeAttribute('referrerpolicy'); x.style.display = ''; }
+          else x.remove(); });
         clone.style.display = ''; clone.style.margin = '0';
         var xhtml = new XMLSerializer().serializeToString(clone);
         var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W * 2 + '" height="' + H * 2 + '" viewBox="0 0 ' + W + ' ' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">'
@@ -26939,6 +26945,7 @@ function _pssPagesFideles(html, garder, cb) {
         };
         img.onerror = function () { ifr.remove(); cb(new Error('rendu du dessin impossible')); };
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        });
       });
     };
     suivant();
@@ -26983,11 +26990,8 @@ function _pssWordFidele(fnPdf, garder, nomFichier, titre) {
   _pssChargerDocx(function () {
     _pssPagesFideles(html, garder, function (err, pages) {
       if (err) { showToast('Erreur Word : ' + err.message, 'error'); return; }
-      var m0 = pages[0].photo && pages[0].photo.mat;
-      _pssPhoto(m0).then(function (p0) {
-        return (p0 ? Promise.all(pages.map(function (p) { return p.photo && p.photo.mat ? _pssPhoto(p.photo.mat, 8000) : null; })) : Promise.resolve([]))
-          .then(function (ph) { pages.forEach(function (p, k) { p.photoData = ph[k] || null; }); return _pssPolices(); })
-          .then(function (P) { return window.docx.Packer.toBlob(_pssDocxFidele(window.docx, pages, P, titre)); })
+      _pssPolices().then(function (P) {
+        return Promise.resolve().then(function () { return window.docx.Packer.toBlob(_pssDocxFidele(window.docx, pages, P, titre)); })
           .then(function (blob) { _pssTelecharger(blob, nomFichier + '.docx'); showToast('✅ Fichier Word téléchargé (' + pages.length + ' page(s))', 'succes'); });
       }).catch(function (e) { showToast('Erreur Word : ' + e.message, 'error'); });
     });
