@@ -16028,10 +16028,46 @@ function _bsBlocCnps(d) {
     L('Total cotisations sociales', '', '', retSal + cmuS, '', retPat + pf + at + cmuP, true) +
     '</table></div>';
 }
+// 13/12/2026 — mise en conformité (mise en demeure de l'Inspection du travail) : employeur, période exacte,
+// nombre de parts, heures du mois, date et mode de paiement (décision du Fondateur : Wave / Mobile Money, le 10 du mois suivant)
+var BS_PAIEMENT = { mode: 'Wave / Mobile Money', jour: 10 };
+var BS_MOIS_FR = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function _bsPeriode(moisAnnee) {   // « novembre 2026 » → { du, au, paye }
+  var m = String(moisAnnee || '').toLowerCase().trim().match(/^([a-zéû]+)\s+(\d{4})$/), i = m ? BS_MOIS_FR.indexOf(m[1]) : -1;
+  if (i < 0) return null;
+  var an = +m[2], dd = function (x) { return ('0' + x).slice(-2); }, fin = new Date(an, i + 1, 0).getDate(), pm = new Date(an, i + 1, BS_PAIEMENT.jour);
+  return { du: '01/' + dd(i + 1) + '/' + an, au: fin + '/' + dd(i + 1) + '/' + an, paye: dd(pm.getDate()) + '/' + dd(pm.getMonth() + 1) + '/' + pm.getFullYear() };
+}
+function _bsCompleter(d) {   // nombre de parts lu dans PERSONNEL_SALAIRES (liste chargée), pour le bulletin individuel aussi
+  if (d.parts != null && d.parts !== '') return d;
+  var B = window._BS; if (!B || !B.hd) return d;
+  var iP = B.hd.findIndex(function (x) { return /PARTS/.test(x); }); if (iP < 0) return d;
+  var N = function (x) { return String(x || '').toUpperCase().replace(/\s+/g, ' ').trim(); };
+  var l = (B.lignes || []).concat(B.vac || []).filter(function (x) { return N(x.nom) === N(d.nom || d.enseignant); })[0];
+  if (l) d.parts = l.row[iP];
+  return d;
+}
+function _bsEnteteConforme(d, moisAnnee, vac) {
+  var P = _bsPeriode(moisAnnee), E = BS_CNPS_EMPLOYEUR[String(d.ecole || '').toUpperCase().trim()] || BS_CNPS_PRINCE;
+  var CT = (typeof CT_ECOLES !== 'undefined' && CT_ECOLES[String(d.ecole || '').toUpperCase().trim()]) || {};
+  var temps = vac ? 'selon les heures de cours validées (détail ci-dessous)' : ((d.salaireBase || 0) >= 75000 ? '173,33 h (temps plein, durée légale)' : 'temps partiel — selon l\'emploi du temps');
+  var parts = (d.parts == null || d.parts === '') ? '—' : String(d.parts).replace('.', ',');
+  var L = function (a, b) { return '<div class="ligne" style="padding:0 6px"><span>' + a + '</span><b>' + b + '</b></div>'; };
+  return '<div class="bloc"><div class="bloc-titre">Employeur — période et paiement</div><div style="display:grid;grid-template-columns:1fr 1fr;column-gap:14px">' +
+      L('Établissement', (CT.nom || d.ecole || '') + (CT.adresse ? ', ' + CT.adresse : '')) +
+      L('N° CNPS employeur', (E.no || '……')) +
+      L('Période de paie', P ? 'du ' + P.du + ' au ' + P.au : moisAnnee) +
+      L('Nombre de parts (ITS)', parts) +
+      L('Heures du mois', temps) +
+      L('Mode de paiement', BS_PAIEMENT.mode) +
+      L('Date de paiement', P ? P.paye : '……') +
+    '</div></div>';
+}
 function _bsCorps(d, moisAnnee, dateEmission) {
   return '<div class="ecole">' + (d.ecole || '') + '</div>' +
     '<h1>Bulletin de paie</h1>' +
     '<div class="periode">Période : ' + moisAnnee + '</div>' +
+    _bsEnteteConforme(_bsCompleter(d), moisAnnee, false) +
 
     '<div class="bloc">' +
       '<div class="bloc-titre">Employé</div>' +
@@ -16716,7 +16752,7 @@ function _bsImprimerTous() {
   var n = function (x) { var v = parseFloat(String(x == null ? '' : x).replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
   var dEmb = function (x) { if (typeof x === 'number') { var d = new Date(Date.UTC(1899, 11, 30) + x * 86400000); return d.toISOString(); } return x || ''; };   // date lue en nombre (UNFORMATTED_VALUE)
   var C = { pre: c(/^PRENOMS/), poste: c(/^POSTE/), cat: c(/^CATEGORIE/), cnps: c(/^N° CNPS/), emb: c(/^DATE EMBAUCHE/), anc: c(/^ANCIENNETE/), base: c(/^SALAIRE DE BASE/),
-            pAnc: c(/^PRIME ANCIENNETE/), tr: c(/^INDEMNITE TRANSPORT/), brut: c(/^SALAIRE BRUT/), cnpsS: c(/^CNPS 6/), cmu: c(/^CMU/), its: c(/^ITS BRUT/), ricf: c(/^RICF/), contrat: c(/^TYPE CONTRAT/) };
+            pAnc: c(/^PRIME ANCIENNETE/), tr: c(/^INDEMNITE TRANSPORT/), brut: c(/^SALAIRE BRUT/), cnpsS: c(/^CNPS 6/), cmu: c(/^CMU/), its: c(/^ITS BRUT/), ricf: c(/^RICF/), contrat: c(/^TYPE CONTRAT/), parts: c(/PARTS/) };
   // 07/12/2026 — plusieurs mois : du mois « Du » au mois « au » (ordre chronologique), tous les salariés pour chaque mois
   var O = window._bsOpts || [window._bsMois], i1 = O.indexOf(window._bsMoisDu || window._bsMois), i2 = O.indexOf(window._bsMois);
   if (i1 < 0) i1 = i2; if (i1 > i2) { var t0 = i1; i1 = i2; i2 = t0; }
@@ -16726,7 +16762,7 @@ function _bsImprimerTous() {
     var d = { ecole: B.ecole, nom: l.nom, prenoms: String(r[C.pre] || '').trim(), poste: l.poste, categorie: r[C.cat] || '', cnpsNumero: String(r[C.cnps] || '').trim(),
               dateEmbauche: dEmb(r[C.emb]), anciennete: n(r[C.anc]), typeContrat: String(r[C.contrat] || '').trim() || 'CDI',
               salaireBase: n(r[C.base]), primeAnciennete: n(r[C.pAnc]), indemniteTransport: n(r[C.tr]), salaireBrut: n(r[C.brut]),
-              cnps: n(r[C.cnpsS]), cmu: n(r[C.cmu]), itsBrut: n(r[C.its]), ricf: n(r[C.ricf]), netAPayer: l.net };
+              cnps: n(r[C.cnpsS]), cmu: n(r[C.cmu]), itsBrut: n(r[C.its]), ricf: n(r[C.ricf]), netAPayer: l.net, parts: C.parts >= 0 ? r[C.parts] : '' };
     return '<div class="page">' + _bsCorps(d, mois, emission) + '</div>';
   })); });
   var mois = listeMois.length > 1 ? listeMois[0] + ' à ' + listeMois[listeMois.length - 1] : listeMois[0];
