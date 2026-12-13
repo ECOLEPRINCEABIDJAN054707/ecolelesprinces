@@ -17016,6 +17016,56 @@ function _ctTauxTexte(ecole, d) {
   if (lyc && !col) return _ctF(T.lycee) + ' F CFA';
   return _ctF(T.college) + ' F CFA (1er cycle) et ' + _ctF(T.lycee) + ' F CFA (2nd cycle)';
 }
+// 13/12/2026 — REGISTRE D'EMPLOYEUR (article 92.3 du Code du travail) : 3 fascicules
+//   1 = personnes et contrats (= liste du personnel) · 2 = travail, salaire, congés (= registre de paie du mois choisi) · 3 = visas de l'inspecteur
+// Lu dans PERSONNEL_SALAIRES (permanents + vacataires). Document confidentiel.
+function registreEmployeur() {
+  var B = window._BS; if (!B) { alert('Chargez d\'abord la liste (choisissez l\'école).'); return; }
+  var h = B.hd, c = function (re) { return h.findIndex(function (x) { return re.test(x); }); };
+  var n = function (x) { var v = parseFloat(String(x == null ? '' : x).replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
+  var dt = function (x) { if (typeof x === 'number' && x > 0) { var d = new Date(Date.UTC(1899, 11, 30) + x * 86400000); return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear(); } return String(x || '').trim(); };
+  var C = { pre: c(/^PRENOMS/), poste: c(/^POSTE$|^POSTE |^FONCTION/), cat: c(/CATEGORIE/), cnps: c(/^N° CNPS/), emb: c(/^DATE EMBAUCHE/), nat: c(/^NATIONALITE/), sexe: c(/^SEXE/),
+            ctr: c(/^TYPE CONTRAT/), type: h.indexOf('TYPE'), base: c(/^SALAIRE DE BASE/), pAnc: c(/^PRIME ANCIENNETE/), tr: c(/^INDEMNITE TRANSPORT/), brut: c(/^SALAIRE BRUT/),
+            cnpsS: c(/^CNPS 6/), cmu: c(/^CMU/), its: c(/^ITS BRUT/), ricf: c(/^RICF/), net: c(/NET A PAYER/), parts: c(/PARTS/), fixe: c(/PART FIXE/) };
+  var g = function (r, i) { return i >= 0 ? r[i] : ''; }, E = _ctE, F = _ctF;
+  var tous = (B.lignes || []).concat(B.vac || []).sort(function (a, b) { return (+a.numero || 0) - (+b.numero || 0); });
+  if (!tous.length) { alert('Aucun salarié dans PERSONNEL_SALAIRES.'); return; }
+  var info = _ctEcoleInfo(B.ecole), mois = window._bsMois || '', P = (typeof _bsPeriode === 'function') ? _bsPeriode(mois) : null;
+  var ent = function (titre, sous) {
+    return '<div class="ent"><div><b>' + E(info.nom) + '</b><br>' + E(info.adresse) + (info.code ? ' · Code ' + info.code : '') + '<br>N° CNPS employeur : ' + (BS_CNPS_PRINCE.no || '') + '</div>' +
+      '<div style="text-align:right">REGISTRE D\'EMPLOYEUR<br>Article 92.3 du Code du travail<br>Édité le ' + new Date().toLocaleDateString('fr-FR') + '</div></div><h1>' + titre + '</h1><div class="sous">' + sous + '</div>';
+  };
+  // Fascicule 1
+  var f1 = tous.map(function (l) { var r = l.row, vac = /VACATAIRE/i.test(String(g(r, C.type))) || /CDD/i.test(String(g(r, C.ctr)));
+    return '<tr><td>' + E(l.numero) + '</td><td class="g"><b>' + E(l.nom) + '</b> ' + E(g(r, C.pre)) + '</td><td>' + E(g(r, C.sexe)) + '</td><td>' + E(g(r, C.nat) || '') + '</td><td class="g">' + E(l.poste) + '</td>' +
+      '<td>' + E(g(r, C.cat)) + '</td><td>' + (vac ? 'CDD (vacataire)' : E(g(r, C.ctr) || 'CDI')) + '</td><td>' + E(dt(g(r, C.emb))) + '</td><td>' + E(String(g(r, C.cnps) || '')) + '</td><td></td><td></td></tr>'; }).join('');
+  // Fascicule 2
+  var T = { base: 0, prim: 0, brut: 0, ret: 0, net: 0 };
+  var f2 = tous.map(function (l) { var r = l.row, base = n(g(r, C.base)), prim = n(g(r, C.pAnc)) + n(g(r, C.tr)), brut = n(g(r, C.brut)) || base + prim,
+      ret = n(g(r, C.cnpsS)) + n(g(r, C.cmu)) + Math.max(0, n(g(r, C.its)) - n(g(r, C.ricf))), net = n(g(r, C.net)) || l.net || 0, vac = !l.net && /VACATAIRE/i.test(String(g(r, C.type)));
+    T.base += base; T.prim += prim; T.brut += brut; T.ret += ret; T.net += net;
+    return '<tr><td>' + E(l.numero) + '</td><td class="g"><b>' + E(l.nom) + '</b> ' + E(g(r, C.pre)) + '</td><td>' + E(g(r, C.cat)) + '</td><td>' + (vac ? 'heures × taux (voir bulletin)' : '173,33 h') + '</td>' +
+      '<td class="m">' + F(base) + '</td><td class="m">' + F(prim) + '</td><td class="m">0</td><td class="m">' + F(brut) + '</td><td class="m">' + F(ret) + '</td><td class="m"><b>' + F(net) + '</b></td><td></td><td></td></tr>'; }).join('') +
+    '<tr class="t"><td colspan="4">TOTAL</td><td class="m">' + F(T.base) + '</td><td class="m">' + F(T.prim) + '</td><td class="m">0</td><td class="m">' + F(T.brut) + '</td><td class="m">' + F(T.ret) + '</td><td class="m">' + F(T.net) + '</td><td></td><td></td></tr>';
+  // Fascicule 3
+  var lignes3 = ''; for (var i = 0; i < 14; i++) lignes3 += '<tr><td style="height:34px"></td><td></td><td></td><td></td></tr>';
+  var css = '<style>body{font-family:Arial,sans-serif;font-size:10px;color:#000}.page{page-break-after:always;padding:4px 8px}.ent{display:flex;justify-content:space-between;font-size:10px;border-bottom:2px solid #000;padding-bottom:4px}' +
+    'h1{text-align:center;font-size:15px;margin:8px 0 2px}.sous{text-align:center;font-size:10px;margin-bottom:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px;text-align:center;vertical-align:middle}' +
+    'th{background:#eee;font-size:9px}td.g{text-align:left}td.m{text-align:right;white-space:nowrap}tr.t td{font-weight:bold;background:#f3f3f3}.note{font-size:9px;margin-top:6px}' +
+    '@media print{@page{size:A4 landscape;margin:8mm}}</style>';
+  var html = '<div class="page">' + ent('FASCICULE 1 — PERSONNES ET CONTRATS (LISTE DU PERSONNEL)', tous.length + ' salarié(s) au ' + new Date().toLocaleDateString('fr-FR')) +
+      '<table><tr><th>Matricule</th><th>Nom et prénoms</th><th>Sexe</th><th>Nationalité</th><th>Emploi / fonction</th><th>Catégorie</th><th>Contrat</th><th>Date d\'embauche</th><th>N° CNPS</th><th>Date de sortie</th><th>Motif de sortie</th></tr>' + f1 + '</table>' +
+      '<div class="note">Les cases vides (sexe, nationalité, sortie) sont à compléter à la main ou dans PERSONNEL_SALAIRES. Tout contrat est mentionné ici dès sa conclusion (décret n° 96-287, art. 5).</div></div>' +
+    '<div class="page">' + ent('FASCICULE 2 — TRAVAIL, SALAIRES ET CONGÉS (REGISTRE DE PAIE)', 'Période de paie : ' + (P ? 'du ' + P.du + ' au ' + P.au : E(mois)) + ' · Paiement : ' + (typeof BS_PAIEMENT !== 'undefined' ? BS_PAIEMENT.mode + (P ? ', le ' + P.paye : '') : '')) +
+      '<table><tr><th>Matricule</th><th>Nom et prénoms</th><th>Cat.</th><th>Temps de travail</th><th>Salaire de base</th><th>Primes et indemnités</th><th>Heures sup.</th><th>Salaire brut</th><th>Retenues (CNPS, CMU, ITS)</th><th>Net à payer</th><th>Congés pris</th><th>Émargement</th></tr>' + f2 + '</table>' +
+      '<div class="note">Montants tirés de PERSONNEL_SALAIRES. Vacataires : rémunération du mois selon les heures validées (bulletin de salaire vacataire).</div></div>' +
+    '<div class="page">' + ent('FASCICULE 3 — VISAS, MISES EN DEMEURE ET OBSERVATIONS DE L\'INSPECTEUR DU TRAVAIL', 'Réservé à l\'Inspecteur du Travail et des Lois sociales ou à son délégué') +
+      '<table><tr><th style="width:12%">Date</th><th style="width:22%">Nom et qualité</th><th>Visa, mise en demeure ou observation</th><th style="width:14%">Signature et cachet</th></tr>' + lignes3 + '</table>' +
+      '<div class="note">Registre tenu sur place, sans déplacement, à la disposition de l\'inspecteur, et conservé 5 ans après la dernière mention (article 92.3 du Code du travail).</div></div>';
+  var w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Registre d\'employeur — ' + E(B.ecole) + '</title>' + css + '</head><body>' + html + '</body></html>');
+  w.document.close(); setTimeout(function () { w.print(); }, 600);
+}
 function ctImprimer(genre, idx) {   // genre : 'CDI' (permanents) ou 'CDD' (vacataires) ; idx : un seul salarié (facultatif)
   var B = window._BS; if (!B) { alert('Chargez d\'abord la liste.'); return; }
   var L = genre === 'CDD' ? (B.vac || []) : B.lignes.filter(function (l) { return l.net; });
@@ -17140,6 +17190,7 @@ async function _chargerBulletinsSalaire(ecole, bodyId) {
       + '<button onclick="ctImprimer(\'CDD\')" style="padding:8px 14px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📄 Contrats CDD des vacataires (' + (window._BSvac || []).length + ')</button>'
       + '<button onclick="affImprimerHoraires()" style="padding:8px 14px;background:#00695C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🕒 Affiche des horaires</button>'
       + '<button onclick="affImprimerArt45()" style="padding:8px 14px;background:#4E342E;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">⚖️ Affiche articles 4 et 5</button>'
+      + '<button onclick="registreEmployeur()" style="padding:8px 14px;background:#5D4037;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📒 Registre d\'employeur (liste du personnel + registre de paie)</button>'
       + '<button onclick="rassWord((window._BS && window._BS.ecole) || window._bsEcoleSel)" style="padding:8px 14px;background:#00843D;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📝 Points de rassemblement + flèches (Word)</button>'
       + '</div>'
       + '<div style="font-size:0.75em;color:var(--gris);margin:-4px 0 8px">Les montants imprimés sont ceux de PERSONNEL_SALAIRES aujourd\'hui. Si un salaire a changé, vérifiez-le pour les mois passés avant d\'imprimer.</div>'
