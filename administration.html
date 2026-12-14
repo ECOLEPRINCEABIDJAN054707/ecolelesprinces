@@ -26430,7 +26430,7 @@ var CB_EMBLEME = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxM
 // Listes de classe telles qu'elles sont dans PSS (SYNTHESE). À CPP LES PRINCES : Princes 1 (054707) et Princes 2 (240127)
 // séparés comme dans la matrice (onglet CONFORMITE_MENA). Moyennes = moyennes PUBLIÉES par les enseignants (NOTES_T1_MOYENNES).
 // Directeur / Éducateur / Comptable : consultation, PV du conseil, aperçu et impression des bulletins au modèle 2025-2026.
-var CB = { cache: {}, cls: {} };
+var CB = { cache: {}, cls: {}, pub: {} };
 var CB_DEBUT_ABS = new Date(2026, 10, 2), CB_FIN = new Date(2026, 11, 7, 23, 59);
 var CB_PP = { // professeurs principaux CPP LES PRINCES (liste de la Direction, 01/12/2026)
   '6EMEEX1': 'DAKOURI', '6EMEEX2': 'EKOUE RODOLPH', '6EMEEX3': 'TOKOU PIERRE', '6EME3': 'KOFFI LEON', '6EME7': 'KAMENAN MIREILLE', '6EME4': 'BADOU MARIE',
@@ -26508,6 +26508,15 @@ function _cbJour(v) {
   var p = function (n) { return (n < 10 ? '0' : '') + n; };
   return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
 }
+function _cbPubCle(d) { var m = String(d || '').match(/(\d{2})\/(\d{2})\/(\d{4})\s*(\d{2})?:?(\d{2})?/); return m ? m[3] + m[2] + m[1] + (m[4] || '00') + (m[5] || '00') : ''; }
+// 14/12/2026 — pastille « publié / non publié » sous le bouton Publier
+function _cbPubEtat(C) {
+  var P = (CB.pub[C.ec] || {})[C.cl], tous = (C.tous || C.eleves).length, comp = (C.tous || C.eleves).filter(function (e) { return !e.man.length; }).length;
+  if (!P || !P.n) return '<span style="display:inline-block;margin-top:3px;padding:1px 6px;border-radius:10px;background:#ECEFF1;color:#546E7A;font-weight:700">⏳ non publié</span>';
+  var ok = P.n >= comp;
+  return '<span style="display:inline-block;margin-top:3px;padding:1px 6px;border-radius:10px;background:' + (ok ? '#E8F5E9;color:#2E7D32' : '#FFF3E0;color:#E65100') + ';font-weight:700">'
+    + (ok ? '✅ ' : '⚠️ ') + P.n + '/' + tous + ' publiés</span>' + (P.date ? '<br><span style="color:#78909C">le ' + _ebEsc(P.date) + '</span>' : '');
+}
 function _cbZ(pfx, n) { return document.getElementById('cb' + n + '_' + pfx); }
 
 async function _cbDonnees(ec) {
@@ -26524,8 +26533,17 @@ async function _cbDonnees(ec) {
     id25 ? _mxLire(id25, 'PHOTOS!A2:H5000').catch(vide) : Promise.resolve([]),
     id25 ? _mxLire(id25, 'RESULTATS_2025_2026!A3:H5000').catch(vide) : Promise.resolve([]),
     _mxLire(id, 'CONSEILS_T1!A2:J8000').catch(vide),
-    _mxLire(id, 'EDT_PAR_PROF!A1:G').catch(vide)   // 06/12/2026 — matières attendues de chaque classe
+    _mxLire(id, 'EDT_PAR_PROF!A1:G').catch(vide),   // 06/12/2026 — matières attendues de chaque classe
+    _mxLire(id, 'BULLETINS_T1_PDF!A2:H8000').catch(vide)   // 14/12/2026 — bulletins déjà publiés (PDF dans Drive)
   ]);
+  // 14/12/2026 — état de publication par classe : nombre de bulletins publiés et date de la dernière publication
+  var pubE = CB.pub[ec] = {};
+  (r[11] || []).forEach(function (x) {
+    var cl = String(x[2] || '').trim(); if (!cl || !String(x[0] || '').trim()) return;
+    var o = pubE[cl] || (pubE[cl] = { n: 0, date: '', mats: {} });
+    o.n++; o.mats[String(x[0]).trim().toUpperCase()] = 1;
+    var d = String(x[6] || ''); if (_cbPubCle(d) > _cbPubCle(o.date)) o.date = d;
+  });
   // décisions du conseil enregistrées (onglet CONSEILS_T1) ; ligne MATRICULE = *CLASSE* : état de la classe
   var cons = {}, etatCl = {};
   r[9].forEach(function (x) {
@@ -26809,11 +26827,11 @@ function _cbTableauClasses(pfx, N) {
       var comp = C.eleves.filter(function (e) { return !e.man.length; }).length, act = '';
       if (C.lecture) act = '<span style="color:#607D8B">consultation</span>';
       else if (pfx === 'dir') act = C.valide
-        ? '<button onclick="cbPublier(\'' + pfx + '\',' + k + ')" style="padding:3px 8px;background:#6A1B9A;color:#fff;border:none;border-radius:6px;font-size:10.5px;cursor:pointer">📤 Publier</button> <button onclick="cbConseilEtat(\'' + pfx + '\',' + k + ',\'ROUVRIR\')" style="padding:3px 8px;background:#fff;color:#E65100;border:1px solid #E65100;border-radius:6px;font-size:10.5px;cursor:pointer">🔓</button>'
+        ? '<button onclick="cbPublier(\'' + pfx + '\',' + k + ')" style="padding:3px 8px;background:#6A1B9A;color:#fff;border:none;border-radius:6px;font-size:10.5px;cursor:pointer">' + (((CB.pub[C.ec] || {})[C.cl] || {}).n ? '🔁 Republier' : '📤 Publier') + '</button> <button onclick="cbConseilEtat(\'' + pfx + '\',' + k + ',\'ROUVRIR\')" style="padding:3px 8px;background:#fff;color:#E65100;border:1px solid #E65100;border-radius:6px;font-size:10.5px;cursor:pointer">🔓</button>'
         : '<button onclick="cbConseilEtat(\'' + pfx + '\',' + k + ',\'VALIDER\')" style="padding:3px 8px;background:#2E7D32;color:#fff;border:none;border-radius:6px;font-size:10.5px;cursor:pointer">🔒 Valider</button>';
       return '<tr><td style="' + td + ';font-weight:700"><a href="javascript:void(0)" onclick="var f=document.getElementById(\'cbFiltre_' + pfx + '\');if(f){f.value=' + _ebEsc(JSON.stringify(C.lib)).replace(/"/g, '&quot;') + ';_cbRendre(\'' + pfx + '\',CB.cls[\'' + pfx + '\']);f.scrollIntoView({block:\'center\'});}" style="color:#0D47A1">' + _ebEsc(C.lib) + ' 🔍</a></td><td style="' + td + ';text-align:center">' + C.eleves.length + (C.st.eff !== C.eleves.length ? ' / ' + C.st.eff : '') + '</td>'
         + '<td style="' + td + ';text-align:center;color:' + (comp === C.eleves.length ? '#2E7D32' : '#E65100') + ';font-weight:700">' + comp + '</td><td style="' + td + ';text-align:center">' + f2(C.st.moyC) + '</td>'
-        + '<td style="' + td + '">' + _ebEsc(C.pp || '—') + '</td><td style="' + td + '">' + (C.valide ? '🔒 validée' : '📝 en cours') + '</td><td style="' + td + ';text-align:center;white-space:nowrap">' + act + '<div id="cbPub_' + pfx + '_' + k + '" style="font-size:10px"></div></td></tr>';
+        + '<td style="' + td + '">' + _ebEsc(C.pp || '—') + '</td><td style="' + td + '">' + (C.valide ? '🔒 validée' : '📝 en cours') + '</td><td style="' + td + ';text-align:center;white-space:nowrap">' + act + '<div id="cbPub_' + pfx + '_' + k + '" style="font-size:10px">' + (C.valide || ((CB.pub[C.ec] || {})[C.cl] || {}).n ? _cbPubEtat(C) : '') + '</div></td></tr>';
     }).join('') + '</tbody></table></div>';
 }
 
@@ -26910,6 +26928,13 @@ async function cbPublier(pfx, k) {
     if (r && r.dossier) dossier = r.dossier;
     if (!r || !r.ok) err = err.concat((r && r.erreurs && r.erreurs.length) ? r.erreurs : [(r && r.error) || 'erreur']);
     if (r && r.error && !r.n) break;
+  }
+  if (faits) {   // 14/12/2026 — mémorise la publication pour la pastille (sans recharger)
+    var pe = CB.pub[C.ec] || (CB.pub[C.ec] = {}), po = pe[C.cl] || (pe[C.cl] = { n: 0, date: '', mats: {} });
+    liste.forEach(function (e) { po.mats[String(e.mat).trim().toUpperCase()] = 1; });
+    po.n = Object.keys(po.mats).length;
+    var dn = new Date(), z2 = function (x) { return (x < 10 ? '0' : '') + x; };
+    po.date = z2(dn.getDate()) + '/' + z2(dn.getMonth() + 1) + '/' + dn.getFullYear() + ' ' + z2(dn.getHours()) + ':' + z2(dn.getMinutes());
   }
   if (zone) zone.innerHTML = (faits ? '✅ ' + faits + '/' + liste.length + ' publiés' : '❌ aucun') + (dossier ? ' · <a href="' + _ebEsc(dossier) + '" target="_blank">📁 Drive</a>' : '') + (err.length ? '<br><span style="color:#C62828">' + err.slice(0, 3).map(_ebEsc).join('<br>') + '</span>' : '');
   showToast(err.length ? '⚠️ ' + faits + ' publié(s), ' + err.length + ' problème(s)' : '✅ ' + faits + ' bulletin(s) publié(s) — ' + C.cl, err.length ? 'warn' : 'success');
