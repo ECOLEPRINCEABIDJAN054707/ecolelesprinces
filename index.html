@@ -1480,14 +1480,17 @@ var BULT1_SEUILS = { AFF1: 12000, AFF2: 17000, NAFF: 50000 };
 function _bulT1Niv(c) { var t = String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ''); if (/^[3-6]EME/.test(t)) return 1; if (/^(2NDE|2ND|SECONDE|1ERE|1RE|PREMIERE|TLE|TERM)/.test(t)) return 2; return 0; }
 async function _bulT1Acces(eleve, sid) {
   // reste à payer et statut AFF/NAFF lus en direct dans la SYNTHESE de l'année en cours
-  var url = "https://sheets.googleapis.com/v4/spreadsheets/" + sid + "/values/" + encodeURIComponent("SYNTHESE!A2:AB6000") + "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
+  var url = "https://sheets.googleapis.com/v4/spreadsheets/" + sid + "/values/" + encodeURIComponent("SYNTHESE!A1:AH6000") + "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
   var res = await pssFetch(url); if (!res.ok) return { ok: true };   // lecture impossible : on ne bloque pas
   var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  for (var i = 0; i < rows.length; i++) {
+  // 14/12/2026 — la colonne du statut AFF/NAFF est cherchée par son EN-TÊTE (elle n'est pas au même endroit dans toutes les bases)
+  var ent = (rows[0] || []).map(function (h) { return String(h || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z]/g, ''); });
+  var cSt = ent.indexOf('STATUTAFFNAFF'); if (cSt < 0) cSt = ent.findIndex(function (h) { return /NAFF/.test(h) || /^STATUTAFF/.test(h); }); if (cSt < 0) cSt = 27;
+  for (var i = 1; i < rows.length; i++) {
     var r = rows[i]; if (String(r[1] || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') !== mat) continue;
     var cycle = _bulT1Niv(r[0] || window._classe2026 || eleve.classe); if (!cycle) return { ok: true };   // primaire / autres : règle non concernée
     var reste = parseFloat(String(r[5] == null ? '0' : r[5]).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0;
-    var st = String(r[27] || '').trim().toUpperCase();
+    var st = String(r[cSt] || '').trim().toUpperCase();
     var naff = st === 'NAFF' || /NON\s*AFF/.test(st);   // statut inconnu → règle des affectés (la plus stricte)
     var seuil = naff ? BULT1_SEUILS.NAFF : (cycle === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2);
     return { ok: reste <= seuil, reste: reste, seuil: seuil, naff: naff, cycle: cycle };
