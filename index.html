@@ -1842,9 +1842,11 @@ async function chargerAbsences(eleve){
     var _min=function(x){var m=String(x==null?"":x).match(/(\d{1,2})\s*[hH:]\s*(\d{2})/);return m?(+m[1])*60+(+m[2]):null;};
     var _duree=function(row){var d=_min(row[11]),f=_min(row[12]);return (d!==null&&f!==null&&f>d)?f-d:null;};
     var _hTxt=function(mn){var h=Math.floor(mn/60),m=mn%60;return h+"h"+(m<10?"0":"")+m;};
+    /* 14/12/2026 — justifiée si colonne I = OUI OU motif MALADIE / DEUIL (colonne H, saisi par l'éducateur dans « Note de conduite ») */
+    var _justif=function(row){if(String(row[8]||"").trim().toUpperCase()==="OUI")return true;var m=String(row[7]||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z]/g,"");return m==="MALADIE"||m==="DEUIL";};
     let totalH=0,justH=0,nonJustH=0,nbAbs=0,nbRet=0,totalMin=0,sansDuree=0,minMois=0;
     var _auj=new Date();
-    absEleve.forEach(row=>{totalH++;if(String(row[5]||"").trim().toUpperCase()==="RETARD")nbRet++;else nbAbs++;   /* 06/11/2026 */ if(String(row[8]||"").toUpperCase()==="OUI")justH++;else nonJustH++;
+    absEleve.forEach(row=>{totalH++;if(String(row[5]||"").trim().toUpperCase()==="RETARD")nbRet++;else nbAbs++;   /* 06/11/2026 */ if(_justif(row))justH++;else nonJustH++;
       if(String(row[5]||"").trim().toUpperCase()==="RETARD")return;
       var du=_duree(row);if(du===null){sansDuree++;return;}
       totalMin+=du;
@@ -1862,12 +1864,12 @@ async function chargerAbsences(eleve){
       var motif=String(row[7]||"").trim();
       var matiere=String(row[10]||"").trim();
       var enseignant=String(row[9]||"").trim();
-      var estRetard=statut==="RETARD";
-      var col=estRetard?"#E65100":"#C62828";
-      var bg=estRetard?"#FFF3E0":"#FFEBEE";
+      var estRetard=statut==="RETARD", estJust=_justif(row);
+      var col=estJust?"#2E7D32":(estRetard?"#E65100":"#C62828");
+      var bg=estJust?"#E8F5E9":(estRetard?"#FFF3E0":"#FFEBEE");
       htmlDetail+="<div style='background:"+bg+";border-radius:8px;padding:10px 12px;margin-bottom:8px;border-left:4px solid "+col+";'>";
       htmlDetail+="<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;'>";
-      htmlDetail+="<span style='font-size:0.85em;font-weight:bold;color:"+col+";'>"+(estRetard?"⏰ Retard":"❌ Absence")+"</span>";
+      htmlDetail+="<span style='font-size:0.85em;font-weight:bold;color:"+col+";'>"+(estJust?(estRetard?"✅ Retard justifié":"✅ Absence justifiée"):(estRetard?"⏰ Retard":"❌ Absence"))+"</span>";
       htmlDetail+="<span style='font-size:0.78em;color:#555;'>"+date+" à "+heure+"</span></div>";
       if(matiere)htmlDetail+="<div style='font-size:0.8em;color:#333;'>Matière : <strong>"+matiere+"</strong></div>";
       var _du=_duree(row);
