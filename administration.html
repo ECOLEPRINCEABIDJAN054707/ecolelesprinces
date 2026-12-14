@@ -26903,41 +26903,68 @@ async function cbConseilEtat(pfx, k, op) {
   else showToast('❌ ' + ((r && (r.error || r.message)) || 'pas de réponse du serveur'), 'error');
 }
 // ── Publication : PDF de chaque bulletin dans Drive (serveur), toute la classe (Princes 1 et Princes 2) ──
-async function cbPublier(pfx, k) {
+// 14/12/2026 — publication fiabilisée : une classe à la fois (file d'attente), paquets de 3, 3 essais par paquet,
+// reprise : seuls les bulletins pas encore publiés sont envoyés (republication complète seulement si tout est déjà publié).
+CB.file = Promise.resolve();
+function cbPublier(pfx, k) {
   var N = CB.cls[pfx], C = N && N.classes[k]; if (!C || !C.valide || C.lecture) return;
   var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
   // 06/12/2026 — décision du Fondateur : un bulletin INCOMPLET (matière non publiée) n'est jamais mis en ligne
-  var tousCl = C.tous || C.eleves, liste = tousCl.filter(function (e) { return !e.man.length; }), inc = tousCl.length - liste.length;
-  if (!liste.length) { showToast('⛔ Aucun bulletin complet en ' + C.cl + ' : les enseignants doivent d\'abord publier leurs moyennes', 'warn'); return; }
-  if (!confirm('Publier ' + liste.length + ' bulletin(s) COMPLET(S) de ' + C.cl + ' en PDF dans Drive ?' + (inc ? '\n⛔ ' + inc + ' bulletin(s) incomplet(s) ne seront PAS publiés (matière non publiée par l\'enseignant).' : '') + '\nUne republication remplace les anciens PDF.')) return;
-  var zone = document.getElementById('cbPub_' + pfx + '_' + k), faits = 0, err = [], dossier = '';
+  var tousCl = C.tous || C.eleves, complets = tousCl.filter(function (e) { return !e.man.length; }), inc = tousCl.length - complets.length;
+  if (!complets.length) { showToast('⛔ Aucun bulletin complet en ' + C.cl + ' : les enseignants doivent d\'abord publier leurs moyennes', 'warn'); return; }
+  var deja = ((CB.pub[C.ec] || {})[C.cl] || {}).mats || {};
+  var reste = complets.filter(function (e) { return !deja[String(e.mat).trim().toUpperCase()]; }), liste;
+  if (reste.length) {
+    liste = reste;
+    if (!confirm('Publier ' + reste.length + ' bulletin(s) de ' + C.cl + ' en PDF dans Drive ?' + (reste.length < complets.length ? '\n✅ ' + (complets.length - reste.length) + ' déjà publié(s) : ils ne sont pas renvoyés.' : '') + (inc ? '\n⛔ ' + inc + ' bulletin(s) incomplet(s) ne seront PAS publiés.' : ''))) return;
+  } else {
+    liste = complets;
+    if (!confirm('Les ' + complets.length + ' bulletins complets de ' + C.cl + ' sont déjà publiés.\nTout REPUBLIER (les anciens PDF sont remplacés) ?')) return;
+  }
+  var zone = document.getElementById('cbPub_' + pfx + '_' + k);
+  if (zone) zone.innerHTML = '<span style="color:#6A1B9A">⏳ en attente…</span>';
+  CB.file = CB.file.then(function () { return _cbPublierClasse(pfx, k, C, c, liste); }).catch(function () {});
+}
+function _cbPause(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+async function _cbPublierClasse(pfx, k, C, c, liste) {
+  var zone = function () { return document.getElementById('cbPub_' + pfx + '_' + k); };
+  var faits = 0, err = [], dossier = '', echecsSuite = 0, LOT = 3;
+  var pe = CB.pub[C.ec] || (CB.pub[C.ec] = {}), po = pe[C.cl] || (pe[C.cl] = { n: 0, date: '', mats: {} });
   var base = { trimestre: '1er TRIMESTRE', annee: '2026-2027', dateFait: '14/12/2026', logo: '__LOGO__', emb: '__EMBLEME__' };
-  for (var i = 0; i < liste.length; i += 5) {
-    var lot = liste.slice(i, i + 5).map(function (e) {
+  for (var i = 0; i < liste.length; i += LOT) {
+    var morceau = liste.slice(i, i + LOT);
+    var lot = morceau.map(function (e) {
       var cfg = Object.assign({}, _cbEntete(C.ec, e.etab || C.et), base);
       return { matricule: e.mat, nom: e.nom, etab: e.etab || '', html: bulmHtml(_cbBulletin(C, e), cfg).replace('<head>', '<head><style>@page{size:A4;margin:9mm}</style>') };
     });
-    if (zone) zone.innerHTML = '⏳ ' + Math.min(i + 5, liste.length) + ' / ' + liste.length;
     var r = null;
-    try {
-      var resp = await pssFetch(APPS_SCRIPT_POINTAGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({
-        type: 'BULLETIN_PDF', staffMatricule: c.matricule, staffCode: c.code, ecole: C.ec, classe: C.cl, bulletins: lot, logo: CB_LOGO, embleme: CB_EMBLEME }) });
-      r = await resp.json();
-    } catch (x) { r = { ok: false, error: 'pas de réponse du serveur' }; }
-    if (r && r.n) faits += r.n;
+    for (var essai = 1; essai <= 3; essai++) {
+      if (zone()) zone().innerHTML = '⏳ ' + C.cl + ' : ' + Math.min(i + LOT, liste.length) + ' / ' + liste.length + (essai > 1 ? ' (essai ' + essai + ')' : '');
+      try {
+        var resp = await pssFetch(APPS_SCRIPT_POINTAGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({
+          type: 'BULLETIN_PDF', staffMatricule: c.matricule, staffCode: c.code, ecole: C.ec, classe: C.cl, bulletins: lot, logo: CB_LOGO, embleme: CB_EMBLEME }) });
+        r = await resp.json();
+      } catch (x) { r = { ok: false, error: 'pas de réponse du serveur' }; }
+      if (r && (r.ok || r.n)) break;
+      if (r && r.error && /non validée|Réservé|non autorisée|introuvable/.test(r.error)) break;   // inutile de réessayer
+      await _cbPause(4000 * essai);
+    }
     if (r && r.dossier) dossier = r.dossier;
+    if (r && r.n) {
+      faits += r.n; echecsSuite = 0;
+      var rates = {}; (r.erreurs || []).forEach(function (t) { rates[String(t).split(' ')[0].toUpperCase()] = 1; });
+      morceau.forEach(function (e) { var m = String(e.mat).trim().toUpperCase(); if (!rates[m]) po.mats[m] = 1; });
+    } else echecsSuite++;
     if (!r || !r.ok) err = err.concat((r && r.erreurs && r.erreurs.length) ? r.erreurs : [(r && r.error) || 'erreur']);
-    if (r && r.error && !r.n) break;
+    if (r && r.error && /non validée|Réservé|non autorisée|introuvable/.test(r.error)) break;
+    if (echecsSuite >= 3) { err.push('Serveur indisponible : arrêt — recliquez sur Publier pour reprendre'); break; }
   }
-  if (faits) {   // 14/12/2026 — mémorise la publication pour la pastille (sans recharger)
-    var pe = CB.pub[C.ec] || (CB.pub[C.ec] = {}), po = pe[C.cl] || (pe[C.cl] = { n: 0, date: '', mats: {} });
-    liste.forEach(function (e) { po.mats[String(e.mat).trim().toUpperCase()] = 1; });
-    po.n = Object.keys(po.mats).length;
-    var dn = new Date(), z2 = function (x) { return (x < 10 ? '0' : '') + x; };
-    po.date = z2(dn.getDate()) + '/' + z2(dn.getMonth() + 1) + '/' + dn.getFullYear() + ' ' + z2(dn.getHours()) + ':' + z2(dn.getMinutes());
-  }
-  if (zone) zone.innerHTML = (faits ? '✅ ' + faits + '/' + liste.length + ' publiés' : '❌ aucun') + (dossier ? ' · <a href="' + _ebEsc(dossier) + '" target="_blank">📁 Drive</a>' : '') + (err.length ? '<br><span style="color:#C62828">' + err.slice(0, 3).map(_ebEsc).join('<br>') + '</span>' : '');
-  showToast(err.length ? '⚠️ ' + faits + ' publié(s), ' + err.length + ' problème(s)' : '✅ ' + faits + ' bulletin(s) publié(s) — ' + C.cl, err.length ? 'warn' : 'success');
+  po.n = Object.keys(po.mats).length;
+  if (faits) { var dn = new Date(), z2 = function (x) { return (x < 10 ? '0' : '') + x; };
+    po.date = z2(dn.getDate()) + '/' + z2(dn.getMonth() + 1) + '/' + dn.getFullYear() + ' ' + z2(dn.getHours()) + ':' + z2(dn.getMinutes()); }
+  if (zone()) zone().innerHTML = _cbPubEtat(C) + (dossier ? ' · <a href="' + _ebEsc(dossier) + '" target="_blank">📁 Drive</a>' : '')
+    + (err.length ? '<br><span style="color:#C62828">' + err.length + ' problème(s) — recliquez sur Publier pour reprendre</span>' : '');
+  showToast(err.length ? '⚠️ ' + C.cl + ' : ' + faits + ' publié(s), reste à reprendre' : '✅ ' + C.cl + ' : ' + faits + ' bulletin(s) publié(s)', err.length ? 'warn' : 'success');
 }
 
 
