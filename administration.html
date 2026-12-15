@@ -27012,10 +27012,11 @@ function _svF(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3
 // Nouveau dû : statut MENA (K) prioritaire ; sinon NAFF l'emporte ; statut vide + dû au tarif NAFF → NAFF
 function _svNouveau(l) {
   var cl = String(l[0]), niv = /^2NDE/i.test(cl) ? '2NDE' : /^1ERE/i.test(cl) ? '1ERE' : /^TLE/i.test(cl) ? 'TLE' : '';
-  var T = (SV.d.tarifs || {})[niv]; if (!T) return { st: '', du: l[11] };
+  var dec = parseInt(String(l[12] == null ? '' : l[12]).replace(/[^0-9]/g, ''), 10);   // montant décidé par la Directrice (prioritaire)
+  var T = (SV.d.tarifs || {})[niv]; if (!T) return { st: '', du: dec > 0 ? dec : l[11], dec: dec > 0 };
   var k = _svN(l[10]), g = _svN(l[6]), p = _svN(l[4]), du = Number(l[11]) || 0;
   var st = (k === 'AFF' || k === 'NAFF') ? k : ((g === 'NAFF' || p === 'NAFF' || (!p && du === T.NAFF)) ? 'NAFF' : (g === 'AFF' ? 'AFF' : (p === 'AFF' ? 'AFF' : '')));
-  return { st: st, du: st ? T[st] : du };
+  return { st: st, du: dec > 0 ? dec : (st ? T[st] : du), dec: dec > 0 };
 }
 function _svDroits() {
   var e = SV.d.etat || {}, pf = SV.d.profil, dir = pf === 'DIR' || pf === 'FOND';
@@ -27039,7 +27040,7 @@ function svAfficher(px) {
   var h = '<div style="font-size:0.8em;margin-bottom:8px">' + etape('EDU', '1. Éducateur') + etape('COM', '2. Comptable') + etape('DIR', '3. Directrice (publié)') + '</div>';
   h += '<div style="font-size:0.78em;color:#546E7A;margin-bottom:8px">' + (D.pf === 'EDU' ? 'Remplissez <b>Statut fiche</b> et <b>Sexe</b> d\'après vos listes papier, classe par classe, puis « J\'ai terminé ».'
     : D.pf === 'COM' ? (e.EDU ? 'Vérifiez sur le site MENA (reçu : « AFFECTÉ » / « NON AFFECTÉ ») les lignes « À vérifier » et remplissez <b>Statut MENA</b>, puis « J\'ai terminé ».' : '⏳ En attente de l\'Éducateur.')
-    : 'Contrôlez, corrigez si besoin, puis « Simuler » et « Publier ». Rien ne change dans la scolarité avant « Publier ».') + ' — <b>' + vides + '</b> élève(s) sans statut saisi.</div>';
+    : 'Contrôlez, corrigez si besoin. Vous pouvez fixer vous-même le <b>montant à payer</b> d\'un élève (colonne violette ; vide = tarif automatique). Puis « Simuler » et « Publier ». Rien ne change dans la scolarité avant « Publier ».') + ' — <b>' + vides + '</b> élève(s) sans statut saisi.</div>';
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">'
     + '<select id="' + px + 'SVClasse" onchange="svAfficher(\'' + px + '\')" style="padding:6px;border-radius:8px;border:1.5px solid #1F3864;font-weight:700">' + classes.map(function (c) { return '<option' + (c === cl ? ' selected' : '') + '>' + _ebEsc(c) + '</option>'; }).join('') + '</select>'
     + '<select id="' + px + 'SVFiltre" onchange="svAfficher(\'' + px + '\')" style="padding:6px;border-radius:8px;border:1.5px solid var(--border)">'
@@ -27061,14 +27062,16 @@ function svAfficher(px) {
     return true;
   });
   h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78em"><tr style="background:#1F3864;color:#fff">'
-    + ['N°', 'Nom et prénoms', 'Statut PSS', 'Statut fiche', 'Sexe', 'À vérifier', 'Statut MENA', 'Dû actuel → Nouveau dû'].map(function (t) { return '<th style="padding:5px;text-align:left">' + t + '</th>'; }).join('') + '</tr>';
+    + ['N°', 'Nom et prénoms', 'Statut PSS', 'Statut fiche', 'Sexe', 'À vérifier', 'Statut MENA', 'Dû actuel → Nouveau dû', 'Montant décidé (Directrice)'].map(function (t) { return '<th style="padding:5px;text-align:left">' + t + '</th>'; }).join('') + '</tr>';
   rows.forEach(function (l) {
     var i = L.indexOf(l), nv = _svNouveau(l), du = Number(l[11]) || 0, coul = nv.du > du ? '#C62828' : nv.du < du ? '#2E7D32' : '#37474F';
     var sel = function (champ, idx, liste, ok) { return ok ? '<select onchange="svModif(\'' + px + '\',' + i + ',\'' + champ + '\',' + idx + ',this.value)" style="padding:3px;border-radius:6px;border:1.5px solid ' + (champ === 'K' ? '#E57373' : '#FBC02D') + ';background:' + (champ === 'K' ? '#FFEBEE' : '#FFFDE7') + '">' + opt(l[idx], liste) + '</select>' : _ebEsc(l[idx] || '—'); };
     h += '<tr style="border-bottom:1px solid #ECEFF1"><td style="padding:4px">' + _ebEsc(l[1]) + '</td><td style="padding:4px">' + _ebEsc(l[3]) + '</td><td style="padding:4px">' + _ebEsc(l[4] || '—') + '</td>'
       + '<td style="padding:4px">' + sel('G', 6, ['AFF', 'NAFF'], D.G) + '</td><td style="padding:4px">' + sel('H', 7, ['F', 'M'], D.G) + '</td>'
       + '<td style="padding:4px;color:#B71C1C;font-size:0.92em">' + _ebEsc(l[9] || '') + '</td><td style="padding:4px">' + sel('K', 10, ['AFF', 'NAFF'], D.K) + '</td>'
-      + '<td style="padding:4px;white-space:nowrap;font-weight:700;color:' + coul + '" id="' + px + 'SVDu' + i + '">' + _svF(du) + (nv.du !== du ? ' → ' + _svF(nv.du) : '') + ' F</td></tr>';
+      + '<td style="padding:4px;white-space:nowrap;font-weight:700;color:' + coul + '" id="' + px + 'SVDu' + i + '">' + _svF(du) + (nv.du !== du ? ' → ' + _svF(nv.du) : '') + ' F' + (nv.dec ? ' ✍️' : '') + '</td>'
+      + '<td style="padding:4px">' + (D.dir && !e.DIR ? '<input type="number" min="0" step="500" value="' + _ebEsc(l[12] || '') + '" placeholder="auto" onchange="svModif(\'' + px + '\',' + i + ',\'L\',12,this.value)" style="width:90px;padding:3px;border-radius:6px;border:1.5px solid #6A1B9A;background:#F3E5F5">'
+        : (l[12] ? '<b>' + _svF(l[12]) + ' F</b>' : '<span style="color:#90A4AE">auto</span>')) + '</td></tr>';
   });
   h += '</table></div>';
   if (!rows.length) h += '<p style="text-align:center;color:var(--gris);font-size:0.8em">Aucun élève pour ce filtre.</p>';
@@ -27079,7 +27082,7 @@ function svAfficher(px) {
 function svModif(px, i, champ, idx, val) {
   var l = SV.d.lignes[i]; l[idx] = val; SV.modif[l[2] + '|' + champ] = { matricule: l[2], champ: champ, valeur: val };
   var nv = _svNouveau(l), du = Number(l[11]) || 0, td = document.getElementById(px + 'SVDu' + i);
-  if (td) { td.style.color = nv.du > du ? '#C62828' : nv.du < du ? '#2E7D32' : '#37474F'; td.textContent = _svF(du) + (nv.du !== du ? ' → ' + _svF(nv.du) : '') + ' F'; }
+  if (td) { td.style.color = nv.du > du ? '#C62828' : nv.du < du ? '#2E7D32' : '#37474F'; td.textContent = _svF(du) + (nv.du !== du ? ' → ' + _svF(nv.du) : '') + ' F' + (nv.dec ? ' ✍️' : ''); }
   _svCompteur(px);
 }
 function _svCompteur(px) { var n = Object.keys(SV.modif).length, b = document.getElementById(px + 'SVNb'); if (b) b.textContent = n ? '(' + n + ')' : ''; }
