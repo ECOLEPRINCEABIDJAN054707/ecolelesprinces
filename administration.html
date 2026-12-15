@@ -731,6 +731,13 @@ table tr:nth-child(even){background:#F8FAFD}
       <div id="dirLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
     </div>
   </div>
+  <!-- 15/12/2026 — VÉRIFICATION STATUT AFF/NAFF 1ères & Terminales (STATUT_VERIF.gs) — CPP LES PRINCES : Éducateur → Comptable → Directrice -->
+  <div class="section" id="dirSecStatutVerif" style="display:none">
+    <div class="sec-head sec-or" onclick="toggleSec(this); svCharger('dir')">
+      <h3>📋 Vérification statut AFF/NAFF — 1ères &amp; Terminales <span id="dirSVInfo" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
+    </div>
+    <div class="sec-body"><div id="dirSVZone" style="padding:10px 14px"><p style="text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div></div>
+  </div>
   <div class="section" id="dirSecInscLigne">
     <div class="sec-head sec-vert" onclick="toggleSec(this); islCharger('dir')">
       <h3>🖥️ Inscription en ligne &amp; statut AFF / NAFF <span id="dirISLCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
@@ -3616,6 +3623,13 @@ async function sauvegarderPersonnelDir(idx) {
       <div id="comLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
     </div>
   </div>
+  <!-- 15/12/2026 — VÉRIFICATION STATUT AFF/NAFF 1ères & Terminales (STATUT_VERIF.gs) — CPP LES PRINCES : Éducateur → Comptable → Directrice -->
+  <div class="section" id="comSecStatutVerif" style="display:none">
+    <div class="sec-head sec-or" onclick="toggleSec(this); svCharger('com')">
+      <h3>📋 Vérification statut AFF/NAFF — 1ères &amp; Terminales <span id="comSVInfo" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
+    </div>
+    <div class="sec-body"><div id="comSVZone" style="padding:10px 14px"><p style="text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div></div>
+  </div>
   <div class="section" id="comSecInscLigne">
     <div class="sec-head sec-vert" onclick="toggleSec(this); islCharger('com')">
       <h3>🖥️ Inscription en ligne &amp; statut AFF / NAFF <span id="comISLCount" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
@@ -4714,6 +4728,13 @@ async function attribuerMatriculeCom() {
       </div>
       <div id="eduLSCZone" style="padding:0 14px 14px;overflow-x:auto"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger les classes.</p></div>
     </div>
+  </div>
+  <!-- 15/12/2026 — VÉRIFICATION STATUT AFF/NAFF 1ères & Terminales (STATUT_VERIF.gs) — CPP LES PRINCES : Éducateur → Comptable → Directrice -->
+  <div class="section" id="eduSecStatutVerif" style="display:none">
+    <div class="sec-head sec-or" onclick="toggleSec(this); svCharger('edu')">
+      <h3>📋 Vérification statut AFF/NAFF — 1ères &amp; Terminales <span id="eduSVInfo" style="font-size:0.78em;opacity:0.9"></span></h3><span class="arr">▼</span>
+    </div>
+    <div class="sec-body"><div id="eduSVZone" style="padding:10px 14px"><p style="text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div></div>
   </div>
   <div class="section" id="eduSecInscLigne">
     <div class="sec-head sec-vert" onclick="toggleSec(this); islCharger('edu')">
@@ -26965,6 +26986,142 @@ async function _cbPublierClasse(pfx, k, C, c, liste) {
   if (zone()) zone().innerHTML = _cbPubEtat(C) + (dossier ? ' · <a href="' + _ebEsc(dossier) + '" target="_blank">📁 Drive</a>' : '')
     + (err.length ? '<br><span style="color:#C62828">' + err.length + ' problème(s) — recliquez sur Publier pour reprendre</span>' : '');
   showToast(err.length ? '⚠️ ' + C.cl + ' : ' + faits + ' publié(s), reste à reprendre' : '✅ ' + C.cl + ' : ' + faits + ' bulletin(s) publié(s)', err.length ? 'warn' : 'success');
+}
+
+
+// ═══ 15/12/2026 — VÉRIFICATION STATUT AFF/NAFF (1ères & Terminales, CPP LES PRINCES) — serveur : STATUT_VERIF.gs, type STATUT_VERIF ═══
+// Éducateur : statut fiche + sexe → « J'ai terminé » ; Comptable : statut MENA → « J'ai terminé » ; Directrice : contrôle, simule, publie.
+var SV = { d: null, modif: {}, ecole: 'CPP LES PRINCES' };
+setInterval(function () {
+  var ec = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.ecole) ? String(currentStaff.ecole).toUpperCase().trim() : '';
+  var pf = (typeof currentStaff !== 'undefined' && currentStaff && currentStaff.profil) || '';
+  ['dir', 'com', 'edu'].forEach(function (px) {
+    var sec = document.getElementById(px + 'SecStatutVerif'); if (!sec) return;
+    var voir = ec === 'CPP LES PRINCES' || pf === 'FOND';
+    if ((sec.style.display !== 'none') !== voir) sec.style.display = voir ? '' : 'none';
+  });
+}, 1000);
+async function _svPost(corps) {
+  var c = _pssCompte(); if (!c) throw new Error('Session expirée : reconnectez-vous');
+  var resp = await pssFetch(APPS_SCRIPT_POINTAGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(Object.assign({ type: 'STATUT_VERIF', staffMatricule: c.matricule, staffCode: c.code, ecole: SV.ecole }, corps)) });
+  var r = await resp.json(); if (!r || !r.ok) throw new Error((r && r.error) || 'Erreur serveur'); return r;
+}
+function _svN(x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]/g, ''); }
+function _svF(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+// Nouveau dû : statut MENA (K) prioritaire ; sinon NAFF l'emporte ; statut vide + dû au tarif NAFF → NAFF
+function _svNouveau(l) {
+  var cl = String(l[0]), niv = /^2NDE/i.test(cl) ? '2NDE' : /^1ERE/i.test(cl) ? '1ERE' : /^TLE/i.test(cl) ? 'TLE' : '';
+  var T = (SV.d.tarifs || {})[niv]; if (!T) return { st: '', du: l[11] };
+  var k = _svN(l[10]), g = _svN(l[6]), p = _svN(l[4]), du = Number(l[11]) || 0;
+  var st = (k === 'AFF' || k === 'NAFF') ? k : ((g === 'NAFF' || p === 'NAFF' || (!p && du === T.NAFF)) ? 'NAFF' : (g === 'AFF' ? 'AFF' : (p === 'AFF' ? 'AFF' : '')));
+  return { st: st, du: st ? T[st] : du };
+}
+function _svDroits() {
+  var e = SV.d.etat || {}, pf = SV.d.profil, dir = pf === 'DIR' || pf === 'FOND';
+  return { G: !e.DIR && (dir || (pf === 'EDU' && !e.EDU)), K: !e.DIR && (dir || (pf === 'COM' && e.EDU && !e.COM)), dir: dir, pf: pf, e: e };
+}
+async function svCharger(px, force) {
+  var z = document.getElementById(px + 'SVZone'); if (!z) return;
+  if (SV.d && !force) { svAfficher(px); return; }
+  z.innerHTML = '<p style="text-align:center;font-size:0.82em">⏳ Chargement…</p>';
+  try { SV.d = await _svPost({ action: 'LIRE' }); SV.modif = {}; svAfficher(px); }
+  catch (e) { z.innerHTML = '<p style="color:#C62828;font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
+}
+function svAfficher(px) {
+  var z = document.getElementById(px + 'SVZone'); if (!z || !SV.d) return;
+  var D = _svDroits(), e = D.e, L = SV.d.lignes || [];
+  var classes = []; L.forEach(function (l) { if (classes.indexOf(l[0]) < 0) classes.push(l[0]); }); classes.sort();
+  var selCl = document.getElementById(px + 'SVClasse'), cl = selCl ? selCl.value : (classes[0] || '');
+  var selF = document.getElementById(px + 'SVFiltre'), filtre = selF ? selF.value : 'tous';
+  var etape = function (cle, lib) { return '<span style="display:inline-block;margin:2px 6px 2px 0;padding:3px 8px;border-radius:12px;font-weight:700;background:' + (e[cle] ? '#E8F5E9;color:#2E7D32' : '#ECEFF1;color:#546E7A') + '">' + (e[cle] ? '✅ ' : '⏳ ') + lib + (e[cle] ? ' — ' + _ebEsc(e[cle]) : '') + '</span>'; };
+  var vides = L.filter(function (l) { return !_svN(l[6]) && !_svN(l[10]); }).length;
+  var h = '<div style="font-size:0.8em;margin-bottom:8px">' + etape('EDU', '1. Éducateur') + etape('COM', '2. Comptable') + etape('DIR', '3. Directrice (publié)') + '</div>';
+  h += '<div style="font-size:0.78em;color:#546E7A;margin-bottom:8px">' + (D.pf === 'EDU' ? 'Remplissez <b>Statut fiche</b> et <b>Sexe</b> d\'après vos listes papier, classe par classe, puis « J\'ai terminé ».'
+    : D.pf === 'COM' ? (e.EDU ? 'Vérifiez sur le site MENA (reçu : « AFFECTÉ » / « NON AFFECTÉ ») les lignes « À vérifier » et remplissez <b>Statut MENA</b>, puis « J\'ai terminé ».' : '⏳ En attente de l\'Éducateur.')
+    : 'Contrôlez, corrigez si besoin, puis « Simuler » et « Publier ». Rien ne change dans la scolarité avant « Publier ».') + ' — <b>' + vides + '</b> élève(s) sans statut saisi.</div>';
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">'
+    + '<select id="' + px + 'SVClasse" onchange="svAfficher(\'' + px + '\')" style="padding:6px;border-radius:8px;border:1.5px solid #1F3864;font-weight:700">' + classes.map(function (c) { return '<option' + (c === cl ? ' selected' : '') + '>' + _ebEsc(c) + '</option>'; }).join('') + '</select>'
+    + '<select id="' + px + 'SVFiltre" onchange="svAfficher(\'' + px + '\')" style="padding:6px;border-radius:8px;border:1.5px solid var(--border)">'
+    + [['tous', 'Tous les élèves'], ['verif', '⚠️ À vérifier'], ['vide', 'Statut non saisi'], ['hausse', '⬆️ Montant qui augmente']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === filtre ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+    + '<button onclick="svEnregistrer(\'' + px + '\')" style="padding:6px 12px;background:#1565C0;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">💾 Enregistrer <span id="' + px + 'SVNb"></span></button>'
+    + ((D.pf === 'EDU' && !e.EDU) || (D.pf === 'COM' && e.EDU && !e.COM) ? '<button onclick="svTerminer(\'' + px + '\')" style="padding:6px 12px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">✅ J\'ai terminé</button>' : '')
+    + (D.dir && !e.DIR ? '<button onclick="svSimuler(\'' + px + '\', false)" style="padding:6px 12px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🔎 Simuler</button>'
+      + '<button onclick="svSimuler(\'' + px + '\', true)" style="padding:6px 12px;background:#B71C1C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📤 Publier</button>' : '')
+    + (D.dir ? '<button onclick="svRouvrir(\'' + px + '\')" style="padding:6px 10px;background:#fff;color:#B71C1C;border:1.5px solid #B71C1C;border-radius:8px;cursor:pointer">↩️ Rouvrir une étape</button>' : '')
+    + '<button onclick="svCharger(\'' + px + '\', true)" style="padding:6px 10px;background:#ECEFF1;border:none;border-radius:8px;cursor:pointer">🔄</button></div>';
+  h += '<div id="' + px + 'SVRes"></div>';
+  var opt = function (val, liste) { return '<option value=""></option>' + liste.map(function (o) { return '<option' + (_svN(val) === o ? ' selected' : '') + '>' + o + '</option>'; }).join(''); };
+  var rows = L.filter(function (l) {
+    if (l[0] !== cl) return false;
+    var nv = _svNouveau(l);
+    if (filtre === 'verif') return String(l[9] || '').trim() !== '';
+    if (filtre === 'vide') return !_svN(l[6]) && !_svN(l[10]);
+    if (filtre === 'hausse') return nv.du > (Number(l[11]) || 0);
+    return true;
+  });
+  h += '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.78em"><tr style="background:#1F3864;color:#fff">'
+    + ['N°', 'Nom et prénoms', 'Statut PSS', 'Statut fiche', 'Sexe', 'À vérifier', 'Statut MENA', 'Dû actuel → Nouveau dû'].map(function (t) { return '<th style="padding:5px;text-align:left">' + t + '</th>'; }).join('') + '</tr>';
+  rows.forEach(function (l) {
+    var i = L.indexOf(l), nv = _svNouveau(l), du = Number(l[11]) || 0, coul = nv.du > du ? '#C62828' : nv.du < du ? '#2E7D32' : '#37474F';
+    var sel = function (champ, idx, liste, ok) { return ok ? '<select onchange="svModif(\'' + px + '\',' + i + ',\'' + champ + '\',' + idx + ',this.value)" style="padding:3px;border-radius:6px;border:1.5px solid ' + (champ === 'K' ? '#E57373' : '#FBC02D') + ';background:' + (champ === 'K' ? '#FFEBEE' : '#FFFDE7') + '">' + opt(l[idx], liste) + '</select>' : _ebEsc(l[idx] || '—'); };
+    h += '<tr style="border-bottom:1px solid #ECEFF1"><td style="padding:4px">' + _ebEsc(l[1]) + '</td><td style="padding:4px">' + _ebEsc(l[3]) + '</td><td style="padding:4px">' + _ebEsc(l[4] || '—') + '</td>'
+      + '<td style="padding:4px">' + sel('G', 6, ['AFF', 'NAFF'], D.G) + '</td><td style="padding:4px">' + sel('H', 7, ['F', 'M'], D.G) + '</td>'
+      + '<td style="padding:4px;color:#B71C1C;font-size:0.92em">' + _ebEsc(l[9] || '') + '</td><td style="padding:4px">' + sel('K', 10, ['AFF', 'NAFF'], D.K) + '</td>'
+      + '<td style="padding:4px;white-space:nowrap;font-weight:700;color:' + coul + '" id="' + px + 'SVDu' + i + '">' + _svF(du) + (nv.du !== du ? ' → ' + _svF(nv.du) : '') + ' F</td></tr>';
+  });
+  h += '</table></div>';
+  if (!rows.length) h += '<p style="text-align:center;color:var(--gris);font-size:0.8em">Aucun élève pour ce filtre.</p>';
+  z.innerHTML = h;
+  var info = document.getElementById(px + 'SVInfo'); if (info) info.textContent = '(' + L.length + ' élèves' + (vides ? ', ' + vides + ' à saisir' : '') + ')';
+  _svCompteur(px);
+}
+function svModif(px, i, champ, idx, val) {
+  var l = SV.d.lignes[i]; l[idx] = val; SV.modif[l[2] + '|' + champ] = { matricule: l[2], champ: champ, valeur: val };
+  var nv = _svNouveau(l), du = Number(l[11]) || 0, td = document.getElementById(px + 'SVDu' + i);
+  if (td) { td.style.color = nv.du > du ? '#C62828' : nv.du < du ? '#2E7D32' : '#37474F'; td.textContent = _svF(du) + (nv.du !== du ? ' → ' + _svF(nv.du) : '') + ' F'; }
+  _svCompteur(px);
+}
+function _svCompteur(px) { var n = Object.keys(SV.modif).length, b = document.getElementById(px + 'SVNb'); if (b) b.textContent = n ? '(' + n + ')' : ''; }
+async function svEnregistrer(px, silencieux) {
+  var liste = Object.keys(SV.modif).map(function (k) { return SV.modif[k]; });
+  if (!liste.length) { if (!silencieux) showToast('Rien à enregistrer', 'warn'); return true; }
+  try {
+    for (var i = 0; i < liste.length; i += 100) await _svPost({ action: 'ENREG', lignes: liste.slice(i, i + 100) });
+    SV.modif = {}; _svCompteur(px); if (!silencieux) showToast('✅ ' + liste.length + ' modification(s) enregistrée(s)', 'success'); return true;
+  } catch (e) { showToast('❌ ' + e.message, 'error'); return false; }
+}
+async function svTerminer(px) {
+  if (!confirm('Confirmer que vous avez TERMINÉ votre partie pour toutes les classes ?\nVous ne pourrez plus modifier ensuite.')) return;
+  if (!(await svEnregistrer(px, true))) return;
+  try { var r = await _svPost({ action: 'TERMINER' }); SV.d.etat = r.etat; svAfficher(px); showToast('✅ Étape terminée — merci', 'success'); }
+  catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+async function svRouvrir(px) {
+  var et = prompt('Rouvrir quelle étape ? Tapez EDU (Éducateur), COM (Comptable) ou DIR (publication)\n(rouvrir une étape rouvre aussi les suivantes)');
+  et = String(et || '').trim().toUpperCase(); if (['EDU', 'COM', 'DIR'].indexOf(et) < 0) return;
+  try { var r = await _svPost({ action: 'ROUVRIR', etape: et }); SV.d.etat = r.etat; svAfficher(px); showToast('↩️ Étape ' + et + ' rouverte', 'success'); }
+  catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+async function svSimuler(px, publier) {
+  if (!(await svEnregistrer(px, true))) return;
+  var zr = document.getElementById(px + 'SVRes');
+  if (publier && !confirm('PUBLIER : les statuts, montants dus, soldes et sexes seront mis à jour dans la scolarité (SYNTHESE et classes).\nLes parents le verront immédiatement. Continuer ?')) return;
+  try {
+    var r, tour = 0, total = 0;
+    do {
+      if (zr) zr.innerHTML = '<p style="font-size:0.82em">⏳ ' + (publier ? 'Publication' : 'Simulation') + ' en cours…' + (total ? ' (' + total + ' élèves écrits)' : '') + '</p>';
+      r = await _svPost({ action: publier ? 'PUBLIER' : 'SIMULER', max: 120 }); total += r.ecrits || 0; tour++;
+    } while (publier && r.reste > 0 && tour < 15);
+    SV.d.etat = r.etat;
+    var liste = function (t, a, c) { return a && a.length ? '<details style="margin-top:4px"><summary style="cursor:pointer;color:' + c + ';font-weight:700">' + t + ' (' + a.length + ')</summary><div style="max-height:220px;overflow:auto;font-size:0.92em">' + a.map(_ebEsc).join('<br>') + '</div></details>' : ''; };
+    var h = '<div style="background:' + (publier ? '#E8F5E9' : '#F3E5F5') + ';border-radius:8px;padding:8px 10px;font-size:0.8em;margin-bottom:8px">'
+      + '<b>' + (publier ? (r.reste ? '⚠️ Publication partielle — recliquez sur Publier' : '✅ Publié') : '🔎 Simulation (rien n\'est modifié)') + '</b> — '
+      + r.statuts + ' statut(s), ' + r.montants + ' montant(s) dû(s), ' + r.sexes + ' sexe(s)'
+      + liste('⬆️ Montants qui augmentent', r.hausses, '#C62828') + liste('⚠️ Trop perçus', r.trop, '#E65100') + '</div>';
+    if (publier) { await svCharger(px, true); zr = document.getElementById(px + 'SVRes'); }
+    if (zr) zr.innerHTML = h;
+  } catch (e) { if (zr) zr.innerHTML = '<p style="color:#C62828;font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
 }
 
 
