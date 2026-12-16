@@ -2233,6 +2233,43 @@ async function validerAppel() {
   try { await _validerAppelInterne(); }
   finally { window._appelEnCours = false; if (btnVA) btnVA.disabled = false; }
 }
+// ⚠️ NOUVEAU 16/12/2026 — Règle de ponctualité : retard de plus de 10 min au 1er appel → le professeur est prévenu
+// avant l'appel des séances qui ne seront pas payées automatiquement (transmises à la Direction pour décision).
+const TOLERANCE_RETARD_MIN = 10;
+function _alerteRetardAppel(maintenant) {
+  return new Promise(resolve => {
+    try {
+      if (!coursActuel) return resolve(true);
+      const auj = formatDate(maintenant);
+      if (coursActuel.horodatageAppel && coursActuel.dateAppel === auj) return resolve(true);   // appel déjà fait : pas de 2e alerte
+      const dE = parseMin(coursActuel.heureDebutEDT), fE = parseMin(coursActuel.heureFinEDT);
+      const ap = maintenant.getHours() * 60 + maintenant.getMinutes();
+      coursActuel.retardSignale = 0;
+      if (dE === null || fE === null || fE <= dE) return resolve(true);
+      const retard = ap - dE;
+      if (retard <= TOLERANCE_RETARD_MIN) return resolve(true);
+      coursActuel.retardSignale = retard;
+      // séances de 55 min du créneau ; une séance n'est payée automatiquement que si l'appel est fait dans ses 10 premières minutes
+      const nb = Math.max(1, Math.round((fE - dE) / 55)), pas = (fE - dE) / nb, perdues = [];
+      for (let k = 0; k < nb; k++) { const a = Math.round(dE + k * pas), b = Math.round(dE + (k + 1) * pas); if (ap > a + TOLERANCE_RETARD_MIN) perdues.push(minStr(a) + '–' + minStr(b)); }
+      const fond = document.createElement('div');
+      fond.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px';
+      fond.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-family:inherit">'
+        + '<div style="font-size:40px;text-align:center">⏰</div>'
+        + '<h3 style="margin:6px 0 10px;text-align:center;color:#C62828">Vous êtes en retard de ' + retard + ' min</h3>'
+        + '<p style="font-size:14px;line-height:1.5;margin:0 0 10px">Cours prévu à <b>' + minStr(dE) + '</b>, appel à <b>' + minStr(ap) + '</b>.</p>'
+        + '<p style="font-size:14px;line-height:1.5;margin:0 0 10px;background:#FFF3E0;border-radius:8px;padding:10px">'
+        + (perdues.length === nb ? 'Ce cours' : 'La ou les séance(s) <b>' + perdues.join(', ') + '</b>')
+        + ' <b>ne sera pas payé(e) automatiquement</b> : elle est transmise à la Direction pour décision.</p>'
+        + '<p style="font-size:12px;color:#666;margin:0 0 14px">Règle de l\'établissement : tolérance de ' + TOLERANCE_RETARD_MIN + ' minutes. Ce retard est enregistré.</p>'
+        + '<button id="_retOk" style="width:100%;padding:13px;background:#1F4E79;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:15px;margin-bottom:8px">J\'ai compris — faire l\'appel</button>'
+        + '<button id="_retNon" style="width:100%;padding:11px;background:#ECEFF1;color:#37474F;border:none;border-radius:10px;font-weight:600;font-size:14px">Annuler</button></div>';
+      document.body.appendChild(fond);
+      fond.querySelector('#_retOk').onclick = () => { fond.remove(); resolve(true); };
+      fond.querySelector('#_retNon').onclick = () => { fond.remove(); coursActuel.retardSignale = 0; resolve(false); };
+    } catch (e) { resolve(true); }   // en cas de souci, l'appel n'est jamais bloqué
+  });
+}
 async function _validerAppelInterne() {
   const maintenant = new Date();
   const horodatage = formatHeure(maintenant);
@@ -2253,6 +2290,7 @@ async function _validerAppelInterne() {
                 : "🚫 Appel impossible : position hors de l'établissement.", 'error');
     return; // l'appel n'est PAS enregistré
   }
+  if (!(await _alerteRetardAppel(maintenant))) return;   // 16/12/2026 — retard signalé au professeur
 
   // ── Suite normale de validerAppel, inchangée ──
   // ⚠️ CORRECTIF 07/10/2026 — un cours garde l'heure de son PREMIER appel (avant : un second appel la remplaçait,
@@ -2288,6 +2326,7 @@ async function _validerAppelInterne() {
       date:formatDate(maintenant), heure:horodatage, classe:k,
       matiere:coursActuel.matiere, enseignant:user.nom, ecole:user.ecole,
       heureDebutEDT:coursActuel.heureDebutEDT, heureFinEDT:coursActuel.heureFinEDT,
+      retardSignale:coursActuel.retardSignale||0,
       totalEleves:elK.length, nbPresents:pK, taux:Math.round(pK / Math.max(elK.length,1) * 100),
       absences: elK.filter(e=>e.statut!=='present').map(e=>({
         date:formatDate(maintenant), heure:horodatage, matricule:e.matricule,
@@ -2737,6 +2776,10 @@ let matieres = (data && data.ok && data.matieres) ? data.matieres.slice() : [];
       matieres = matieres.filter(m => !_estFr(m) && !_estSousFr(m)).concat(['COMP FRANCAISE', 'ORTH GRAMMAIRE', 'EX ORALE']);
     }
     if (!estNiveau1erCycle && /^(2NDE|1ERE|TLE)/i.test(String(classe || '').trim())) matieres = matieres.filter(m => !/^EDHC$/i.test(String(m).trim()));   // pas d'EDHC au lycée
+    // 14/12/2026 — règle du Fondateur : au 2nd cycle, PAS de sous-matières (Expression orale, Composition, Orthographe) : une seule matière « FRANCAIS »
+    if (!estNiveau1erCycle && /^(2NDE|1ERE|TLE)/i.test(String(classe || '').trim()) && matieres.some(m => _estFr(m) || _estSousFr(m))) {
+      matieres = matieres.filter(m => !_estFr(m) && !_estSousFr(m)).concat(['FRANCAIS']);
+    }
     // une seule écriture par matière (« Ex Orale » = « EX ORALE », « ANG » = « ANGLAIS »)
     const _vuesMat = {};
     matieres = matieres.filter(m => { const k = (typeof _cleMatiere === 'function') ? _cleMatiere(m) : String(m).toUpperCase().trim(); if (_vuesMat[k]) return false; _vuesMat[k] = 1; return true; });
@@ -4642,6 +4685,7 @@ function eboEnvoyerSaisie(verifier) {
       showToast(d ? ('🚫 Vous êtes à ' + txt + " de l'établissement — appel impossible. Rendez-vous à l'école pour faire l'appel.") : "🚫 Appel impossible : position hors de l'établissement.", 'error');
       return;
     }
+    if (!(await _alerteRetardAppel(maintenant))) return;   // 16/12/2026 — retard signalé au professeur
     if (!coursActuel.horodatageAppel || coursActuel.dateAppel !== auj) coursActuel.horodatageAppel = horodatage;
     coursActuel.dateAppel = auj;
     coursActuel.statuts = _statutsAppel();
