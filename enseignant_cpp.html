@@ -1261,6 +1261,12 @@ async function chargerClasses(opts) {
     // (serveur OK mais emploi du temps vide : comme avant, toutes les classes de l'école restent proposées)
     if (depuisMemoire) setTimeout(() => chargerClasses({ frais: true }), 50);   // 3. mise à jour silencieuse depuis le serveur
 classes.sort((a, b) => a.localeCompare(b, 'fr'));
+    // 17/12/2026 — maître qui tient plusieurs classes : la carte d'accueil propose toutes ses classes
+    if (user.niveau === 'primaire') {
+      const _avant = (window._classesMaitre || []).join('|');
+      window._classesMaitre = classes.slice();
+      if (_avant !== classes.join('|')) _dessinerCartePrimaire();
+    }
     sels.forEach(id => {
       const sel = document.getElementById(id);
       if (!sel) return;
@@ -1356,11 +1362,7 @@ async function chargerMesCoursDuJour() {
   // la recherche EDT_PAR_PROF échoue toujours pour ces comptes.
   // On propose directement de démarrer le cours dans leur classe déclarée au login.
   if (user.niveau === 'primaire' && user.classeDefaut) {
-    container.innerHTML = '<div class="card"><div class="card-title">📅 Votre classe aujourd\'hui</div><div class="card-body" style="padding:12px">' +
-      '<button onclick="demarrerCoursPrimaireDirect()" style="width:100%;text-align:left;padding:12px;background:var(--blue-lt);border:1.5px solid #90CAF9;border-radius:10px;font-family:inherit;cursor:pointer">' +
-      '<div style="font-weight:700;font-size:14px;color:var(--navy)">' + esc(user.classeDefaut) + '</div>' +
-      '<div style="font-size:12px;color:var(--text2);margin-top:2px">Toucher pour démarrer le cours</div>' +
-      '</button></div></div>';
+    _dessinerCartePrimaire();   // 17/12/2026 — une ou plusieurs classes
     return;
   }
   try {
@@ -1646,6 +1648,52 @@ async function demarrerCoursDepuisEDT(idx) {
   calculerEstim();
   window._classesCommunesAOuvrir = (Array.isArray(c.classesCommunes) && c.classesCommunes.length > 1) ? c.classesCommunes.slice() : null;   // 06/11/2026
   confirmerCours();
+}
+// ══════════════════════════════════════════════
+// 17/12/2026 — PRIMAIRE : UN MAÎTRE POUR PLUSIEURS CLASSES (ex. GUINGLO VILLE, CP1 → CM2)
+// La carte d'accueil montre toutes les classes du maître (EDT_PAR_PROF). Toucher une classe la rend
+// « classe active » (appel, cahier, chefs de classe) ; le grand bouton démarre le cours de la classe active.
+// Un maître d'une seule classe garde exactement l'ancien affichage.
+// ══════════════════════════════════════════════
+function _dessinerCartePrimaire() {
+  const container = document.getElementById('mesCoursJourZone');
+  if (!container || !user || user.niveau !== 'primaire' || !user.classeDefaut) return;
+  const n = x => String(x || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+  const liste = (Array.isArray(window._classesMaitre) && window._classesMaitre.length) ? window._classesMaitre : [user.classeDefaut];
+  if (liste.length <= 1) {
+    container.innerHTML = '<div class="card"><div class="card-title">📅 Votre classe aujourd\'hui</div><div class="card-body" style="padding:12px">' +
+      '<button onclick="demarrerCoursPrimaireDirect()" style="width:100%;text-align:left;padding:12px;background:var(--blue-lt);border:1.5px solid #90CAF9;border-radius:10px;font-family:inherit;cursor:pointer">' +
+      '<div style="font-weight:700;font-size:14px;color:var(--navy)">' + esc(user.classeDefaut) + '</div>' +
+      '<div style="font-size:12px;color:var(--text2);margin-top:2px">Toucher pour démarrer le cours</div>' +
+      '</button></div></div>';
+    return;
+  }
+  let html = '<div class="card"><div class="card-title">📅 Vos classes aujourd\'hui (' + liste.length + ')</div><div class="card-body" style="padding:12px">' +
+    '<div style="font-size:12px;color:var(--text2);margin-bottom:8px">Touchez une classe pour la choisir, puis démarrez le cours.</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">';
+  liste.forEach((c, i) => {
+    const actif = n(c) === n(user.classeDefaut);
+    html += '<button onclick="choisirClassePrimaire(' + i + ')" style="flex:1 0 28%;padding:10px 6px;border-radius:10px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;' +
+      (actif ? 'background:var(--navy);color:#fff;border:2px solid var(--navy)' : 'background:#fff;color:var(--navy);border:1.5px solid #90CAF9') + '">' +
+      (actif ? '✓ ' : '') + esc(c) + '</button>';
+  });
+  html += '</div><button onclick="demarrerCoursPrimaireDirect()" style="width:100%;text-align:left;padding:12px;background:var(--blue-lt);border:1.5px solid #90CAF9;border-radius:10px;font-family:inherit;cursor:pointer">' +
+    '<div style="font-weight:700;font-size:14px;color:var(--navy)">▶ Démarrer le cours — ' + esc(user.classeDefaut) + '</div>' +
+    '<div style="font-size:12px;color:var(--text2);margin-top:2px">Appel puis cahier de textes de cette classe</div>' +
+    '</button></div></div>';
+  container.innerHTML = html;
+}
+function choisirClassePrimaire(i) {
+  const c = (window._classesMaitre || [])[i];
+  if (!c || !user) return;
+  if (c !== user.classeDefaut) {
+    user.classeDefaut = c;
+    try { localStorage.setItem(CLE_SESSION, JSON.stringify(user)); } catch (e) {}
+    try { localStorage.removeItem('pss_edt_semaine'); } catch (e) {}
+    window._edtMemoire = null;
+    showToast('Classe active : ' + c, 'success');
+  }
+  _dessinerCartePrimaire();
 }
 async function demarrerCoursPrimaireDirect() {
   // (15/10/2026 : le contrôle de position à l'ouverture est fait dans confirmerCours, pour TOUS les chemins)
