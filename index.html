@@ -294,6 +294,7 @@ h1, h2, h3, h4, .login-titre, .eleve-nom, .cpp-titre, .sec-header, .header h1 { 
   <div class="sec-header" style="background:#B71C1C" onclick="toggleSec(this)">&#128221; EXAMENS BLANCS &mdash; R&Eacute;SULTATS <span>v</span></div>
   <div class="sec-body open" id="examenBlancBody"></div>
 </div>
+  <div id="sectionObjectif" style="display:none;margin:0 0 12px"></div><!-- 18/12/2026 — objectif de fin d'année (élèves 🟠 / 🔴) -->
   <div class="section" id="sectionResultats" style="display:none">
     <div class="sec-header" style="background:linear-gradient(135deg,#D4AF37,#B8860B);color:#fff" onclick="toggleSec(this)" id="titreResultats">&#128196; MES BULLETINS ET SUIVI <span>v</span></div>
     <div class="sec-body open" id="resultatsBody"></div>
@@ -1403,6 +1404,7 @@ var soldeAccesParsed = _pm(eleve.solde);
   var accesComplet = eleve.gratuit || estNouveauSansDossier2025 || soldeAccesParsed === 0;
   if (accesComplet) {
     chargerAnnonces(eleve); chargerNotes(eleve); chargerAbsences(eleve); chargerCahierTextes(eleve);
+    try { chargerObjectifParent(eleve); } catch (e) {}   // 18/12/2026 — objectif de fin d'année publié par la Direction
     // Forcer RNO pour CM2 sans décision
     if (!eleve.decision && /CM2/i.test(eleve.classe||"")) eleve.decision = "RNO";
     afficherSectionResultats(eleve);
@@ -4094,6 +4096,48 @@ async function chargerVousAvezDit(eleve) {
     });
     z.innerHTML = h + '<div style="font-size:0.75em;color:#888;text-align:center">Vos avis restent anonymes. Continuez à nous écrire !</div></div></div>';
   } catch (e) { z.innerHTML = ''; }
+}
+</script>
+<!-- ═══ OBJECTIF DE FIN D'ANNÉE (18/12/2026) — publié par la Direction (onglet OBJECTIFS_PARENTS), élèves 🟠 / 🔴 seulement ═══ -->
+<script>
+// Affiché seulement : collège / lycée, après la publication des bulletins, et si le parent a accès au bulletin (mêmes conditions de paiement).
+async function chargerObjectifParent(eleve) {
+  var zone = document.getElementById('sectionObjectif'); if (!zone || !eleve) return;
+  zone.style.display = 'none'; zone.innerHTML = '';
+  try {
+    if (!_pubT1Cycle(eleve)) return;                          // primaire : non concerné
+    if (new Date() < PUB_T1_DATE) return;                     // bulletins pas encore publiés
+    var sid = _baseAnneeActive(eleve);
+    var acc = null; try { acc = await _bulT1Acces(eleve, sid); } catch (e) { acc = null; }
+    if (acc && acc.ok === false) return;                      // même condition que le bulletin
+    var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/' + encodeURIComponent('OBJECTIFS_PARENTS!A2:L') + '?key=' + CONFIG.API_KEY + '&valueRenderOption=UNFORMATTED_VALUE';
+    var res = await pssFetch(url); if (!res.ok) return;       // onglet absent : rien à afficher
+    var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), r = null;
+    rows.forEach(function (x) { if (String(x[2] || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') === mat) r = x; });
+    if (!r) return;
+    var sit = String(r[10] || '').toLowerCase(); if (['surveiller', 'risque', 'impossible'].indexOf(sit) < 0) return;
+    var num = function (v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; };
+    var fmt = function (n) { return n.toFixed(2).replace('.', ','); };
+    var t1 = num(r[6]), t2 = num(r[7]), besoin = num(r[8]), quand = String(r[9] || '');
+    var styles = { surveiller: ['#FFF3E0', '#FB8C00', '#E65100', '&#128992;'], risque: ['#FFEBEE', '#E53935', '#B71C1C', '&#128308;'], impossible: ['#ECEFF1', '#455A64', '#263238', '&#9899;'] }[sit];
+    var moy = (t1 !== null ? 'Moyenne du 1er trimestre : <b>' + fmt(t1) + '</b>' : '') + (t2 !== null ? ' · 2e trimestre : <b>' + fmt(t2) + '</b>' : '');
+    var quandTxt = quand === 'T3' ? 'au 3e trimestre' : 'en moyenne aux 2e et 3e trimestres';
+    var corps;
+    if (sit === 'impossible' || besoin === null || besoin > 20) {
+      corps = '<p style="margin:6px 0">La moyenne annuelle de 10/20 ne peut plus être atteinte cette année.</p>'
+        + '<p style="margin:6px 0;font-weight:700">' + styles[3] + ' Merci de prendre rendez-vous avec la Direction pour faire le point sur la suite de sa scolarité.</p>';
+    } else {
+      corps = '<p style="margin:6px 0">Pour finir l\'année avec la moyenne, votre enfant doit obtenir <b style="font-size:1.1em">au moins ' + fmt(Math.max(0, besoin)) + '/20</b> ' + quandTxt + '.</p>'
+        + (sit === 'risque'
+          ? '<p style="margin:6px 0;font-weight:700">' + styles[3] + ' Un effort important est nécessaire. Merci de prendre rendez-vous avec la Direction.</p>'
+          : '<p style="margin:6px 0;font-weight:700">' + styles[3] + ' Restez attentif à son travail : il doit progresser.</p>');
+    }
+    zone.innerHTML = '<div style="background:' + styles[0] + ';border-left:6px solid ' + styles[1] + ';border-radius:12px;padding:14px 16px;font-family:Arial;color:#263238;font-size:14px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.08)">'
+      + '<div style="font-weight:800;color:' + styles[2] + ';font-size:16px;margin-bottom:4px">&#127919; Objectif de fin d\'année : 10/20</div>'
+      + (moy ? '<div style="font-size:13.5px">' + moy + '</div>' : '') + corps
+      + '<div style="font-size:11.5px;color:#78909C;margin-top:6px">Moyenne annuelle = (1er trimestre × 1 + 2e trimestre × 2 + 3e trimestre × 2) ÷ 5. Message de la Direction.</div></div>';
+    zone.style.display = 'block';
+  } catch (e) { zone.style.display = 'none'; }
 }
 </script>
 </body>
