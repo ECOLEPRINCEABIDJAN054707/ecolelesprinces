@@ -912,6 +912,13 @@ table tr:nth-child(even){background:#F8FAFD}
     <div id="cbZone_dir" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
 </div>
+  <!-- MOYENNES MENA — export trimestriel (18/12/2026) — Directeur : corrige ; Comptable : lecture + export -->
+  <div class="section" id="dirSecMena">
+  <div class="sec-head" onclick="toggleSec(this); mnaOuvrir('dir')" style="background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff">
+    <h3>📤 Moyennes MENA — export trimestriel (T1, T2, T3)</h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body"><div id="mnaZone_dir" style="padding:10px 14px 14px"></div></div>
+</div>
   <div class="section" id="dirSecPointPaie">
   <div class="sec-head sec-vert" onclick="toggleSec(this); chargerPointPaie('dir', true)">
     <h3>💰 Point de paie des enseignants — jour et mois de paie</h3><span class="arr">▼</span>
@@ -3719,6 +3726,13 @@ async function sauvegarderPersonnelDir(idx) {
     <div id="cbResume_com" style="padding:0 14px"></div>
     <div id="cbZone_com" style="padding:0 14px 14px"><p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Ouvrez la section pour charger.</p></div>
   </div>
+</div>
+  <!-- MOYENNES MENA — export trimestriel (18/12/2026) — Directeur : corrige ; Comptable : lecture + export -->
+  <div class="section" id="comSecMena">
+  <div class="sec-head" onclick="toggleSec(this); mnaOuvrir('com')" style="background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff">
+    <h3>📤 Moyennes MENA — export trimestriel (T1, T2, T3)</h3><span class="arr">▼</span>
+  </div>
+  <div class="sec-body"><div id="mnaZone_com" style="padding:10px 14px 14px"></div></div>
 </div>
   <!-- NOUVEAUX ÉLÈVES 2026-2027 — contrôle cursus (15/10/2026) -->
   <div class="section" id="comSecNouv">
@@ -27819,5 +27833,254 @@ function tb1rMajorsWord() {
   _pssWordFidele(tb1rMajors, function () { return true; }, 'PRIX_EXCELLENCE_T1_RESEAU', 'Prix d\'excellence — réseau — 1er trimestre 2026-2027');
 }
 </script>
+<!-- ═══ MOYENNES MENA — EXPORT TRIMESTRIEL (18/12/2026) ═══ -->
+<script>
+// ═══ MOYENNES MENA (18/12/2026) — espaces Directeur et Comptable, chaque école, 1er / 2e / 3e trimestre ═══
+// 1) Dépôt du fichier MENA reçu de la plateforme (Moyennes_2627_Tn_<code>_<niveau>.xlsx) : il donne la liste des élèves et les colonnes.
+// 2) Le serveur (MENA_T1.gs : MENA_LIRE) renvoie les élèves du niveau et leurs moyennes PSS (lecture seule) + les corrections de la Direction.
+// 3) Tableau rangé par ordre de mérite : ⚪ PSS · 🟡 à compléter · 🔵 corrigé par la Direction · 🔴 absent de PSS (classe à part « HORS PSS »).
+// 4) Le Directeur corrige une case (MENA_CORRIGER → onglet MENA_Tn, jamais les notes PSS). Le Comptable lit et exporte.
+// 5) Export : fichier .xlsx identique au modèle MENA (onglet « Saisie », titre, en-têtes, même ordre des élèves).
+var MNA = { dir: {}, com: {} };
+var MNA_URL = 'https://script.google.com/macros/s/AKfycbx7nBhAMxM_zAMAHCPfPQPkktJ9avtOXm2igfzgOuw9PF1jW0Y7ElUApPoeHvw_F-pT/exec';
+var MNA_NE = ['ART', 'MUS', 'TIC'];   // non enseignées → 22
+var MNA_MAP = { FRANCAIS: ['COMPFRANCAISE', 'FRANCAIS'], ORTHO: ['ORTHGRAMMAIRE'], ORAL: ['EXORALE'], ANGLAIS: ['ANGLAIS'],
+  HG: ['HISTOIREGEOGRAPHIE'], MATHS: ['MATHEMATIQUES'], PHYSIQUE: ['PHYSIQUECHIMIE'], SVT: ['SVT'], EPS: ['EPS'], EDHC: ['EDHC'],
+  CONDUITE: ['CONDUITE'], PHILO: ['PHILOSOPHIE'], ALL: ['ALLEMAND'], ESP: ['ESPAGNOL'] };
+var MNA_NIVEAUX = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'];
+// Coefficients des bulletins (rang). LV2 = ALL ou ESP selon l'élève. Classe sans coefficients connus → pas de rang calculé.
+function mnaCoef_(classe, niveau) {
+  var c = String(classe || niveau || '').toUpperCase().replace(/\s+/g, ' ');
+  if (/^(6|5)EME/.test(c)) return { FRANCAIS: 1, ORAL: 1, ORTHO: 1, ANGLAIS: 2, HG: 2, MATHS: 3, PHYSIQUE: 2, SVT: 2, EDHC: 1, EPS: 1, CONDUITE: 1 };
+  if (/^(4|3)EME/.test(c)) return { FRANCAIS: 2, ORAL: 1, ORTHO: 1, ANGLAIS: 2, LV2: 1, HG: 2, MATHS: 3, PHYSIQUE: 2, SVT: 2, EDHC: 1, EPS: 1, CONDUITE: 1 };
+  if (/^2NDE A/.test(c)) return { FRANCAIS: 4, ANGLAIS: 3, LV2: 3, HG: 3, MATHS: 3, PHYSIQUE: 2, SVT: 2, EPS: 1, CONDUITE: 1 };
+  if (/^2NDE C/.test(c)) return { FRANCAIS: 3, ANGLAIS: 3, LV2: 1, HG: 2, MATHS: 5, PHYSIQUE: 4, SVT: 2, EPS: 1, CONDUITE: 1 };
+  if (/^TLE A/.test(c)) return { FRANCAIS: 4, PHILO: 5, ANGLAIS: 4, LV2: 3, HG: 3, MATHS: 2, SVT: 2, EPS: 1, CONDUITE: 1 };
+  return null;
+}
+function mnaN_(x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); }
+function mnaEsc_(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function mnaToast_(m, t) { try { showToast(m, t); } catch (e) { alert(m); } }
+function mnaStaff_() { try { return currentStaff || null; } catch (e) { return null; } }
+function mnaPeutCorriger_(pfx) { var s = mnaStaff_(); return pfx === 'dir' && s && /^DIR/i.test(String(s.profil || '')); }
+function mnaNum_(x) { if (x === '' || x == null) return null; var v = parseFloat(String(x).replace(',', '.')); return isNaN(v) ? null : v; }
+function mnaFmt_(v) { return v === '' || v == null ? '' : String(v).replace('.', ','); }
+function mnaAppel_(params, delai) {
+  return new Promise(function (resolve) {
+    var cb = 'mna_' + Date.now() + '_' + Math.floor(Math.random() * 100000), s = document.createElement('script'), fini = false;
+    var fin = function (d) { if (fini) return; fini = true; window[cb] = function () {}; try { s.parentNode.removeChild(s); } catch (e) {} resolve(d); };
+    window[cb] = fin;
+    s.onerror = function () { fin({ ok: false, error: 'Serveur injoignable' }); };
+    var st = mnaStaff_() || {}, p = Object.assign({ callback: cb, ecole: st.ecole || '' }, params);
+    if (params._ecrit) { delete p._ecrit; p.staffMat = st.matricule || ''; p.staffCode = st.code || ''; }
+    s.src = MNA_URL + '?' + new URLSearchParams(p).toString();
+    document.body.appendChild(s);
+    setTimeout(function () { fin({ ok: false, error: 'Le serveur met trop de temps à répondre. Réessayez.' }); }, delai || 120000);
+  });
+}
+
+// ── Ouverture de la section ──
+function mnaOuvrir(pfx) {
+  var z = document.getElementById('mnaZone_' + pfx); if (!z) return;
+  var S = MNA[pfx]; S.trim = S.trim || 1;
+  if (!S.monte) {
+    z.innerHTML =
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
+      '<select id="mnaTrim_' + pfx + '" onchange="MNA.' + pfx + '.trim=+this.value;mnaReinit_(\'' + pfx + '\')" style="padding:7px;border:2px solid #1B5E20;border-radius:8px;font-weight:700;color:#1B5E20">' +
+      '<option value="1">1er trimestre</option><option value="2">2e trimestre</option><option value="3">3e trimestre</option></select>' +
+      '<label style="padding:7px 12px;background:#1B5E20;color:#fff;border-radius:8px;font-size:0.82em;cursor:pointer">📂 Déposer le fichier MENA (.xlsx)' +
+      '<input type="file" accept=".xlsx,.xls" style="display:none" onchange="mnaFichier(\'' + pfx + '\', this)"></label>' +
+      '<button onclick="mnaCharger(\'' + pfx + '\')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>' +
+      '<button onclick="mnaExporter(\'' + pfx + '\')" style="padding:7px 12px;background:#0D47A1;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">📤 Exporter pour le MENA</button>' +
+      '</div><div id="mnaInfo_' + pfx + '" style="font-size:0.8em;color:#555;margin-bottom:6px"></div><div id="mnaTab_' + pfx + '"></div>';
+    S.monte = true;
+    document.getElementById('mnaTrim_' + pfx).value = String(S.trim);
+  }
+  if (!S.mena) mnaReprendre_(pfx);
+  mnaRendre_(pfx);
+}
+function mnaCleMemo_(pfx) { var st = mnaStaff_() || {}; return 'pss_mena_' + (st.ecole || '') + '_T' + MNA[pfx].trim; }
+function mnaReinit_(pfx) { var S = MNA[pfx]; S.mena = null; S.data = null; mnaReprendre_(pfx); mnaRendre_(pfx); }
+function mnaReprendre_(pfx) {   // le dernier fichier MENA déposé sur ce téléphone/ordinateur, pour ce trimestre
+  try { var m = JSON.parse(localStorage.getItem(mnaCleMemo_(pfx)) || 'null'); if (m && m.eleves && m.eleves.length) { MNA[pfx].mena = m; mnaCharger(pfx); } } catch (e) {}
+}
+
+// ── Lecture du fichier MENA ──
+function mnaFichier(pfx, input) {
+  var f = input.files && input.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function (ev) {
+    try {
+      var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+      var ws = wb.Sheets['Saisie'] || wb.Sheets[wb.SheetNames[0]];
+      var v = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      var h = -1; for (var r = 0; r < Math.min(8, v.length); r++) if (mnaN_(v[r][0]) === 'MATRICULE') { h = r; break; }
+      if (h < 0) { mnaToast_('Fichier non reconnu : ligne « Matricule » introuvable', 'error'); return; }
+      var titre = h > 0 ? String(v[0][0] || '') : '';
+      var niv = (String(f.name) + ' ' + titre).toUpperCase().match(/(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE)/);
+      var tr = (String(f.name) + ' ' + titre).match(/T([123])\b|_T([123])_/i);
+      var entetes = v[h].map(function (x) { return String(x).trim(); });
+      while (entetes.length && !entetes[entetes.length - 1]) entetes.pop();
+      var el = [];
+      v.slice(h + 1).forEach(function (l) { var m = String(l[0] || '').trim(); if (m) el.push({ mat: m, nom: String(l[1] || '').trim(), classe: String(l[2] || '').trim() }); });
+      var S = MNA[pfx];
+      if (tr) { S.trim = +(tr[1] || tr[2]); var sel = document.getElementById('mnaTrim_' + pfx); if (sel) sel.value = String(S.trim); }
+      S.mena = { nomFichier: f.name, titre: titre, entetes: entetes, eleves: el, niveau: niv ? niv[1] : '' };
+      if (!S.mena.niveau) S.mena.niveau = (prompt('Niveau du fichier (6EME, 5EME, 4EME, 3EME, 2NDE, 1ERE, TLE) ?', '6EME') || '').toUpperCase().trim();
+      try { localStorage.setItem(mnaCleMemo_(pfx), JSON.stringify(S.mena)); } catch (e) {}
+      mnaToast_('📂 ' + el.length + ' élève(s) — ' + S.mena.niveau + ' — ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre', 'success');
+      mnaCharger(pfx);
+    } catch (e) { mnaToast_('Lecture du fichier impossible : ' + e.message, 'error'); }
+    input.value = '';
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+// ── Données PSS ──
+async function mnaCharger(pfx) {
+  var S = MNA[pfx], t = document.getElementById('mnaTab_' + pfx); if (!S.mena) { mnaRendre_(pfx); return; }
+  if (t) t.innerHTML = '<div style="padding:16px;text-align:center;color:#666">⏳ Lecture des moyennes dans PSS (' + mnaEsc_(S.mena.niveau) + ')…</div>';
+  var r = await mnaAppel_({ type: 'MENA_LIRE', niveau: S.mena.niveau, trimestre: S.trim });
+  if (!r || !r.ok) { if (t) t.innerHTML = '<div style="padding:14px;color:#C62828">❌ ' + mnaEsc_(r && r.error || 'Erreur') + '</div>'; return; }
+  S.data = r; mnaCalculer_(pfx); mnaRendre_(pfx);
+}
+
+// ── Calcul : valeurs, couleurs, moyenne générale, rang, ordre de mérite ──
+function mnaCalculer_(pfx) {
+  var S = MNA[pfx], M = S.mena, D = S.data, cols = M.entetes.slice(3);
+  var parMat = {}, parNom = {};
+  D.eleves.forEach(function (e) { var k = mnaN_(e.mat); if (!parMat[k]) parMat[k] = e; var n = mnaN_(e.nom); if (n && !parNom[n]) parNom[n] = e; });
+  var corr = {}; (D.corrections || []).forEach(function (c) { corr[mnaN_(c.mat) + '|' + c.code] = c; });
+  var valPSS = function (e, code) {
+    if (MNA_NE.indexOf(code) >= 0) return 22;
+    var src = MNA_MAP[code]; if (!src || !e) return '';
+    for (var i = 0; i < src.length; i++) if (e.moy[src[i]] !== undefined) return e.moy[src[i]];
+    return '';
+  };
+  var mg = function (vals, classe) {   // vals : code → valeur
+    var co = mnaCoef_(classe, M.niveau); if (!co) return null;
+    var s = 0, sc = 0;
+    for (var c in co) {
+      var v = c === 'LV2' ? (mnaNum_(vals.ALL) !== null && mnaNum_(vals.ALL) <= 20 ? mnaNum_(vals.ALL) : mnaNum_(vals.ESP)) : mnaNum_(vals[c]);
+      if (c === 'LV2' && cols.indexOf('ALL') < 0 && cols.indexOf('ESP') < 0) continue;
+      if (v === null || v > 20) return null;
+      s += v * co[c]; sc += co[c];
+    }
+    return sc ? Math.round(s / sc * 100) / 100 : null;
+  };
+  // lignes du fichier MENA
+  var lignes = M.eleves.map(function (x, i) {
+    var e = parMat[mnaN_(x.mat)] || parNom[mnaN_(x.nom)] || null, vals = {}, etat = {};
+    cols.forEach(function (c) {
+      var k = mnaN_(x.mat) + '|' + c;
+      if (corr[k]) { vals[c] = mnaNum_(corr[k].valeur); etat[c] = 'corr'; return; }
+      if (c === 'RANG' || c === 'BONUS') { vals[c] = ''; etat[c] = 'auto'; return; }
+      var v = e ? valPSS(e, c) : (MNA_NE.indexOf(c) >= 0 ? 22 : '');
+      vals[c] = v; etat[c] = v === '' ? (MNA_MAP[c] || MNA_NE.indexOf(c) >= 0 ? 'vide' : 'auto') : 'pss';
+    });
+    if (cols.indexOf('ALL') >= 0 && cols.indexOf('ESP') >= 0) {   // une seule LV2 par élève : l'autre n'est pas « à compléter »
+      if (vals.ALL !== '' && vals.ESP === '' && etat.ESP === 'vide') etat.ESP = 'auto';
+      if (vals.ESP !== '' && vals.ALL === '' && etat.ALL === 'vide') etat.ALL = 'auto';
+    }
+    var classe = e ? e.ecole + ' · ' + e.classe : 'HORS PSS';
+    return { i: i, mat: x.mat, nom: x.nom, classeMena: x.classe, e: e, classe: classe, vals: vals, etat: etat, mg: mg(vals, e ? e.classe : M.niveau) };
+  });
+  // rang : classe PSS complète (tous les élèves de la classe dans PSS, même absents du fichier) ; HORS PSS : entre eux
+  var parClasse = {};
+  D.eleves.forEach(function (e) {
+    var k = e.ecole + ' · ' + e.classe, l = lignes.filter(function (x) { return x.e === e; })[0];
+    var vals = l ? l.vals : (function () { var o = {}; cols.forEach(function (c) { o[c] = valPSS(e, c); }); return o; })();
+    (parClasse[k] = parClasse[k] || []).push({ cle: e, mg: l ? l.mg : mg(vals, e.classe) });
+  });
+  parClasse['HORS PSS'] = lignes.filter(function (l) { return !l.e; }).map(function (l) { return { cle: l, mg: l.mg }; });
+  var rangDe = new Map();
+  Object.keys(parClasse).forEach(function (k) {
+    var t = parClasse[k].filter(function (x) { return x.mg !== null; }).sort(function (a, b) { return b.mg - a.mg; });
+    t.forEach(function (x, j) { x.r = (j && x.mg === t[j - 1].mg) ? t[j - 1].r : j + 1; rangDe.set(x.cle, x.r); });
+  });
+  lignes.forEach(function (l) {
+    if (cols.indexOf('RANG') >= 0 && l.etat.RANG !== 'corr') { var r = rangDe.get(l.e || l); l.vals.RANG = r || ''; l.etat.RANG = r ? 'auto' : 'vide'; }
+  });
+  S.lignes = lignes; S.cols = cols;
+}
+
+// ── Affichage ──
+function mnaRendre_(pfx) {
+  var S = MNA[pfx], t = document.getElementById('mnaTab_' + pfx), inf = document.getElementById('mnaInfo_' + pfx); if (!t) return;
+  if (!S.mena) { if (inf) inf.innerHTML = ''; t.innerHTML = '<div style="padding:14px;color:#555;font-size:0.85em">Choisissez le trimestre, puis déposez le fichier MENA reçu de la plateforme (ex. <b>Moyennes_2627_T1_054707_6EME.xlsx</b>).<br>Le tableau se remplit avec les moyennes de PSS, rangé par ordre de mérite.' + (mnaPeutCorriger_(pfx) ? ' Touchez une case pour la corriger.' : ' (Lecture et export seulement.)') + '</div>'; return; }
+  if (!S.lignes) return;
+  var L = S.lignes, cols = S.cols, nb = { pss: 0, hors: 0, vide: 0, corr: 0 }, parEc = {};
+  L.forEach(function (l) { if (l.e) { nb.pss++; parEc[l.e.ecole] = (parEc[l.e.ecole] || 0) + 1; } else nb.hors++;
+    var v = false; cols.forEach(function (c) { if (l.etat[c] === 'vide' && c !== 'RANG' && c !== 'BONUS') v = true; if (l.etat[c] === 'corr') nb.corr++; }); if (v) nb.vide++; });
+  if (inf) inf.innerHTML = '<b>' + mnaEsc_(S.mena.nomFichier || '') + '</b> · ' + mnaEsc_(S.mena.niveau) + ' · ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre · <b>' + L.length + '</b> élève(s) — ' +
+    '⚪ trouvés dans PSS : <b>' + nb.pss + '</b> (' + Object.keys(parEc).map(function (k) { return mnaEsc_(k) + ' ' + parEc[k]; }).join(', ') + ') · 🔴 hors PSS : <b>' + nb.hors + '</b> · 🟡 incomplets : <b>' + nb.vide + '</b> · 🔵 cases corrigées : <b>' + nb.corr + '</b>';
+  // filtre par classe + ordre de mérite
+  var classes = []; L.forEach(function (l) { if (classes.indexOf(l.classe) < 0) classes.push(l.classe); });
+  classes.sort(function (a, b) { return a === 'HORS PSS' ? 1 : b === 'HORS PSS' ? -1 : a.localeCompare(b, 'fr'); });
+  var f = S.filtre || '';
+  var vis = L.filter(function (l) { return !f || l.classe === f; }).slice().sort(function (a, b) {
+    if ((a.classe === 'HORS PSS') !== (b.classe === 'HORS PSS')) return a.classe === 'HORS PSS' ? 1 : -1;
+    if (a.mg === null && b.mg === null) return a.nom.localeCompare(b.nom, 'fr');
+    if (a.mg === null) return 1; if (b.mg === null) return -1;
+    return b.mg - a.mg; });
+  var edit = mnaPeutCorriger_(pfx), fond = { pss: '#fff', vide: '#FFF59D', corr: '#BBDEFB', auto: '#F5F5F5' };
+  var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">Classe : <select onchange="MNA.' + pfx + '.filtre=this.value;mnaRendre_(\'' + pfx + '\')" style="padding:5px;border:1px solid #999;border-radius:6px">' +
+    '<option value="">Tout le niveau (' + L.length + ')</option>' + classes.map(function (c) { return '<option value="' + mnaEsc_(c) + '"' + (c === f ? ' selected' : '') + '>' + mnaEsc_(c) + '</option>'; }).join('') + '</select>' +
+    '<span style="font-size:0.78em;color:#555">⚪ PSS · <span style="background:#FFF59D;padding:1px 5px">🟡 à compléter</span> · <span style="background:#BBDEFB;padding:1px 5px">🔵 corrigé</span> · <span style="background:#FFEBEE;padding:1px 5px">🔴 hors PSS</span> · 21 = non classé · 22 = non enseignée</span></div>';
+  h += '<div style="overflow:auto;max-height:70vh;border:1px solid #ddd;border-radius:8px"><table style="border-collapse:collapse;font-size:12px;min-width:100%">' +
+    '<thead><tr style="background:#1B5E20;color:#fff;position:sticky;top:0">' + ['N°', 'Matricule', 'Nom et prénoms', 'Classe PSS', 'Moy. gén.'].concat(cols).map(function (c) { return '<th style="padding:6px 5px;white-space:nowrap">' + mnaEsc_(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  vis.forEach(function (l, n) {
+    var hors = !l.e;
+    h += '<tr style="background:' + (hors ? '#FFEBEE' : (n % 2 ? '#FAFAFA' : '#fff')) + '">' +
+      '<td style="padding:4px 5px;text-align:center">' + (n + 1) + '</td><td style="padding:4px 5px;white-space:nowrap">' + mnaEsc_(l.mat) + '</td>' +
+      '<td style="padding:4px 5px;white-space:nowrap">' + (hors ? '🔴 ' : '') + mnaEsc_(l.nom) + '</td><td style="padding:4px 5px;white-space:nowrap;font-size:11px">' + mnaEsc_(l.classe) + '</td>' +
+      '<td style="padding:4px 5px;text-align:center;font-weight:700">' + (l.mg === null ? '—' : mnaFmt_(l.mg.toFixed(2))) + '</td>';
+    cols.forEach(function (c) {
+      var et = l.etat[c], v = l.vals[c];
+      h += '<td style="padding:4px 5px;text-align:center;background:' + (hors && et !== 'corr' && et !== 'vide' ? '#FFEBEE' : fond[et] || '#fff') + (edit ? ';cursor:pointer' : '') + '"' +
+        (edit ? ' onclick="mnaCorriger(\'' + pfx + '\',' + l.i + ',\'' + c + '\')" title="Corriger"' : '') + '>' + mnaFmt_(v) + '</td>';
+    });
+    h += '</tr>';
+  });
+  t.innerHTML = h + '</tbody></table></div>';
+}
+
+// ── Correction (Directeur) ──
+async function mnaCorriger(pfx, i, code) {
+  if (!mnaPeutCorriger_(pfx)) return;
+  var S = MNA[pfx], l = S.lignes[i]; if (!l) return;
+  var aide = code === 'RANG' ? 'rang (nombre entier)' : code === 'BONUS' ? 'bonus de 0 à 5' : '0 à 20 · 21 = non classé · 22 = non enseignée';
+  var v = prompt(l.nom + ' — ' + code + '\n' + aide + '\n(laisser vide = annuler la correction et reprendre la valeur PSS)', mnaFmt_(l.vals[code]));
+  if (v === null) return;
+  var r = await mnaAppel_({ type: 'MENA_CORRIGER', _ecrit: true, niveau: S.mena.niveau, trimestre: S.trim, matricule: l.mat, nom: l.nom, code: code,
+                            valeur: String(v).trim(), ancienne: String(l.vals[code] == null ? '' : l.vals[code]) }, 60000);
+  if (!r || !r.ok) { mnaToast_('❌ ' + (r && r.error || 'Erreur'), 'error'); return; }
+  var c = S.data.corrections || (S.data.corrections = []);
+  for (var k = c.length - 1; k >= 0; k--) if (mnaN_(c[k].mat) === mnaN_(l.mat) && c[k].code === code) c.splice(k, 1);
+  if (r.valeur !== '') c.push({ mat: l.mat, code: code, valeur: r.valeur });
+  mnaCalculer_(pfx); mnaRendre_(pfx);
+  mnaToast_('✅ ' + l.nom + ' · ' + code + ' = ' + (r.valeur === '' ? 'valeur PSS' : mnaFmt_(r.valeur)), 'success');
+}
+
+// ── Export conforme au modèle MENA ──
+function mnaExporter(pfx) {
+  var S = MNA[pfx];
+  if (!S.mena || !S.lignes) { mnaToast_('Déposez d\'abord le fichier MENA', 'warn'); return; }
+  var vides = S.lignes.filter(function (l) { return S.cols.some(function (c) { return l.etat[c] === 'vide' && c !== 'RANG' && c !== 'BONUS'; }); }).length;
+  if (vides && !confirm(vides + ' élève(s) ont encore des cases vides (🟡).\nUne case vide laisse la valeur actuelle de la plateforme MENA.\nExporter quand même ?')) return;
+  var aoa = [[S.mena.titre || ('Moyennes - T' + S.trim + ' - ' + S.mena.niveau)], S.mena.entetes];
+  S.lignes.forEach(function (l) {   // même ordre que le fichier MENA
+    var r = [l.mat, l.nom, l.classeMena || ''];
+    S.cols.forEach(function (c) { var v = mnaNum_(l.vals[c]); r.push(v === null ? '' : (c === 'RANG' ? Math.round(v) : Math.round(v * 100) / 100)); });
+    aoa.push(r);
+  });
+  var wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa);
+  XLSX.utils.book_append_sheet(wb, ws, 'Saisie');
+  var nom = String(S.mena.nomFichier || ('Moyennes_2627_T' + S.trim + '_' + S.mena.niveau + '.xlsx')).replace(/\.xls$/i, '.xlsx');
+  XLSX.writeFile(wb, nom);
+  mnaToast_('📤 ' + nom + ' — à importer sur la plateforme MENA', 'success');
+}
+</script>
+
 </body>
 </html>
