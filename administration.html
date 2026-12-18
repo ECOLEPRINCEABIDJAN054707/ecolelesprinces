@@ -28111,7 +28111,7 @@ function mnaRendre_(pfx) {
   var f = S.filtre || '';
   var aCompleter = function (l) { return cols.some(function (c) { return l.etat[c] === 'vide' && !mnaCalc_(c); }); };
   var aRisque = function (l) { return l.obj && (l.obj.niveau === 'risque' || l.obj.niveau === 'impossible'); };
-  var vis = L.filter(function (l) { return !f || (f === '__VIDE__' ? aCompleter(l) : f === '__RISQUE__' ? aRisque(l) : l.classe === f); }).slice().sort(function (a, b) {
+  var vis = L.filter(function (l) { return !f || (f === '__VIDE__' ? aCompleter(l) : f === '__RISQUE__' ? aRisque(l) : f === '__HORS__' ? !l.e : l.classe === f); }).slice().sort(function (a, b) {
     if (a.mg === null && b.mg === null) return a.nom.localeCompare(b.nom, 'fr');
     if (a.mg === null) return 1; if (b.mg === null) return -1;
     return b.mg - a.mg; });
@@ -28122,7 +28122,8 @@ function mnaRendre_(pfx) {
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">Classe : <select onchange="MNA.' + pfx + '.filtre=this.value;mnaRendre_(\'' + pfx + '\')" style="padding:5px;border:1px solid #999;border-radius:6px">' +
     '<option value="">Tout le niveau (' + L.length + ')</option>' +
     '<option value="__VIDE__"' + (f === '__VIDE__' ? ' selected' : '') + '>🟡 Élèves à compléter (' + L.filter(aCompleter).length + ')</option>' +
-    '<option value="__RISQUE__"' + (f === '__RISQUE__' ? ' selected' : '') + '>🔴 Élèves à risque (' + L.filter(aRisque).length + ')</option>' + classes.map(function (c) { return '<option value="' + mnaEsc_(c) + '"' + (c === f ? ' selected' : '') + '>' + mnaEsc_(c) + '</option>'; }).join('') + '</select>' +
+    '<option value="__RISQUE__"' + (f === '__RISQUE__' ? ' selected' : '') + '>🔴 Élèves à risque (' + L.filter(aRisque).length + ')</option>' +
+    '<option value="__HORS__"' + (f === '__HORS__' ? ' selected' : '') + '>🔴 Élèves hors PSS (' + L.filter(function (l) { return !l.e; }).length + ')</option>' + classes.map(function (c) { return '<option value="' + mnaEsc_(c) + '"' + (c === f ? ' selected' : '') + '>' + mnaEsc_(c) + '</option>'; }).join('') + '</select>' +
     (suivi ? '<span style="font-size:0.78em;color:#555"><b>Moy. annuelle</b> : dès le 2e trimestre (T1 × 1 + T2 × 2) ÷ 3, puis (T1 × 1 + T2 × 2 + T3 × 2) ÷ 5 · <b>Rang annuel</b> : sur la moyenne annuelle, dans la classe · <b>Objectif</b> = moyenne à obtenir pour finir l\'année à 10 — après le T1 : 🟢 garder son niveau · 🟠 progresser de 2 points au plus · 🔴 plus de 2 points ; après le T2 : 🟢 ≤ 7 · 🟠 7 à 12 · 🔴 plus de 12 · ⚫ plus de 20</span></div>' :
     '<span style="font-size:0.78em;color:#555">' + (edit ? '<b>Tapez directement dans les cases</b>, y compris la <b>classe</b> (Entrée = case du dessous), puis « ✅ Valider les corrections ». Classe commune Anyama / Dabou / hors PSS : <b>' + mnaEsc_(S.classeCommune || '') + '</b>. ' : '') + '⚪ PSS · <span style="background:#FFCC80;padding:1px 5px">🟠 modifié, pas encore validé</span> · <span style="background:#FFF59D;padding:1px 5px">🟡 à compléter</span> · <span style="background:#BBDEFB;padding:1px 5px">🔵 corrigé</span> · <span style="background:#FFEBEE;padding:1px 5px">🔴 hors PSS</span> · 21 = non classé · 22 = non enseignée · RANG = trimestre choisi</span></div>');
   h += '<div style="overflow:auto;max-height:70vh;border:1px solid #ddd;border-radius:8px"><table style="border-collapse:collapse;font-size:12px;min-width:100%">' +
