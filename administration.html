@@ -27839,6 +27839,7 @@ function tb1rMajorsWord() {
 // 1) Dépôt du fichier MENA reçu de la plateforme (Moyennes_2627_Tn_<code>_<niveau>.xlsx) : il donne la liste des élèves et les colonnes.
 // 2) Le serveur (MENA_T1.gs : MENA_LIRE) renvoie les élèves du niveau et leurs moyennes PSS (lecture seule) + les corrections de la Direction.
 // 3) Tableau rangé par ordre de mérite : ⚪ PSS · 🟡 à compléter · 🔵 corrigé par la Direction · 🔴 absent de PSS (classe à part « HORS PSS »).
+// 4) v4 : la classe de chaque élève est aussi corrigeable (classe commune « <niveau> <n° suivant> » pour Anyama / Dabou / hors PSS).
 // 4) v3 : le Directeur tape ses corrections directement dans le tableau (🟠 en attente), le rang se recalcule tout seul,
 //    puis « ✅ Valider les corrections » enregistre tout d'un coup (MENA_CORRIGER_LOT → onglet MENA_Tn, jamais les notes PSS).
 //    Le Comptable lit et exporte.
@@ -27975,9 +27976,17 @@ function mnaCalculer_(pfx) {
     }
     return sc ? Math.round(s / sc * 100) / 100 : null;
   };
-  // lignes du fichier MENA
+  // v4 — classe de l'élève dans l'export : correction du Directeur > classe PSS (élève de l'école) > classe commune
+  //       « <niveau> <n° suivant> » pour les élèves d'une autre école du réseau (Anyama, Dabou…) et les élèves hors PSS
+  var ecoleCour = String(D.ecole || (mnaStaff_() || {}).ecole || '').toUpperCase(), maxNo = 0;
+  D.eleves.forEach(function (e) { if (String(e.ecole).toUpperCase() !== ecoleCour) return;
+    var m = String(e.classe).toUpperCase().replace(/\s+/g, ' ').match(/^\S+\s+(\d+)$/); if (m) maxNo = Math.max(maxNo, +m[1]); });
+  var classeCommune = M.niveau + ' ' + (maxNo + 1);
+  S.classeCommune = classeCommune;
+  var dansFichier = new Set();
   var lignes = M.eleves.map(function (x, i) {
     var e = parMat[mnaN_(x.mat)] || parNom[mnaN_(x.nom)] || null, vals = {}, etat = {};
+    if (e) dansFichier.add(e);
     cols.forEach(function (c) {
       var k = mnaN_(x.mat) + '|' + c, b = (S.brouillon || {})[i + '|' + c];
       var v0 = (c === 'RANG' || c === 'BONUS') ? '' : (e ? valPSS(e, c) : (MNA_NE.indexOf(c) >= 0 ? 22 : ''));   // valeur PSS (sans correction)
@@ -27990,24 +27999,31 @@ function mnaCalculer_(pfx) {
       if (vals.ALL !== '' && vals.ESP === '' && etat.ESP === 'vide') etat.ESP = 'auto';
       if (vals.ESP !== '' && vals.ALL === '' && etat.ALL === 'vide') etat.ALL = 'auto';
     }
-    var classe = e ? e.ecole + ' · ' + e.classe : 'HORS PSS';
-    return { i: i, mat: x.mat, nom: x.nom, classeMena: x.classe, e: e, classe: classe, vals: vals, etat: etat, mg: mg(vals, e ? e.classe : M.niveau) };
+    var origine = !e ? 'HORS PSS' : (String(e.ecole).toUpperCase() === ecoleCour ? '' : e.ecole);
+    var defaut = e && !origine ? e.classe : classeCommune;
+    var bc = (S.brouillon || {})[i + '|CLASSE'], kc = mnaN_(x.mat) + '|CLASSE', classe, etatClasse;
+    if (bc !== undefined) { classe = bc === '' ? defaut : String(bc).toUpperCase().replace(/\s+/g, ' ').trim(); etatClasse = 'brouillon'; }
+    else if (corr[kc] && String(corr[kc].valeur).trim()) { classe = String(corr[kc].valeur).trim(); etatClasse = 'corr'; }
+    else { classe = defaut; etatClasse = origine ? 'auto' : 'pss'; }
+    return { i: i, mat: x.mat, nom: x.nom, classeMena: x.classe, e: e, origine: origine, classeDefaut: defaut, classe: classe, etatClasse: etatClasse,
+             vals: vals, etat: etat, mg: mg(vals, e ? e.classe : M.niveau) };
   });
-  // rang : classe PSS complète (tous les élèves de la classe dans PSS, même absents du fichier) ; HORS PSS : entre eux
-  var parClasse = {};
+  // RANG par classe (classe de l'export) : les élèves du fichier + les élèves PSS de l'école absents du fichier
+  // (ex. élèves de Princes 2 dans la même classe, comme sur le bulletin). Élèves complets seulement ; ex aequo : même rang.
+  var groupes = {};
+  lignes.forEach(function (l) { (groupes[l.classe] = groupes[l.classe] || []).push({ cle: l, mg: l.mg }); });
   D.eleves.forEach(function (e) {
-    var k = e.ecole + ' · ' + e.classe, l = lignes.filter(function (x) { return x.e === e; })[0];
-    var vals = l ? l.vals : (function () { var o = {}; cols.forEach(function (c) { o[c] = valPSS(e, c); }); return o; })();
-    (parClasse[k] = parClasse[k] || []).push({ cle: e, mg: l ? l.mg : mg(vals, e.classe) });
+    if (dansFichier.has(e) || String(e.ecole).toUpperCase() !== ecoleCour) return;
+    var vals = {}; cols.forEach(function (c) { vals[c] = valPSS(e, c); });
+    (groupes[e.classe] = groupes[e.classe] || []).push({ cle: e, mg: mg(vals, e.classe) });
   });
-  parClasse['HORS PSS'] = lignes.filter(function (l) { return !l.e; }).map(function (l) { return { cle: l, mg: l.mg }; });
   var rangDe = new Map();
-  Object.keys(parClasse).forEach(function (k) {
-    var t = parClasse[k].filter(function (x) { return x.mg !== null; }).sort(function (a, b) { return b.mg - a.mg; });
+  Object.keys(groupes).forEach(function (k) {
+    var t = groupes[k].filter(function (x) { return x.mg !== null; }).sort(function (a, b) { return b.mg - a.mg; });
     t.forEach(function (x, j) { x.r = (j && x.mg === t[j - 1].mg) ? t[j - 1].r : j + 1; rangDe.set(x.cle, x.r); });
   });
   lignes.forEach(function (l) {
-    if (cols.indexOf('RANG') >= 0 && l.etat.RANG !== 'corr') { var r = rangDe.get(l.e || l); l.vals.RANG = r || ''; l.etat.RANG = r ? 'auto' : 'vide'; }
+    if (cols.indexOf('RANG') >= 0 && l.etat.RANG !== 'corr') { var r = rangDe.get(l); l.vals.RANG = r || ''; l.etat.RANG = r ? 'auto' : 'vide'; }
   });
   S.lignes = lignes; S.cols = cols;
 }
@@ -28018,17 +28034,16 @@ function mnaRendre_(pfx) {
   if (!S.mena) { if (inf) inf.innerHTML = ''; t.innerHTML = '<div style="padding:14px;color:#555;font-size:0.85em">Choisissez le trimestre, puis déposez le fichier MENA reçu de la plateforme (ex. <b>Moyennes_2627_T1_054707_6EME.xlsx</b>).<br>Le tableau se remplit avec les moyennes de PSS, rangé par ordre de mérite.' + (mnaPeutCorriger_(pfx) ? ' Touchez une case pour la corriger.' : ' (Lecture et export seulement.)') + '</div>'; return; }
   if (!S.lignes) return;
   var L = S.lignes, cols = S.cols, nb = { pss: 0, hors: 0, vide: 0, corr: 0 }, parEc = {};
-  L.forEach(function (l) { if (l.e) { nb.pss++; parEc[l.e.ecole] = (parEc[l.e.ecole] || 0) + 1; } else nb.hors++;
+  L.forEach(function (l) { if (l.e) { nb.pss++; parEc[l.e.ecole] = (parEc[l.e.ecole] || 0) + 1; } else nb.hors++; if (l.etatClasse === 'corr') nb.corr++;
     var v = false; cols.forEach(function (c) { if (l.etat[c] === 'vide' && c !== 'RANG' && c !== 'BONUS') v = true; if (l.etat[c] === 'corr') nb.corr++; }); if (v) nb.vide++; });
   if (inf) inf.innerHTML = '<b>' + mnaEsc_(S.mena.nomFichier || '') + '</b> · ' + mnaEsc_(S.mena.niveau) + ' · ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre · <b>' + L.length + '</b> élève(s) — ' +
     '⚪ trouvés dans PSS : <b>' + nb.pss + '</b> (' + Object.keys(parEc).map(function (k) { return mnaEsc_(k) + ' ' + parEc[k]; }).join(', ') + ') · 🔴 hors PSS : <b>' + nb.hors + '</b> · 🟡 incomplets : <b>' + nb.vide + '</b> · 🔵 cases corrigées : <b>' + nb.corr + '</b>';
   // filtre par classe + ordre de mérite
   var classes = []; L.forEach(function (l) { if (classes.indexOf(l.classe) < 0) classes.push(l.classe); });
-  classes.sort(function (a, b) { return a === 'HORS PSS' ? 1 : b === 'HORS PSS' ? -1 : a.localeCompare(b, 'fr'); });
+  classes.sort(function (a, b) { return a.localeCompare(b, 'fr', { numeric: true }); });
   var f = S.filtre || '';
   var aCompleter = function (l) { return cols.some(function (c) { return l.etat[c] === 'vide' && c !== 'RANG' && c !== 'BONUS'; }); };
   var vis = L.filter(function (l) { return !f || (f === '__VIDE__' ? aCompleter(l) : l.classe === f); }).slice().sort(function (a, b) {
-    if ((a.classe === 'HORS PSS') !== (b.classe === 'HORS PSS')) return a.classe === 'HORS PSS' ? 1 : -1;
     if (a.mg === null && b.mg === null) return a.nom.localeCompare(b.nom, 'fr');
     if (a.mg === null) return 1; if (b.mg === null) return -1;
     return b.mg - a.mg; });
@@ -28036,14 +28051,16 @@ function mnaRendre_(pfx) {
   var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">Classe : <select onchange="MNA.' + pfx + '.filtre=this.value;mnaRendre_(\'' + pfx + '\')" style="padding:5px;border:1px solid #999;border-radius:6px">' +
     '<option value="">Tout le niveau (' + L.length + ')</option>' +
     '<option value="__VIDE__"' + (f === '__VIDE__' ? ' selected' : '') + '>🟡 Élèves à compléter (' + L.filter(aCompleter).length + ')</option>' + classes.map(function (c) { return '<option value="' + mnaEsc_(c) + '"' + (c === f ? ' selected' : '') + '>' + mnaEsc_(c) + '</option>'; }).join('') + '</select>' +
-    '<span style="font-size:0.78em;color:#555">' + (edit ? '<b>Tapez directement dans les cases</b> (Entrée = case du dessous), puis « ✅ Valider les corrections ». ' : '') + '⚪ PSS · <span style="background:#FFCC80;padding:1px 5px">🟠 modifié, pas encore validé</span> · <span style="background:#FFF59D;padding:1px 5px">🟡 à compléter</span> · <span style="background:#BBDEFB;padding:1px 5px">🔵 corrigé</span> · <span style="background:#FFEBEE;padding:1px 5px">🔴 hors PSS</span> · 21 = non classé · 22 = non enseignée</span></div>';
+    '<span style="font-size:0.78em;color:#555">' + (edit ? '<b>Tapez directement dans les cases</b>, y compris la <b>classe</b> (Entrée = case du dessous), puis « ✅ Valider les corrections ». Classe commune Anyama / Dabou / hors PSS : <b>' + mnaEsc_(S.classeCommune || '') + '</b>. ' : '') + '⚪ PSS · <span style="background:#FFCC80;padding:1px 5px">🟠 modifié, pas encore validé</span> · <span style="background:#FFF59D;padding:1px 5px">🟡 à compléter</span> · <span style="background:#BBDEFB;padding:1px 5px">🔵 corrigé</span> · <span style="background:#FFEBEE;padding:1px 5px">🔴 hors PSS</span> · 21 = non classé · 22 = non enseignée</span></div>';
   h += '<div style="overflow:auto;max-height:70vh;border:1px solid #ddd;border-radius:8px"><table style="border-collapse:collapse;font-size:12px;min-width:100%">' +
-    '<thead><tr style="background:#1B5E20;color:#fff;position:sticky;top:0">' + ['N°', 'Matricule', 'Nom et prénoms', 'Classe PSS', 'Moy. gén.'].concat(cols).map(function (c) { return '<th style="padding:6px 5px;white-space:nowrap">' + mnaEsc_(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    '<thead><tr style="background:#1B5E20;color:#fff;position:sticky;top:0">' + ['N°', 'Matricule', 'Nom et prénoms', 'Origine', 'Classe', 'Moy. gén.'].concat(cols).map(function (c) { return '<th style="padding:6px 5px;white-space:nowrap">' + mnaEsc_(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
   vis.forEach(function (l, n) {
     var hors = !l.e;
     h += '<tr style="background:' + (hors ? '#FFEBEE' : (n % 2 ? '#FAFAFA' : '#fff')) + '">' +
       '<td style="padding:4px 5px;text-align:center">' + (n + 1) + '</td><td style="padding:4px 5px;white-space:nowrap">' + mnaEsc_(l.mat) + '</td>' +
-      '<td style="padding:4px 5px;white-space:nowrap">' + (hors ? '🔴 ' : '') + mnaEsc_(l.nom) + '</td><td style="padding:4px 5px;white-space:nowrap;font-size:11px">' + mnaEsc_(l.classe) + '</td>' +
+      '<td style="padding:4px 5px;white-space:nowrap">' + (hors ? '🔴 ' : '') + mnaEsc_(l.nom) + '</td><td style="padding:4px 5px;white-space:nowrap;font-size:11px;color:#666">' + mnaEsc_(l.origine) + '</td>' +
+      (edit ? '<td style="padding:1px;background:' + (fond[l.etatClasse] || '#fff') + '"><input class="mna-in" data-p="' + pfx + '" data-i="' + l.i + '" data-c="CLASSE" value="' + mnaEsc_((S.brouillon || {})[l.i + '|CLASSE'] !== undefined ? S.brouillon[l.i + '|CLASSE'] : l.classe) + '" onchange="mnaSaisie(this)" onkeydown="mnaTouche(event,this)" onfocus="this.select()" style="width:78px;padding:3px 2px;border:1px solid transparent;background:transparent;font-size:12px;font-family:inherit;font-weight:600"></td>'
+            : '<td style="padding:4px 5px;white-space:nowrap;font-weight:600;background:' + (fond[l.etatClasse] || '#fff') + '">' + mnaEsc_(l.classe) + '</td>') +
       '<td id="mnaMg_' + pfx + '_' + l.i + '" style="padding:4px 5px;text-align:center;font-weight:700">' + (l.mg === null ? '—' : mnaFmt_(l.mg.toFixed(2))) + '</td>';
     cols.forEach(function (c) {
       var et = l.etat[c], v = l.vals[c], bg = (hors && et !== 'corr' && et !== 'vide' && et !== 'brouillon' ? '#FFEBEE' : fond[et] || '#fff');
@@ -28063,6 +28080,7 @@ function mnaRendre_(pfx) {
 // ── Corrections (Directeur) : saisie directe dans le tableau, puis validation de tout d'un coup ──
 function mnaValide_(code, raw) {
   var b = String(raw).trim(); if (b === '') return true;
+  if (code === 'CLASSE') return b.length <= 30;
   var v = mnaNum_(b); if (v === null) return false;
   if (code === 'BONUS') return v >= 0 && v <= 5;
   return (v >= 0 && v <= 20) || v === 21 || v === 22;
@@ -28079,6 +28097,13 @@ function mnaSaisie(inp) {
   S.brouillon = S.brouillon || {};
   // valeur déjà enregistrée (correction ou PSS) : si on retape la même, ce n'est plus une modification
   var k = i + '|' + c; delete S.brouillon[k]; mnaCalculer_(pfx);
+  if (c === 'CLASSE') {
+    var cl = raw.toUpperCase().replace(/\s+/g, ' ').trim(), L0 = S.lignes[i];
+    if (cl === L0.classe) { /* inchangé */ }
+    else if (cl === '' && L0.etatClasse !== 'corr') { /* vide : classe par défaut, rien à annuler */ }
+    else S.brouillon[k] = cl;
+    mnaCalculer_(pfx); mnaMajSurPlace_(pfx); return;
+  }
   var actuelle = S.lignes[i].vals[c];
   if (raw !== '' && mnaNum_(raw) === mnaNum_(actuelle)) { /* inchangé */ }
   else if (raw === '' && S.lignes[i].etat[c] !== 'corr') { /* vide sur une valeur PSS : rien à annuler */ }
@@ -28093,6 +28118,7 @@ function mnaMajSurPlace_(pfx) {   // moyennes générales, rangs et couleurs mis
   });
   document.querySelectorAll('#mnaTab_' + pfx + ' input.mna-in').forEach(function (inp) {
     var l = S.lignes[+inp.getAttribute('data-i')], c = inp.getAttribute('data-c'); if (!l) return;
+    if (c === 'CLASSE') { inp.parentNode.style.background = fond[l.etatClasse] || '#fff'; return; }
     var et = l.etat[c]; inp.parentNode.style.background = (!l.e && et !== 'corr' && et !== 'vide' && et !== 'brouillon') ? '#FFEBEE' : (fond[et] || '#fff');
   });
   mnaMajBouton_(pfx);
@@ -28123,9 +28149,9 @@ async function mnaValider(pfx) {
     if (!r || !r.ok) { if (btn) btn.disabled = false; mnaToast_('❌ ' + (r && r.error || 'Erreur') + (faits ? ' — ' + faits + ' correction(s) déjà enregistrée(s)' : ''), 'error'); mnaCalculer_(pfx); mnaRendre_(pfx); return; }
     var c = S.data.corrections || (S.data.corrections = []);
     part.forEach(function (x) {
-      var mat = x.item[0], code = x.item[2], val = String(x.item[3]).trim().replace(',', '.');
+      var mat = x.item[0], code = x.item[2], val = String(x.item[3]).trim();
       for (var j = c.length - 1; j >= 0; j--) if (mnaN_(c[j].mat) === mnaN_(mat) && c[j].code === code) c.splice(j, 1);
-      if (val !== '') c.push({ mat: mat, code: code, valeur: String(Math.round(Number(val) * 100) / 100) });
+      if (val !== '') c.push({ mat: mat, code: code, valeur: code === 'CLASSE' ? val.toUpperCase() : String(Math.round(Number(val.replace(',', '.')) * 100) / 100) });
       delete S.brouillon[x.k]; faits++;
     });
   }
@@ -28143,7 +28169,7 @@ function mnaExporter(pfx) {
   if (vides && !confirm(vides + ' élève(s) ont encore des cases vides (🟡).\nUne case vide laisse la valeur actuelle de la plateforme MENA.\nExporter quand même ?')) return;
   var aoa = [[S.mena.titre || ('Moyennes - T' + S.trim + ' - ' + S.mena.niveau)], S.mena.entetes];
   S.lignes.forEach(function (l) {   // même ordre que le fichier MENA
-    var r = [l.mat, l.nom, l.classeMena || ''];
+    var r = [l.mat, l.nom, l.classe || ''];   // v4 — classe de l'export (PSS, classe commune ou corrigée par le Directeur)
     S.cols.forEach(function (c) { var v = mnaNum_(l.vals[c]); r.push(v === null ? '' : (c === 'RANG' ? Math.round(v) : Math.round(v * 100) / 100)); });
     aoa.push(r);
   });
