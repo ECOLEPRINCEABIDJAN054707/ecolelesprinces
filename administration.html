@@ -28136,7 +28136,7 @@ function mnaRendre_(pfx) {
     if (suivi) {   // v10 — vue « Suivi annuel » : moyennes des 3 trimestres, moyenne et rang annuels, objectif (lecture seule)
       h += '<td style="padding:4px 5px;white-space:nowrap;font-weight:600">' + mnaEsc_(l.classe) + '</td>' +
         [1, 2, 3].map(function (t) { var v = l.mgT[t], cur = t === S.trim;
-          return '<td style="padding:4px 5px;text-align:center;' + (cur ? 'font-weight:700;background:#E8F5E9' : 'color:#555') + '">' + (v === null || v === undefined ? '—' : mnaFmt_(v.toFixed(2))) + '</td>'; }).join('') +
+          return '<td style="padding:4px 5px;text-align:center;font-weight:700;' + (cur ? 'background:#E8F5E9;color:#111' : 'color:#333') + '">' + (v === null || v === undefined ? '—' : mnaFmt_(v.toFixed(2))) + '</td>'; }).join('') +
         '<td style="padding:4px 5px;text-align:center;font-weight:700;color:#1B5E20">' + (l.mgAn === null || l.mgAn === undefined ? '—' : mnaFmt_(l.mgAn.toFixed(2))) + '</td>' +
         '<td style="padding:4px 5px;text-align:center;font-weight:700;color:#1B5E20">' + (l.rangAn || '—') + '</td>' +
         '<td title="Moyenne à obtenir pour finir l\'année à 10" style="padding:4px 6px;white-space:nowrap;font-weight:700;background:' + mnaObjFond_(l.obj) + '">' + mnaObjTxt_(l.obj) + '</td></tr>';
@@ -28145,16 +28145,16 @@ function mnaRendre_(pfx) {
     h += '<td style="padding:4px 5px;white-space:nowrap;font-size:11px;color:#666">' + mnaEsc_(l.origine) + '</td>' +
       (edit ? '<td style="padding:1px;background:' + (fond[l.etatClasse] || '#fff') + '"><input class="mna-in" data-p="' + pfx + '" data-i="' + l.i + '" data-c="CLASSE" value="' + mnaEsc_((S.brouillon || {})[l.i + '|CLASSE'] !== undefined ? S.brouillon[l.i + '|CLASSE'] : l.classe) + '" onchange="mnaSaisie(this)" onkeydown="mnaTouche(event,this)" onfocus="this.select()" style="width:78px;padding:3px 2px;border:1px solid transparent;background:transparent;font-size:12px;font-family:inherit;font-weight:600"></td>'
             : '<td style="padding:4px 5px;white-space:nowrap;font-weight:600;background:' + (fond[l.etatClasse] || '#fff') + '">' + mnaEsc_(l.classe) + '</td>') +
-      '<td id="mnaMg_' + pfx + '_' + l.i + '" style="padding:4px 5px;text-align:center;font-weight:700;background:#E8F5E9">' + (l.mg === null ? '—' : mnaFmt_(l.mg.toFixed(2))) + '</td>';
+      '<td id="mnaMg_' + pfx + '_' + l.i + '" style="padding:4px 5px;text-align:center;font-weight:800;font-size:12.5px;color:#111;background:#E8F5E9">' + (l.mg === null ? '—' : mnaFmt_(l.mg.toFixed(2))) + '</td>';
     cols.forEach(function (c) {
       var et = l.etat[c], v = l.vals[c], bg = (hors && et !== 'corr' && et !== 'vide' && et !== 'brouillon' ? '#FFEBEE' : fond[et] || '#fff');
       if (mnaRangAn_(c) || mnaMoyAn_(c)) { h += '<td style="padding:4px 5px;text-align:center;font-weight:700;background:' + bg + '">' + mnaFmt_(v) + '</td>'; return; }
       if (c === 'RANG') { h += '<td id="mnaRg_' + pfx + '_' + l.i + '" style="padding:4px 5px;text-align:center;font-weight:700;background:' + bg + '">' + mnaFmt_(v) + '</td>'; return; }
-      if (!edit) { h += '<td style="padding:4px 5px;text-align:center;background:' + bg + '">' + mnaFmt_(v) + '</td>'; return; }
+      if (!edit) { h += '<td style="padding:4px 5px;text-align:center;font-weight:700;color:#111;background:' + bg + '">' + mnaFmt_(v) + '</td>'; return; }
       var b = (S.brouillon || {})[l.i + '|' + c];
       h += '<td style="padding:1px;background:' + bg + '"><input class="mna-in" data-p="' + pfx + '" data-i="' + l.i + '" data-c="' + c + '" value="' + mnaEsc_(b !== undefined ? b : mnaFmt_(v)) + '"' +
         ' onchange="mnaSaisie(this)" onkeydown="mnaTouche(event,this)" onfocus="this.select()"' +
-        ' style="width:44px;padding:3px 2px;text-align:center;border:1px solid transparent;background:transparent;font-size:12px;font-family:inherit"></td>';
+        ' style="width:44px;padding:3px 2px;text-align:center;border:1px solid transparent;background:transparent;font-size:12.5px;font-weight:700;color:#111;font-family:inherit"></td>';
     });
     h += '</tr>';
   });
