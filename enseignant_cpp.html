@@ -331,6 +331,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
     <button class="quick-btn" onclick="goTo('moyennes')"><div class="quick-icon">📈</div><div class="quick-label">Moyennes</div><div class="quick-sub" id="moyennesSubLabel">—</div></button>
     <button class="quick-btn" style="grid-column:1 / -1;flex-direction:row;align-items:center;gap:12px" onclick="goTo('edt')"><div class="quick-icon">📅</div><div><div class="quick-label">Mon emploi du temps</div><div class="quick-sub">Tous mes cours de la semaine</div></div></button>
   </div>
+  <div id="calTrimZoneEns" style="padding:0 16px 6px"></div>   <!-- 19/12/2026 — calendrier du trimestre (date limite, vérification, conseils) -->
   <div id="doublonsZoneEns" style="padding:0 16px 6px"></div>   <!-- 06/12/2026 — notes en double à trancher (T1) -->
   <div id="examBlancZoneEns" style="padding:0 16px 6px"></div>
   <div id="ebTechZoneEns" style="padding:0 16px 6px"></div>
@@ -2938,6 +2939,29 @@ function _bandeauTrimestre_() {
     + (etat ? '<div style="font-size:12.5px;font-weight:700;margin-top:4px">' + etat + '</div>' : '')
     + (cal.length ? '<div style="font-size:12px;font-weight:600;margin-top:6px;line-height:1.6;color:#37474F;text-align:left">' + cal.join('<br>') + '</div>' : '');
 }
+
+// 19/12/2026 — même calendrier sur la page d'ACCUEIL (collège / lycée seulement ; ni primaire, ni CPP TECH / PRO en semestres)
+function _calendrierAccueil_() {
+  const z = document.getElementById('calTrimZoneEns'); if (!z) return;
+  if (typeof user === 'undefined' || !user || user.niveau === 'primaire' || (typeof ECOLES_TECH !== 'undefined' && ECOLES_TECH.includes(user.ecole))) { z.innerHTML = ''; return; }
+  const cour = _trimestreCourant_(), t = TRIMESTRES_2627[cour];
+  if (!t || !t.limite) { z.innerHTML = ''; return; }
+  const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const fr = d => { const p = d.split('-'); return J[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ' ' + p[2] + '/' + p[1] + '/' + p[0]; };
+  const j = _jourISO_(), nT = cour.replace('NOTES_', '');
+  let etat = '';
+  if (t.calcul && j >= t.calcul[0] && j <= t.calcul[1]) etat = '⏰ Date limite dépassée : vérification des moyennes jusqu\'au ' + fr(t.calcul[1]) + '.';
+  else if (j > t.limite && (!t.calcul || j > t.calcul[1])) etat = '⛔ Saisie du ' + t.lib.toLowerCase() + ' terminée' + (t.conseils ? ' — conseils de classe le ' + fr(t.conseils) : '') + '.';
+  const bord = etat ? '#E65100' : t.coul;
+  z.innerHTML = '<div style="border:2px solid ' + bord + ';background:' + (etat ? '#FFF3E0' : t.fond) + ';border-radius:12px;padding:10px 12px;margin:4px 0">'
+    + '<div style="font-weight:800;color:' + bord + ';font-size:14px;margin-bottom:4px">📘 ' + t.lib + ' — calendrier</div>'
+    + (etat ? '<div style="font-weight:700;color:#E65100;font-size:12.5px;margin-bottom:4px">' + etat + '</div>' : '')
+    + '<div style="font-size:12.5px;line-height:1.7;color:#37474F">📅 Date limite de saisie des notes ' + nT + ' : <b>' + fr(t.limite) + '</b>'
+    + (t.calcul ? '<br>🧮 Vérification des moyennes : du <b>' + fr(t.calcul[0]) + '</b> au <b>' + fr(t.calcul[1]) + '</b>' : '')
+    + (t.conseils ? '<br>👥 Conseils de classe : <b>' + fr(t.conseils) + '</b>' : '') + '</div></div>';
+}
+setInterval(_calendrierAccueil_, 30000);
+window.addEventListener('load', () => setTimeout(_calendrierAccueil_, 1500));
 
 async function chargerElevesNotes() {
   const classe = document.getElementById('notesClasse').value;
