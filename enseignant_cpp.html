@@ -2883,6 +2883,60 @@ function majPeriodesNotes(classe) {
     selT.appendChild(opt);
   });
   if (onglets.some(o => o.id === avant)) selT.value = avant;
+  _appliquerTrimestres_(selT);
+}
+
+// ══ 19/12/2026 — BON TRIMESTRE (décision du Fondateur, dates de l'arrêté n°3549/MENAET/CAB/DELC du 03/09/2026) ══
+// Après l'« arrêt des notes » d'un trimestre, toute nouvelle note appartient au trimestre suivant.
+// Décision du Fondateur (19/12/2026) : les trimestres suivent les VRAIES dates de l'arrêté (arret) ; une DATE LIMITE interne 10 jours avant (limite)
+// est annoncée aux professeurs. Entre la date limite et l'arrêt officiel, la saisie reste possible (marge pour les retardataires) avec un bandeau orange.
+//  • le trimestre en cours est choisi automatiquement ; un trimestre pas encore ouvert est grisé ; un trimestre clos est marqué « clos » ;
+//  • bandeau de couleur « Vous saisissez des notes du … TRIMESTRE » ; confirmation avant de publier.
+var TRIMESTRES_2627 = {
+  NOTES_T1: { lib: '1er TRIMESTRE', debut: '2026-09-01', limite: '2026-11-24', arret: '2026-12-04', coul: '#1565C0', fond: '#E3F2FD' },
+  NOTES_T2: { lib: '2e TRIMESTRE',  debut: '2026-12-05', limite: '2027-03-02', calcul: ['2027-03-03', '2027-03-08'], conseils: '2027-03-10', arret: '2027-03-12', coul: '#2E7D32', fond: '#E8F5E9' },
+  NOTES_T3: { lib: '3e TRIMESTRE',  debut: '2027-03-13', arret: '2027-06-04', coul: '#6A1B9A', fond: '#F3E5F5' }   // calendrier T3 : pas affiché (décision 19/12/2026)
+};
+function _jourISO_() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function _trimestreCourant_() { const j = _jourISO_(); return Object.keys(TRIMESTRES_2627).find(k => j >= TRIMESTRES_2627[k].debut && j <= TRIMESTRES_2627[k].arret) || ''; }
+function _appliquerTrimestres_(selT) {
+  if (!selT) return;
+  const j = _jourISO_(), cour = _trimestreCourant_();
+  Array.from(selT.options).forEach(o => {
+    const t = TRIMESTRES_2627[o.value]; if (!t) return;
+    const base = o.textContent.replace(/\s*[—-]\s*(en cours|clos|pas encore ouvert).*$/i, '');
+    if (j < t.debut) { o.disabled = true; o.textContent = base + ' — pas encore ouvert'; }
+    else if (o.value === cour) { o.disabled = false; o.textContent = base + ' — en cours'; }
+    else if (j > t.arret) { o.disabled = false; o.textContent = base + ' — clos'; }
+  });
+  if (!window._trimManuel && cour && Array.from(selT.options).some(o => o.value === cour)) selT.value = cour;
+  if (selT.selectedOptions[0] && selT.selectedOptions[0].disabled && cour) selT.value = cour;
+  if (!selT._trimEcoute) { selT._trimEcoute = true; selT.addEventListener('change', () => { window._trimManuel = true; _bandeauTrimestre_(); }, true); }
+  _bandeauTrimestre_();
+}
+function _bandeauTrimestre_() {
+  const selT = document.getElementById('notesTrimestre'); if (!selT) return;
+  let b = document.getElementById('notesTrimBandeau');
+  const t = TRIMESTRES_2627[selT.value], cour = _trimestreCourant_();
+  if (!t) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'notesTrimBandeau'; const g = selT.closest('.form-group') || selT.parentNode; g.parentNode.insertBefore(b, g.nextSibling); }
+  const autre = cour && selT.value !== cour, j = _jourISO_();
+  const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const fr = d => { const p = d.split('-'); return J[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ' ' + p[2] + '/' + p[1] + '/' + p[0]; };
+  // calendrier du trimestre (décision du Fondateur 19/12/2026)
+  const nT = selT.value.replace('NOTES_', '');
+  const cal = (t.limite ? ['📅 Date limite de saisie des notes ' + nT + ' : <b>' + fr(t.limite) + '</b>'] : [])
+    .concat(t.calcul ? ['🧮 Vérification des moyennes : du <b>' + fr(t.calcul[0]) + '</b> au <b>' + fr(t.calcul[1]) + '</b>'] : [])
+    .concat(t.conseils ? ['👥 Conseils de classe : <b>' + fr(t.conseils) + '</b>'] : []);
+  let etat = '';
+  if (!autre && t.calcul && j >= t.calcul[0] && j <= t.calcul[1]) etat = '⏰ Date limite dépassée : période de VÉRIFICATION des moyennes jusqu\'au ' + fr(t.calcul[1]) + '. Complétez et vérifiez vos notes maintenant.';
+  else if (!autre && t.limite && j > t.limite && (!t.calcul || j > t.calcul[1]) && j <= t.arret) etat = '⛔ Saisie du ' + t.lib.toLowerCase() + ' terminée' + (t.conseils ? ' — conseils de classe le ' + fr(t.conseils) : '') + '.';
+  const bord = autre ? '#C62828' : etat ? '#E65100' : t.coul, fd = autre ? '#FFEBEE' : etat ? '#FFF3E0' : t.fond;
+  b.style.cssText = 'margin:-4px 0 12px;padding:10px 12px;border-radius:10px;font-weight:800;font-size:14px;text-align:center;border:2px solid ' + bord + ';background:' + fd + ';color:' + bord;
+  b.innerHTML = '📘 Vous saisissez des notes du <span style="font-size:16px">' + t.lib + '</span>'
+    + (autre ? '<div style="font-size:12.5px;font-weight:700;margin-top:4px">⚠️ Ce n\'est PAS le trimestre en cours (' + TRIMESTRES_2627[cour].lib + '). Vérifiez avant de publier.</div>' : '')
+    + (etat ? '<div style="font-size:12.5px;font-weight:700;margin-top:4px">' + etat + '</div>' : '')
+    + (cal.length ? '<div style="font-size:12px;font-weight:600;margin-top:6px;line-height:1.6;color:#37474F;text-align:left">' + cal.join('<br>') + '</div>' : '');
 }
 
 async function chargerElevesNotes() {
@@ -3278,6 +3332,14 @@ async function publierNotes() {
   if (window._classeListeNotes !== classe || !elevesNotes.length) {   // 29/11/2026 — jamais les notes d'une liste sous le nom d'une autre classe
     showToast('La liste affichée n\'est pas celle de ' + classe + '. Attendez la fin du chargement ou rechoisissez la classe.', 'error');
     chargerElevesNotes(); return;
+  }
+  // 19/12/2026 — confirmation du trimestre avant de publier (erreur T1 / T2 de décembre 2026)
+  if (TRIMESTRES_2627[trimestre]) {
+    const cour = _trimestreCourant_(), t = TRIMESTRES_2627[trimestre];
+    const mat = (typeof _matiereChoisieNotes === 'function' ? _matiereChoisieNotes(classe) : '') || '';
+    const msg = (cour && trimestre !== cour ? '⚠️ ATTENTION : le trimestre en cours est le ' + TRIMESTRES_2627[cour].lib + '.\n\n' : '')
+      + 'Publier ces notes au ' + t.lib + ' ?\n\n' + classe + (mat ? ' · ' + mat : '') + ' · ' + _libEval(numero);
+    if (!confirm(msg)) return;
   }
 
   const manquants = elevesNotes.filter(e => {
