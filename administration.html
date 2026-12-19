@@ -27873,7 +27873,7 @@ var MNA_MAP = { FRANCAIS: ['COMPFRANCAISE', 'FRANCAIS'], ORTHO: ['ORTHGRAMMAIRE'
   CONDUITE: ['CONDUITE'], PHILO: ['PHILOSOPHIE'], ALL: ['ALLEMAND'], ESP: ['ESPAGNOL'] };
 var MNA_NIVEAUX = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'];
 // Coefficients des bulletins (rang). LV2 = ALL ou ESP selon l'élève. Classe sans coefficients connus → pas de rang calculé.
-function mnaCoef_(classe, niveau) {
+function mnaCoefAncien_(classe, niveau) {
   var c = String(classe || niveau || '').toUpperCase().replace(/\s+/g, ' ');
   if (/^(6|5)EME/.test(c)) return { FRANCAIS: 1, ORAL: 1, ORTHO: 1, ANGLAIS: 2, HG: 2, MATHS: 3, PHYSIQUE: 2, SVT: 2, EDHC: 1, EPS: 1, CONDUITE: 1 };
   if (/^(4|3)EME/.test(c)) return { FRANCAIS: 2, ORAL: 1, ORTHO: 1, ANGLAIS: 2, LV2: 1, HG: 2, MATHS: 3, PHYSIQUE: 2, SVT: 2, EDHC: 1, EPS: 1, CONDUITE: 1 };
@@ -27881,6 +27881,19 @@ function mnaCoef_(classe, niveau) {
   if (/^2NDE C/.test(c)) return { FRANCAIS: 3, ANGLAIS: 3, LV2: 1, HG: 2, MATHS: 5, PHYSIQUE: 4, SVT: 2, EPS: 1, CONDUITE: 1 };
   if (/^TLE A/.test(c)) return { FRANCAIS: 4, PHILO: 5, ANGLAIS: 4, LV2: 3, HG: 3, MATHS: 2, SVT: 2, EPS: 1, CONDUITE: 1 };
   return null;
+}
+// v10.5 (19/12/2026) — coefficients = grille officielle des bulletins PSS (MX_COEFS, circulaire 270/MENA/DPFC) : 1ERE et TLE C/D compris
+function mnaCoef_(classe, niveau) {
+  if (typeof MX_COEFS === 'undefined' || typeof _mxCleCoef !== 'function') return mnaCoefAncien_(classe, niveau);
+  var cl = String(classe || niveau || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  var nv = (cl.match(/^(6EME|5EME|4EME|3EME|2NDE|1ERE|TLE)/) || [])[1] || String(niveau || '').toUpperCase();
+  var g = MX_COEFS[_mxCleCoef(cl, nv)]; if (!g) return null;   // ex. hors PSS du 2nd cycle sans série connue
+  var o = {}, put = function (k, v) { if (v) o[k] = v; };
+  if (/EME$/.test(nv)) { put('FRANCAIS', g.CF); put('ORTHO', g.OG); put('ORAL', g.EO); } else put('FRANCAIS', g.FR);
+  put('ANGLAIS', g.ANG); put('HG', g.HG); put('MATHS', g.MATH); put('PHYSIQUE', g.PC); put('SVT', g.SVT); put('EDHC', g.EDHC);
+  put('EPS', g.EPS); put('CONDUITE', g.CONDUITE); put('PHILO', g.PHILO);
+  if (!/^(6|5)EME/.test(nv)) put('LV2', g.LV2);   // pas de LV2 en 6e-5e
+  return o;
 }
 function mnaN_(x) { return String(x == null ? '' : x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, ''); }
 function mnaEsc_(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -28079,7 +28092,7 @@ function mnaCalculer_(pfx) {
     else if (corr[kc] && String(corr[kc].valeur).trim()) { classe = String(corr[kc].valeur).trim(); etatClasse = 'corr'; }
     else { classe = defaut; etatClasse = origine ? 'auto' : 'pss'; }
     return { i: i, mat: x.mat, nom: x.nom, classeMena: x.classe, e: e, origine: origine, classeDefaut: defaut, classe: classe, etatClasse: etatClasse,
-             vals: vals, etat: etat, mg: mg(vals, e ? e.classe : M.niveau) };
+             vals: vals, etat: etat, mg: mg(vals, e ? e.classe : classe) };   // v10.5 — hors PSS : classe de l'export (série tapée par la Directrice)
   });
   // v5 — moyennes générales des 3 trimestres + moyenne annuelle (T1×1 + T2×2 + T3×2) ÷ 5
   var corrT = {}; [1, 2, 3].forEach(function (t) { var o = corrT[t] = {}; ((D.correctionsT || {})[t] || []).forEach(function (c) { o[mnaN_(c.mat) + '|' + c.code] = c; }); });
