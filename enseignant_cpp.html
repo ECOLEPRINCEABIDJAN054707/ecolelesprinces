@@ -2812,8 +2812,12 @@ let matieres = (data && data.ok && data.matieres) ? data.matieres.slice() : [];
     // Une matière double (« Français / EDHC », « FRANCAIS / DROIT ») devient deux choix ; liste vide → matière du compte.
     // ⚠️ 29/11/2026 — la liste des matières est TOUJOURS affichée (même une seule) : le professeur voit et choisit sa matière.
     if (!matieres.length && user && user.matiere) matieres = [user.matiere];
-    matieres = matieres.reduce((a, m) => a.concat(String(m).split('/').map(x => x.trim()).filter(Boolean)), []);
+    // 19/12/2026 — les lignes ARCHIVE sont retirées AVANT le découpage aux « / » : sinon une date « 04/12/2026 » dans le libellé
+    //              fabriquait de fausses matières « 12 » et « 2026) » (cas VONLE 4EME EX2). Les morceaux sans lettre ou avec parenthèse sont écartés.
     matieres = matieres.filter(m => !/^\s*ARCHIVE/i.test(String(m)));   // 08/12/2026 — lignes archivées (doublons fusionnés) : jamais proposées
+    matieres = matieres.reduce((a, m) => a.concat(String(m).split('/').map(x => x.trim()).filter(Boolean)), []);
+    matieres = matieres.filter(m => /[A-Za-zÀ-ÿ]{2}/.test(m) && !/[()]/.test(m));
+    matieres = matieres.filter((m, i, t) => t.findIndex(x => x.toUpperCase() === m.toUpperCase()) === i);
 
     // ── Français 1er cycle (6EME/5EME/4EME/3EME) : « Français »/« FRS » → les 3 sous-matières (EDHC et les autres matières restent) ──
     const estNiveau1erCycle = /^(6EME|5EME|4EME|3EME)/i.test(String(classe || '').trim());
