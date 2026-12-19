@@ -2995,16 +2995,13 @@ function _notesExistantes(numero) {
   });
   return m;
 }
+// 19/12/2026 — décision du Fondateur : plus de liste « Notes déjà saisies — … (lecture seule) » sous la saisie.
+// Seul le CARNET (« Mes notes du trimestre » : D1…I3 + moyenne) s'affiche ; il est ouvert automatiquement.
 function _afficherNotesLectureSeule() {
-  const liste = document.getElementById('notesListe'); if (!liste) return;
-  const numero = document.getElementById('notesNumero').value, ex = _notesExistantes(numero);
-  const notes = Object.keys(ex).filter(k => ex[k].v !== '').map(k => ({ mat: k, nom: ex[k].nom, v: ex[k].v })).sort((a, b) => a.nom < b.nom ? -1 : 1);
-  if (!notes.length) return;
-  const z = document.createElement('div'); z.id = 'notesLectureSeule';
-  z.innerHTML = '<div style="font-size:12px;font-weight:700;color:var(--text2);margin:14px 0 6px">🔒 Notes déjà saisies — ' + esc(_libEval(numero)) + ' (lecture seule)</div>'
-    + notes.map(n => '<div style="display:flex;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:4px;background:#F7F8FA;opacity:0.85">'
-      + '<span style="font-size:12px">' + esc(n.nom || n.mat) + '</span><b style="font-size:13px">🔒 ' + esc(String(n.v).replace('.', ',')) + ' /20</b></div>').join('');
-  liste.parentNode.insertBefore(z, liste.nextSibling);
+  const z = document.getElementById('notesLectureSeule'); if (z) z.remove();
+  const carnet = document.getElementById('carnetZone');
+  if (carnet && carnet.style.display === 'block' && carnet.innerHTML.trim()) return;   // déjà ouvert
+  try { const p = ouvrirCarnet(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
 }
 function activerModeCorrection() {
   const numero = document.getElementById('notesNumero').value, ex = _notesExistantes(numero);
