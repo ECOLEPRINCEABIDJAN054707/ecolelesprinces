@@ -27920,6 +27920,7 @@ function mnaOuvrir(pfx) {
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
       '<select id="mnaTrim_' + pfx + '" onchange="if(!mnaGarde_(\'' + pfx + '\')){this.value=MNA.' + pfx + '.trim;return;}MNA.' + pfx + '.trim=+this.value;mnaReinit_(\'' + pfx + '\')" style="padding:7px;border:2px solid #1B5E20;border-radius:8px;font-weight:700;color:#1B5E20">' +
       '<option value="1">1er trimestre</option><option value="2">2e trimestre</option><option value="3">3e trimestre</option></select>' +
+      '<select id="mnaNiv_' + pfx + '" title="Niveaux déjà déposés sur cet appareil" onchange="if(!mnaGarde_(\'' + pfx + '\')){this.value=MNA.' + pfx + '.niv||\'\';return;}MNA.' + pfx + '.niv=this.value;try{localStorage.setItem(mnaCleBase_(\'' + pfx + '\')+\'_DERNIER\',this.value);}catch(e){}mnaReinit_(\'' + pfx + '\')" style="padding:7px;border:2px solid #1B5E20;border-radius:8px;font-size:0.85em;font-weight:700;color:#1B5E20"></select>' +
       '<label style="padding:7px 12px;background:#1B5E20;color:#fff;border-radius:8px;font-size:0.82em;cursor:pointer">📂 Déposer le fichier MENA (.xlsx)' +
       '<input type="file" accept=".xlsx,.xls" style="display:none" onchange="mnaFichier(\'' + pfx + '\', this)"></label>' +
       '<button onclick="if(mnaGarde_(\'' + pfx + '\'))mnaCharger(\'' + pfx + '\')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>' +
@@ -27935,12 +27936,28 @@ function mnaOuvrir(pfx) {
   if (!S.mena) mnaReprendre_(pfx);
   mnaRendre_(pfx);
 }
-function mnaCleMemo_(pfx) { var st = mnaStaff_() || {}; return 'pss_mena_' + (st.ecole || '') + '_T' + MNA[pfx].trim; }
+function mnaCleBase_(pfx) { var st = mnaStaff_() || {}; return 'pss_mena_' + (st.ecole || '') + '_T' + MNA[pfx].trim; }
+function mnaCleMemo_(pfx, niv) { return mnaCleBase_(pfx) + '_' + (niv || MNA[pfx].niv || ''); }   // 19/12/2026 — un fichier gardé PAR NIVEAU (avant : un seul par trimestre)
+function mnaNiveauxGardes_(pfx) { try { return JSON.parse(localStorage.getItem(mnaCleBase_(pfx) + '_NIVEAUX') || '[]'); } catch (e) { return []; } }
+function mnaMajSelNiv_(pfx) {
+  var sel = document.getElementById('mnaNiv_' + pfx); if (!sel) return;
+  var L = mnaNiveauxGardes_(pfx), ordre = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'];
+  L.sort(function (a, b) { return ordre.indexOf(a) - ordre.indexOf(b); });
+  sel.innerHTML = L.length ? L.map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('') : '<option value="">— aucun niveau —</option>';
+  sel.value = MNA[pfx].niv || '';
+}
 function mnaNbBrouillon_(pfx) { return Object.keys(MNA[pfx].brouillon || {}).length; }
 function mnaGarde_(pfx) { var n = mnaNbBrouillon_(pfx); if (!n) return true; if (!confirm(n + ' modification(s) pas encore validée(s) seront perdues. Continuer ?')) return false; MNA[pfx].brouillon = {}; return true; }
 function mnaReinit_(pfx) { var S = MNA[pfx]; S.mena = null; S.data = null; S.brouillon = {}; mnaReprendre_(pfx); mnaRendre_(pfx); }
-function mnaReprendre_(pfx) {   // le dernier fichier MENA déposé sur ce téléphone/ordinateur, pour ce trimestre
-  try { var m = JSON.parse(localStorage.getItem(mnaCleMemo_(pfx)) || 'null'); if (m && m.eleves && m.eleves.length) { MNA[pfx].mena = m; mnaCharger(pfx); } } catch (e) {}
+function mnaReprendre_(pfx) {   // le fichier MENA du niveau choisi (ou le dernier déposé), sur ce téléphone/ordinateur, pour ce trimestre
+  try {
+    var S = MNA[pfx], base = mnaCleBase_(pfx), ancien = localStorage.getItem(base);
+    if (ancien) { var a = JSON.parse(ancien); if (a && a.niveau) { localStorage.setItem(base + '_' + a.niveau, ancien); var L0 = mnaNiveauxGardes_(pfx); if (L0.indexOf(a.niveau) < 0) L0.push(a.niveau); localStorage.setItem(base + '_NIVEAUX', JSON.stringify(L0)); localStorage.setItem(base + '_DERNIER', a.niveau); } localStorage.removeItem(base); }
+    if (!S.niv) S.niv = localStorage.getItem(base + '_DERNIER') || '';
+    mnaMajSelNiv_(pfx);
+    var m = S.niv ? JSON.parse(localStorage.getItem(mnaCleMemo_(pfx)) || 'null') : null;
+    if (m && m.eleves && m.eleves.length) { S.mena = m; mnaCharger(pfx); }
+  } catch (e) {}
 }
 
 // ── Lecture du fichier MENA ──
@@ -27966,7 +27983,9 @@ function mnaFichier(pfx, input) {
       S.brouillon = {};
       S.mena = { nomFichier: f.name, titre: titre, entetes: entetes, eleves: el, niveau: niv ? niv[1] : '' };
       if (!S.mena.niveau) S.mena.niveau = (prompt('Niveau du fichier (6EME, 5EME, 4EME, 3EME, 2NDE, 1ERE, TLE) ?', '6EME') || '').toUpperCase().trim();
-      try { localStorage.setItem(mnaCleMemo_(pfx), JSON.stringify(S.mena)); } catch (e) {}
+      S.niv = S.mena.niveau;
+      try { localStorage.setItem(mnaCleMemo_(pfx), JSON.stringify(S.mena)); var L = mnaNiveauxGardes_(pfx); if (L.indexOf(S.niv) < 0) L.push(S.niv); localStorage.setItem(mnaCleBase_(pfx) + '_NIVEAUX', JSON.stringify(L)); localStorage.setItem(mnaCleBase_(pfx) + '_DERNIER', S.niv); } catch (e) {}
+      mnaMajSelNiv_(pfx);
       mnaToast_('📂 ' + el.length + ' élève(s) — ' + S.mena.niveau + ' — ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre', 'success');
       mnaCharger(pfx);
     } catch (e) { mnaToast_('Lecture du fichier impossible : ' + e.message, 'error'); }
