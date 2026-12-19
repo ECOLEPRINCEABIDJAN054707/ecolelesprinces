@@ -27853,6 +27853,21 @@ function tb1rMajorsWord() {
 var MNA = { dir: {}, com: {} };
 var MNA_URL = 'https://script.google.com/macros/s/AKfycbx7nBhAMxM_zAMAHCPfPQPkktJ9avtOXm2igfzgOuw9PF1jW0Y7ElUApPoeHvw_F-pT/exec';
 var MNA_NE = ['ART', 'MUS', 'TIC'];   // non enseignées → 22
+// v10.4 (19/12/2026) — second cycle (2NDE, 1ERE, TLE) : matières non enseignées → 22 (pas « à compléter »)
+//   EDHC : jamais au lycée · PHILO : pas en 2NDE · PHYSIQUE, ALL, ESP, PHILO : 22 si AUCUN élève de la classe n'a cette matière dans PSS
+//   (ex. pas de Physique en 1ERE/TLE A, pas de LV2 en 1ERE/TLE D) · LV2 : l'élève qui a l'Allemand a 22 en Espagnol, et inversement.
+//   La Directrice peut toujours remplacer un 22 en tapant dans la case.
+function mnaLycee_(niv) { return /^(2NDE|1ERE|TLE)/.test(String(niv || '').toUpperCase()); }
+function mnaNonEns_(c, niveau, e, presents, valsEleve) {
+  if (!mnaLycee_(niveau)) return false;
+  if (c === 'EDHC') return true;
+  if (c === 'PHILO' && /^2NDE/.test(String(niveau).toUpperCase())) return true;
+  if (!e) return false;   // hors PSS : classe inconnue, rien de plus
+  if (['PHYSIQUE', 'ALL', 'ESP', 'PHILO'].indexOf(c) >= 0 && !(presents[String(e.ecole) + '|' + String(e.classe)] || {})[c]) return true;
+  if (c === 'ALL' && valsEleve && valsEleve.ESP !== undefined && valsEleve.ESP !== '' && +valsEleve.ESP <= 20) return true;
+  if (c === 'ESP' && valsEleve && valsEleve.ALL !== undefined && valsEleve.ALL !== '' && +valsEleve.ALL <= 20) return true;
+  return false;
+}
 var MNA_MAP = { FRANCAIS: ['COMPFRANCAISE', 'FRANCAIS'], ORTHO: ['ORTHGRAMMAIRE'], ORAL: ['EXORALE'], ANGLAIS: ['ANGLAIS'],
   HG: ['HISTOIREGEOGRAPHIE'], MATHS: ['MATHEMATIQUES'], PHYSIQUE: ['PHYSIQUECHIMIE'], SVT: ['SVT'], EPS: ['EPS'], EDHC: ['EDHC'],
   CONDUITE: ['CONDUITE'], PHILO: ['PHILOSOPHIE'], ALL: ['ALLEMAND'], ESP: ['ESPAGNOL'] };
@@ -28021,6 +28036,7 @@ function mnaCalculer_(pfx) {
     for (var c in co) {
       var v = c === 'LV2' ? (mnaNum_(vals.ALL) !== null && mnaNum_(vals.ALL) <= 20 ? mnaNum_(vals.ALL) : mnaNum_(vals.ESP)) : mnaNum_(vals[c]);
       if (c === 'LV2' && cols.indexOf('ALL') < 0 && cols.indexOf('ESP') < 0) continue;
+      if (v === 22) continue;   // v10.4 — non enseignée : ne compte pas
       if (v === null || v > 20) return null;
       s += v * co[c]; sc += co[c];
     }
@@ -28033,6 +28049,9 @@ function mnaCalculer_(pfx) {
     var m = String(e.classe).toUpperCase().replace(/\s+/g, ' ').match(/^\S+\s+(\d+)$/); if (m) maxNo = Math.max(maxNo, +m[1]); });
   var classeCommune = M.niveau + ' ' + (maxNo + 1);
   S.classeCommune = classeCommune;
+  var presentsCl = {};   // v10.4 — « école|classe » → matières ayant au moins une moyenne PSS
+  D.eleves.forEach(function (e) { var k = String(e.ecole) + '|' + String(e.classe), o = presentsCl[k] = presentsCl[k] || {};
+    cols.forEach(function (c) { if (!o[c] && valPSS(e, c) !== '') o[c] = 1; }); });
   var dansFichier = new Set();
   var lignes = M.eleves.map(function (x, i) {
     var e = parMat[mnaN_(x.mat)] || parNom[mnaN_(x.nom)] || null, vals = {}, etat = {};
@@ -28040,6 +28059,10 @@ function mnaCalculer_(pfx) {
     cols.forEach(function (c) {
       var k = mnaN_(x.mat) + '|' + c, b = (S.brouillon || {})[i + '|' + c];
       var v0 = mnaCalc_(c) ? '' : (e ? valPSS(e, c) : (MNA_NE.indexOf(c) >= 0 ? 22 : ''));   // valeur PSS (sans correction)
+      if (v0 === '' && !mnaCalc_(c)) {   // v10.4 — second cycle : matière non enseignée → 22
+        var vE = {}; if (e) { vE.ALL = valPSS(e, 'ALL'); vE.ESP = valPSS(e, 'ESP'); }
+        if (mnaNonEns_(c, M.niveau, e, presentsCl, vE)) v0 = 22;
+      }
       if (b !== undefined && c !== 'RANG' && !mnaRangAn_(c) && !mnaMoyAn_(c)) { var nb = mnaNum_(b); vals[c] = b === '' ? v0 : (nb === null ? '' : nb); etat[c] = 'brouillon'; return; }
       if (corr[k]) { vals[c] = mnaNum_(corr[k].valeur); etat[c] = 'corr'; return; }
       if (mnaCalc_(c)) { vals[c] = ''; etat[c] = 'auto'; return; }
@@ -28067,6 +28090,7 @@ function mnaCalculer_(pfx) {
       if (corrT[t][k]) { vals[c] = mnaNum_(corrT[t][k].valeur); return; }
       if (MNA_NE.indexOf(c) >= 0) { vals[c] = 22; return; }
       var src = MNA_MAP[c], v = ''; if (src && mo) for (var j = 0; j < src.length; j++) if (mo[src[j]] !== undefined) { v = mo[src[j]]; break; }
+      if (v === '' && mnaNonEns_(c, M.niveau, e, presentsCl, e ? { ALL: valPSS(e, 'ALL'), ESP: valPSS(e, 'ESP') } : null)) v = 22;   // v10.4
       vals[c] = v;
     });
     return mg(vals, e ? e.classe : M.niveau);
