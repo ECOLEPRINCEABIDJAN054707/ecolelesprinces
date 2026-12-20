@@ -27979,8 +27979,38 @@ function mnaMajSelNiv_(pfx) {
 function mnaNbBrouillon_(pfx) { return Object.keys(MNA[pfx].brouillon || {}).length; }
 function mnaGarde_(pfx) { var n = mnaNbBrouillon_(pfx); if (!n) return true; if (!confirm(n + ' modification(s) pas encore validée(s) seront perdues. Continuer ?')) return false; MNA[pfx].brouillon = {}; return true; }
 function mnaReinit_(pfx) { var S = MNA[pfx]; S.mena = null; S.data = null; S.brouillon = {}; mnaReprendre_(pfx); mnaRendre_(pfx); }
+// v10.10 (20/12/2026) — fichiers de Princes 2 (240127) déposés avant la v10.10 dans le niveau de l'école : remis à part automatiquement
+function mnaSeparerEtab2_(pfx) {
+  var base = mnaCleBase_(pfx), L = mnaNiveauxGardes_(pfx), fait = 0;
+  var codeDe = function (fx) { var c = (String(fx.titre || '') + ' ' + String(fx.nom || '')).match(/(?:^|[^0-9])(\d{6})(?![0-9])/); return c && MNA_ETAB2[c[1]] ? c[1] : ''; };
+  L.slice().forEach(function (n) {
+    if (String(n).indexOf(' ') >= 0) return;
+    var m = null; try { m = JSON.parse(localStorage.getItem(base + '_' + n) || 'null'); } catch (e) {}
+    if (!m || !m.eleves) return;
+    var F = m.fichiers || [{ nom: m.nomFichier, titre: m.titre, entetes: m.entetes }], codes = F.map(codeDe);
+    if (!codes.some(Boolean)) return;
+    var groupes = {}; codes.forEach(function (c, j) { (groupes[c] = groupes[c] || []).push(j); });
+    if (!groupes['']) { L.splice(L.indexOf(n), 1); localStorage.removeItem(base + '_' + n); }
+    Object.keys(groupes).forEach(function (c) {
+      var idx = groupes[c], F2 = idx.map(function (j) { return F[j]; });
+      var E2 = m.eleves.filter(function (x) { return idx.indexOf(x.fic || 0) >= 0; }).map(function (x) { var y = Object.assign({}, x); y.fic = idx.indexOf(x.fic || 0); return y; });
+      var ent = F2[0].entetes.slice(); F2.forEach(function (x) { (x.entetes || []).slice(3).forEach(function (h) { if (h && ent.indexOf(h) < 0) ent.push(h); }); });
+      var o = { nomFichier: F2.length > 1 ? F2.length + ' fichier(s) de classe' : F2[0].nom, titre: F2[0].titre, entetes: ent, eleves: E2, niveau: m.niveau || n, fichiers: F2 };
+      var cle = n; if (c) { o.etab2 = c; cle = n + ' ' + c; }
+      localStorage.setItem(base + '_' + cle, JSON.stringify(o)); if (L.indexOf(cle) < 0) L.push(cle);
+    });
+    fait++;
+  });
+  if (fait) {
+    localStorage.setItem(base + '_NIVEAUX', JSON.stringify(L));
+    var S = MNA[pfx]; if (S.niv && L.indexOf(S.niv) < 0) { S.niv = L[0] || ''; S.mena = null; }
+    var d = localStorage.getItem(base + '_DERNIER'); if (d && L.indexOf(d) < 0) localStorage.setItem(base + '_DERNIER', L[0] || '');
+    mnaToast_('🏫 Fichiers de Princes 2 (240127) séparés du niveau de l\'école (' + fait + ' niveau(x)) — voir le menu des niveaux', 'success');
+  }
+}
 function mnaReprendre_(pfx) {   // le fichier MENA du niveau choisi (ou le dernier déposé), sur ce téléphone/ordinateur, pour ce trimestre
   try {
+    mnaSeparerEtab2_(pfx);
     var S = MNA[pfx], base = mnaCleBase_(pfx), ancien = localStorage.getItem(base);
     if (ancien) { var a = JSON.parse(ancien); if (a && a.niveau) { localStorage.setItem(base + '_' + a.niveau, ancien); var L0 = mnaNiveauxGardes_(pfx); if (L0.indexOf(a.niveau) < 0) L0.push(a.niveau); localStorage.setItem(base + '_NIVEAUX', JSON.stringify(L0)); localStorage.setItem(base + '_DERNIER', a.niveau); } localStorage.removeItem(base); }
     if (!S.niv) S.niv = localStorage.getItem(base + '_DERNIER') || '';
