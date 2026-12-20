@@ -28006,10 +28006,22 @@ function mnaFichier(pfx, input) {
       while (entetes.length && !entetes[entetes.length - 1]) entetes.pop();
       var el = [];
       v.slice(h + 1).forEach(function (l) { var m = String(l[0] || '').trim(); if (m) el.push({ mat: m, nom: String(l[1] || '').trim(), classe: String(l[2] || '').trim() }); });
+      if (!niv) niv = mnaNivDe_((el[0] || {}).classe + ' ' + f.name);   // v10.6 — « 3ème 2 », « 3_me_2 »…
       var S = MNA[pfx];
       if (tr) { S.trim = +(tr[1] || tr[2]); var sel = document.getElementById('mnaTrim_' + pfx); if (sel) sel.value = String(S.trim); }
       S.brouillon = {};
-      S.mena = { nomFichier: f.name, titre: titre, entetes: entetes, eleves: el, niveau: niv ? niv[1] : '' };
+      var nivF = niv ? niv[1] : '';
+      // v10.6 (20/12/2026) — le MENA ne donne plus qu'un fichier PAR CLASSE : les fichiers d'un même niveau s'ajoutent les uns aux autres
+      var prev = null; try { prev = nivF ? JSON.parse(localStorage.getItem(mnaCleMemo_(pfx, nivF)) || 'null') : null; } catch (e) {}
+      var mats = {}; if (prev && prev.eleves) prev.eleves.forEach(function (x) { mats[mnaN_(x.mat)] = 1; });
+      var nouveaux = el.filter(function (x) { return !mats[mnaN_(x.mat)]; }).length;
+      var fusion = prev && prev.eleves && prev.eleves.length && nouveaux > 0 && confirm('Le niveau ' + nivF + ' a déjà ' + prev.eleves.length + ' élève(s) déposé(s) (' + ((prev.fichiers || [1]).length) + ' fichier(s)).\n\nOK = AJOUTER ce fichier (' + el.length + ' élève(s), classe ' + ((el[0] || {}).classe || '?') + ')\nAnnuler = REMPLACER tout le niveau par ce fichier seul');
+      if (fusion || (prev && prev.eleves && nouveaux === 0 && el.length)) {   // même classe redéposée : elle remplace son ancien fichier
+        S.mena = mnaFusion_(prev, { nom: f.name, titre: titre, entetes: entetes }, el, nivF);
+      } else {
+        el.forEach(function (x) { x.fic = 0; });
+        S.mena = { nomFichier: f.name, titre: titre, entetes: entetes, eleves: el, niveau: nivF, fichiers: [{ nom: f.name, titre: titre, entetes: entetes }] };
+      }
       if (!S.mena.niveau) S.mena.niveau = (prompt('Niveau du fichier (6EME, 5EME, 4EME, 3EME, 2NDE, 1ERE, TLE) ?', '6EME') || '').toUpperCase().trim();
       S.niv = S.mena.niveau;
       try { localStorage.setItem(mnaCleMemo_(pfx), JSON.stringify(S.mena)); var L = mnaNiveauxGardes_(pfx); if (L.indexOf(S.niv) < 0) L.push(S.niv); localStorage.setItem(mnaCleBase_(pfx) + '_NIVEAUX', JSON.stringify(L)); localStorage.setItem(mnaCleBase_(pfx) + '_DERNIER', S.niv); } catch (e) {}
@@ -28020,6 +28032,31 @@ function mnaFichier(pfx, input) {
     input.value = '';
   };
   rd.readAsArrayBuffer(f);
+}
+
+// v10.6 — niveau d'après un libellé de classe ou un nom de fichier
+function mnaNivDe_(t) {
+  var u = String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  var m = u.match(/(?:^|[^0-9A-Z])([3456])\s*[_-]?\s*E?ME(?![A-Z])/); if (m) return [m[0], m[1] + 'EME'];
+  if (/\b1\s*[_-]?\s*E?RE\b/.test(u)) return ['', '1ERE'];
+  if (/\b2\s*[_-]?\s*N?DE?\b/.test(u)) return ['', '2NDE'];
+  if (/\b(TLE|TERM)/.test(u)) return ['', 'TLE'];
+  return null;
+}
+// v10.6 — ajoute un fichier de classe au niveau déjà déposé (même classe redéposée = remplacée)
+function mnaFusion_(prev, fic, el, niv) {
+  var F = (prev.fichiers || [{ nom: prev.nomFichier, titre: prev.titre, entetes: prev.entetes }]).slice();
+  var E = prev.eleves.map(function (x) { var y = Object.assign({}, x); if (y.fic === undefined) y.fic = 0; return y; });
+  var k = F.findIndex(function (x) { return x.nom === fic.nom; });
+  var mats = {}; el.forEach(function (x) { mats[mnaN_(x.mat)] = 1; });
+  if (k < 0) { var cl = mnaN_((el[0] || {}).classe); k = F.findIndex(function (x, j) { return cl && E.some(function (y) { return y.fic === j; }) && E.filter(function (y) { return y.fic === j; }).every(function (y) { return mnaN_(y.classe) === cl; }); }); }
+  if (k < 0) { k = F.length; F.push(fic); } else F[k] = fic;
+  E = E.filter(function (y) { return y.fic !== k && !mats[mnaN_(y.mat)]; });
+  el.forEach(function (x) { x.fic = k; E.push(x); });
+  var ent = F[0].entetes.slice();
+  F.forEach(function (x) { x.entetes.slice(3).forEach(function (c) { if (c && ent.indexOf(c) < 0) ent.push(c); }); });
+  var usage = F.map(function (x, j) { return E.some(function (y) { return y.fic === j; }); });
+  return { nomFichier: F.filter(function (x, j) { return usage[j]; }).length + ' fichier(s) de classe', titre: F[0].titre, entetes: ent, eleves: E, niveau: niv, fichiers: F };
 }
 
 // ── Données PSS ──
@@ -28093,6 +28130,10 @@ function mnaCalculer_(pfx) {
     else { classe = defaut; etatClasse = origine ? 'auto' : 'pss'; }
     return { i: i, mat: x.mat, nom: x.nom, classeMena: x.classe, e: e, origine: origine, classeDefaut: defaut, classe: classe, etatClasse: etatClasse,
              vals: vals, etat: etat, mg: mg(vals, e ? e.classe : classe) };   // v10.5 — hors PSS : classe de l'export (série tapée par la Directrice)
+  });
+  if (M.fichiers && M.fichiers.length > 1) lignes.forEach(function (l) {   // v10.6 — matière absente du fichier de la classe de l'élève
+    var fx = M.fichiers[(M.eleves[l.i] || {}).fic || 0]; if (!fx) return; var own = fx.entetes.slice(3);
+    cols.forEach(function (c) { if (own.indexOf(c) < 0 && !mnaCalc_(c)) { l.vals[c] = ''; l.etat[c] = 'auto'; } });
   });
   // v5 — moyennes générales des 3 trimestres + moyenne annuelle (T1×1 + T2×2 + T3×2) ÷ 5
   var corrT = {}; [1, 2, 3].forEach(function (t) { var o = corrT[t] = {}; ((D.correctionsT || {})[t] || []).forEach(function (c) { o[mnaN_(c.mat) + '|' + c.code] = c; }); });
@@ -28368,6 +28409,20 @@ function mnaExporter(pfx) {
   if (mnaNbBrouillon_(pfx)) { mnaToast_('Validez d\'abord vos ' + mnaNbBrouillon_(pfx) + ' modification(s) (bouton ✅)', 'warn'); return; }
   var vides = S.lignes.filter(function (l) { return S.cols.some(function (c) { return l.etat[c] === 'vide' && !mnaCalc_(c); }); }).length;
   if (vides && !confirm(vides + ' élève(s) ont encore des cases vides (🟡).\nUne case vide laisse la valeur actuelle de la plateforme MENA.\nExporter quand même ?')) return;
+  var F = S.mena.fichiers || [];
+  if (F.length > 1) {   // v10.6 — un fichier par classe, au format exact de chaque fichier MENA déposé
+    var n = 0;
+    F.forEach(function (fx, k) {
+      var L = S.lignes.filter(function (l) { return ((S.mena.eleves[l.i] || {}).fic || 0) === k; }); if (!L.length) return;
+      L.sort(function (a, b) { return a.i - b.i; });
+      var aoa2 = [[fx.titre || ('Moyennes - T' + S.trim + ' - ' + S.mena.niveau)], fx.entetes], cs = fx.entetes.slice(3);
+      L.forEach(function (l) { var r = [l.mat, l.nom, l.classe || '']; cs.forEach(function (c) { var v = mnaNum_(l.vals[c]); r.push(v === null ? '' : (c === 'RANG' || mnaRangAn_(c) ? Math.round(v) : Math.round(v * 100) / 100)); }); aoa2.push(r); });
+      var wb2 = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet(aoa2), 'Saisie');
+      setTimeout(function () { XLSX.writeFile(wb2, String(fx.nom).replace(/\.xls$/i, '.xlsx')); }, 700 * n); n++;
+    });
+    mnaToast_('📤 ' + n + ' fichier(s) de classe — à importer chacun sur la page de sa classe au MENA', 'success');
+    return;
+  }
   var aoa = [[S.mena.titre || ('Moyennes - T' + S.trim + ' - ' + S.mena.niveau)], S.mena.entetes];
   S.lignes.forEach(function (l) {   // même ordre que le fichier MENA
     var r = [l.mat, l.nom, l.classe || ''];   // v4 — classe de l'export (PSS, classe commune ou corrigée par le Directeur)
