@@ -27964,14 +27964,16 @@ function mnaOuvrir(pfx) {
   if (!S.mena) mnaReprendre_(pfx);
   mnaRendre_(pfx);
 }
+var MNA_ETAB2 = { '240127': 'PRINCES 2' };   // v10.10 — établissements MENA rattachés (élèves dans la base de l'école, fichiers MENA à part)
 function mnaCleBase_(pfx) { var st = mnaStaff_() || {}; return 'pss_mena_' + (st.ecole || '') + '_T' + MNA[pfx].trim; }
 function mnaCleMemo_(pfx, niv) { return mnaCleBase_(pfx) + '_' + (niv || MNA[pfx].niv || ''); }   // 19/12/2026 — un fichier gardé PAR NIVEAU (avant : un seul par trimestre)
 function mnaNiveauxGardes_(pfx) { try { return JSON.parse(localStorage.getItem(mnaCleBase_(pfx) + '_NIVEAUX') || '[]'); } catch (e) { return []; } }
 function mnaMajSelNiv_(pfx) {
   var sel = document.getElementById('mnaNiv_' + pfx); if (!sel) return;
   var L = mnaNiveauxGardes_(pfx), ordre = ['6EME', '5EME', '4EME', '3EME', '2NDE', '1ERE', 'TLE'];
-  L.sort(function (a, b) { return ordre.indexOf(a) - ordre.indexOf(b); });
-  sel.innerHTML = L.length ? L.map(function (n) { return '<option value="' + n + '">' + n + '</option>'; }).join('') : '<option value="">— aucun niveau —</option>';
+  var lib = function (n) { var p = String(n).split(' '); return p[1] ? p[0] + ' — ' + (MNA_ETAB2[p[1]] || p[1]) + ' (' + p[1] + ')' : n; };   // v10.10
+  L.sort(function (a, b) { return (a.split(' ')[1] || '').localeCompare(b.split(' ')[1] || '') || ordre.indexOf(a.split(' ')[0]) - ordre.indexOf(b.split(' ')[0]); });
+  sel.innerHTML = L.length ? L.map(function (n) { return '<option value="' + n + '">' + lib(n) + '</option>'; }).join('') : '<option value="">— aucun niveau —</option>';
   sel.value = MNA[pfx].niv || '';
 }
 function mnaNbBrouillon_(pfx) { return Object.keys(MNA[pfx].brouillon || {}).length; }
@@ -28020,8 +28022,11 @@ function mnaFichierUn_(pfx, f, mode, apres) {   // mode : null = demander · 'aj
       if (tr) { S.trim = +(tr[1] || tr[2]); var sel = document.getElementById('mnaTrim_' + pfx); if (sel) sel.value = String(S.trim); }
       S.brouillon = {};
       var nivF = niv ? niv[1] : '';
+      // v10.10 (20/12/2026) — fichier d'un AUTRE établissement MENA (ex. Princes 2 = 240127) : gardé à part, jamais mélangé au niveau de l'école
+      var cEt = (String(titre) + ' ' + String(f.name)).match(/(?:^|[^0-9])(\d{6})(?![0-9])/), etab2 = cEt && MNA_ETAB2[cEt[1]] ? cEt[1] : '';
+      var cle = nivF ? (etab2 ? nivF + ' ' + etab2 : nivF) : '';
       // v10.6 (20/12/2026) — le MENA ne donne plus qu'un fichier PAR CLASSE : les fichiers d'un même niveau s'ajoutent les uns aux autres
-      var prev = null; try { prev = nivF ? JSON.parse(localStorage.getItem(mnaCleMemo_(pfx, nivF)) || 'null') : null; } catch (e) {}
+      var prev = null; try { prev = cle ? JSON.parse(localStorage.getItem(mnaCleMemo_(pfx, cle)) || 'null') : null; } catch (e) {}
       var mats = {}; if (prev && prev.eleves) prev.eleves.forEach(function (x) { mats[mnaN_(x.mat)] = 1; });
       var nouveaux = el.filter(function (x) { return !mats[mnaN_(x.mat)]; }).length;
       var fusion = prev && prev.eleves && prev.eleves.length && nouveaux > 0 && (mode === 'ajouter' ? true : mode === 'remplacer' ? false : confirm('Le niveau ' + nivF + ' a déjà ' + prev.eleves.length + ' élève(s) déposé(s) (' + ((prev.fichiers || [1]).length) + ' fichier(s)).\n\nOK = AJOUTER ce fichier (' + el.length + ' élève(s), classe ' + ((el[0] || {}).classe || '?') + ')\nAnnuler = REMPLACER tout le niveau par ce fichier seul'));
@@ -28032,7 +28037,8 @@ function mnaFichierUn_(pfx, f, mode, apres) {   // mode : null = demander · 'aj
         S.mena = { nomFichier: f.name, titre: titre, entetes: entetes, eleves: el, niveau: nivF, fichiers: [{ nom: f.name, titre: titre, entetes: entetes }] };
       }
       if (!S.mena.niveau) S.mena.niveau = (prompt('Niveau du fichier (6EME, 5EME, 4EME, 3EME, 2NDE, 1ERE, TLE) ?', '6EME') || '').toUpperCase().trim();
-      S.niv = S.mena.niveau;
+      if (etab2) S.mena.etab2 = etab2;
+      S.niv = S.mena.niveau + (S.mena.etab2 ? ' ' + S.mena.etab2 : '');
       try { localStorage.setItem(mnaCleMemo_(pfx), JSON.stringify(S.mena)); var L = mnaNiveauxGardes_(pfx); if (L.indexOf(S.niv) < 0) L.push(S.niv); localStorage.setItem(mnaCleBase_(pfx) + '_NIVEAUX', JSON.stringify(L)); localStorage.setItem(mnaCleBase_(pfx) + '_DERNIER', S.niv); } catch (e) {}
       mnaMajSelNiv_(pfx);
       mnaToast_('📂 ' + el.length + ' élève(s) — ' + S.mena.niveau + ' — ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre', 'success');
@@ -28211,7 +28217,7 @@ function mnaRendre_(pfx) {
   var L = S.lignes, cols = S.cols, nb = { pss: 0, hors: 0, vide: 0, corr: 0 }, parEc = {};
   L.forEach(function (l) { if (l.e) { nb.pss++; parEc[l.e.ecole] = (parEc[l.e.ecole] || 0) + 1; } else nb.hors++; if (l.etatClasse === 'corr') nb.corr++;
     var v = false; cols.forEach(function (c) { if (l.etat[c] === 'vide' && !mnaCalc_(c)) v = true; if (l.etat[c] === 'corr') nb.corr++; }); if (v) nb.vide++; });
-  if (inf) inf.innerHTML = '<b>' + mnaEsc_(S.mena.nomFichier || '') + '</b> · ' + mnaEsc_(S.mena.niveau) + ' · ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre · <b>' + L.length + '</b> élève(s) — ' +
+  if (inf) inf.innerHTML = '<b>' + mnaEsc_(S.mena.nomFichier || '') + '</b> · ' + mnaEsc_(S.mena.niveau) + (S.mena.etab2 ? ' · <b style="color:#6A1B9A">' + mnaEsc_(MNA_ETAB2[S.mena.etab2] || '') + ' (' + S.mena.etab2 + ')</b>' : '') + ' · ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre · <b>' + L.length + '</b> élève(s) — ' +
     '⚪ trouvés dans PSS : <b>' + nb.pss + '</b> (' + Object.keys(parEc).map(function (k) { return mnaEsc_(k) + ' ' + parEc[k]; }).join(', ') + ') · 🔴 hors PSS : <b>' + nb.hors + '</b> · 🟡 incomplets : <b>' + nb.vide + '</b> · 🔵 cases corrigées : <b>' + nb.corr + '</b>';
   // filtre par classe + ordre de mérite
   var classes = []; L.forEach(function (l) { if (classes.indexOf(l.classe) < 0) classes.push(l.classe); });
