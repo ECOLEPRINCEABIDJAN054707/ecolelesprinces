@@ -27950,7 +27950,7 @@ function mnaOuvrir(pfx) {
       '<option value="1">1er trimestre</option><option value="2">2e trimestre</option><option value="3">3e trimestre</option></select>' +
       '<select id="mnaNiv_' + pfx + '" title="Niveaux déjà déposés sur cet appareil" onchange="if(!mnaGarde_(\'' + pfx + '\')){this.value=MNA.' + pfx + '.niv||\'\';return;}MNA.' + pfx + '.niv=this.value;try{localStorage.setItem(mnaCleBase_(\'' + pfx + '\')+\'_DERNIER\',this.value);}catch(e){}mnaReinit_(\'' + pfx + '\')" style="padding:7px;border:2px solid #1B5E20;border-radius:8px;font-size:0.85em;font-weight:700;color:#1B5E20"></select>' +
       '<label style="padding:7px 12px;background:#1B5E20;color:#fff;border-radius:8px;font-size:0.82em;cursor:pointer">📂 Déposer le fichier MENA (.xlsx)' +
-      '<input type="file" accept=".xlsx,.xls" style="display:none" onchange="mnaFichier(\'' + pfx + '\', this)"></label>' +
+      '<input type="file" accept=".xlsx,.xls" multiple style="display:none" onchange="mnaFichier(\'' + pfx + '\', this)"></label>' +
       '<button onclick="if(mnaGarde_(\'' + pfx + '\'))mnaCharger(\'' + pfx + '\')" style="padding:7px 12px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-size:0.8em;cursor:pointer">🔄 Actualiser</button>' +
       (mnaPeutCorriger_(pfx) ? '<button id="mnaBtnVal_' + pfx + '" onclick="mnaValider(\'' + pfx + '\')" style="padding:7px 12px;background:#E65100;color:#fff;border:none;border-radius:8px;font-size:0.8em;font-weight:700;cursor:pointer">✅ Valider les corrections (0)</button>' +
         '<button onclick="mnaAnnulerBrouillon(\'' + pfx + '\')" style="padding:7px 12px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-size:0.8em;cursor:pointer">↩ Annuler les modifications</button>' +
@@ -27989,8 +27989,17 @@ function mnaReprendre_(pfx) {   // le fichier MENA du niveau choisi (ou le derni
 }
 
 // ── Lecture du fichier MENA ──
+// v10.7 (20/12/2026) — plusieurs fichiers de classe d'un coup : lus l'un après l'autre et réunis par niveau
 function mnaFichier(pfx, input) {
-  var f = input.files && input.files[0]; if (!f) return;
+  var liste = Array.prototype.slice.call((input && input.files) || []); if (!liste.length) return;
+  if (input) input.value = '';
+  if (liste.length === 1) { mnaFichierUn_(pfx, liste[0], null); return; }
+  var ajouter = confirm(liste.length + ' fichiers choisis.\n\nOK = les AJOUTER aux classes déjà déposées\nAnnuler = REMPLACER le niveau par ces ' + liste.length + ' fichiers');
+  var k = 0, suite = function () { if (k >= liste.length) { mnaCharger(pfx); mnaToast_('📂 ' + liste.length + ' fichiers déposés — ' + (MNA[pfx].mena ? MNA[pfx].mena.eleves.length : 0) + ' élève(s) au niveau ' + (MNA[pfx].niv || ''), 'success'); return; }
+    var mode = (k === 0 && !ajouter) ? 'remplacer' : 'ajouter'; mnaFichierUn_(pfx, liste[k++], mode, suite); };
+  suite();
+}
+function mnaFichierUn_(pfx, f, mode, apres) {   // mode : null = demander · 'ajouter' · 'remplacer'
   var rd = new FileReader();
   rd.onload = function (ev) {
     try {
@@ -28015,7 +28024,7 @@ function mnaFichier(pfx, input) {
       var prev = null; try { prev = nivF ? JSON.parse(localStorage.getItem(mnaCleMemo_(pfx, nivF)) || 'null') : null; } catch (e) {}
       var mats = {}; if (prev && prev.eleves) prev.eleves.forEach(function (x) { mats[mnaN_(x.mat)] = 1; });
       var nouveaux = el.filter(function (x) { return !mats[mnaN_(x.mat)]; }).length;
-      var fusion = prev && prev.eleves && prev.eleves.length && nouveaux > 0 && confirm('Le niveau ' + nivF + ' a déjà ' + prev.eleves.length + ' élève(s) déposé(s) (' + ((prev.fichiers || [1]).length) + ' fichier(s)).\n\nOK = AJOUTER ce fichier (' + el.length + ' élève(s), classe ' + ((el[0] || {}).classe || '?') + ')\nAnnuler = REMPLACER tout le niveau par ce fichier seul');
+      var fusion = prev && prev.eleves && prev.eleves.length && nouveaux > 0 && (mode === 'ajouter' ? true : mode === 'remplacer' ? false : confirm('Le niveau ' + nivF + ' a déjà ' + prev.eleves.length + ' élève(s) déposé(s) (' + ((prev.fichiers || [1]).length) + ' fichier(s)).\n\nOK = AJOUTER ce fichier (' + el.length + ' élève(s), classe ' + ((el[0] || {}).classe || '?') + ')\nAnnuler = REMPLACER tout le niveau par ce fichier seul'));
       if (fusion || (prev && prev.eleves && nouveaux === 0 && el.length)) {   // même classe redéposée : elle remplace son ancien fichier
         S.mena = mnaFusion_(prev, { nom: f.name, titre: titre, entetes: entetes }, el, nivF);
       } else {
@@ -28027,9 +28036,9 @@ function mnaFichier(pfx, input) {
       try { localStorage.setItem(mnaCleMemo_(pfx), JSON.stringify(S.mena)); var L = mnaNiveauxGardes_(pfx); if (L.indexOf(S.niv) < 0) L.push(S.niv); localStorage.setItem(mnaCleBase_(pfx) + '_NIVEAUX', JSON.stringify(L)); localStorage.setItem(mnaCleBase_(pfx) + '_DERNIER', S.niv); } catch (e) {}
       mnaMajSelNiv_(pfx);
       mnaToast_('📂 ' + el.length + ' élève(s) — ' + S.mena.niveau + ' — ' + S.trim + (S.trim === 1 ? 'er' : 'e') + ' trimestre', 'success');
-      mnaCharger(pfx);
-    } catch (e) { mnaToast_('Lecture du fichier impossible : ' + e.message, 'error'); }
-    input.value = '';
+      if (!apres) mnaCharger(pfx);
+    } catch (e) { mnaToast_('Lecture du fichier impossible (' + f.name + ') : ' + e.message, 'error'); }
+    if (apres) { if (typeof apres === 'function') setTimeout(function () { apres(); }, 50); }
   };
   rd.readAsArrayBuffer(f);
 }
