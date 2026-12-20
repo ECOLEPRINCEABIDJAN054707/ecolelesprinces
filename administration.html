@@ -28132,7 +28132,9 @@ function mnaCalculer_(pfx) {
       if (vals.ESP !== '' && vals.ALL === '' && etat.ALL === 'vide') etat.ALL = 'auto';
     }
     var origine = !e ? 'HORS PSS' : (String(e.ecole).toUpperCase() === ecoleCour ? '' : e.ecole);
-    var defaut = e && !origine ? e.classe : classeCommune;
+    // v10.8 (20/12/2026) — élève d'une autre école ou hors PSS : la classe du MENA (affectation faite) prime sur la classe commune
+    var clMena = String(x.classe || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    var defaut = e && !origine ? e.classe : (clMena || classeCommune);
     var bc = (S.brouillon || {})[i + '|CLASSE'], kc = mnaN_(x.mat) + '|CLASSE', classe, etatClasse;
     if (bc !== undefined) { classe = bc === '' ? defaut : String(bc).toUpperCase().replace(/\s+/g, ' ').trim(); etatClasse = 'brouillon'; }
     else if (corr[kc] && String(corr[kc].valeur).trim()) { classe = String(corr[kc].valeur).trim(); etatClasse = 'corr'; }
