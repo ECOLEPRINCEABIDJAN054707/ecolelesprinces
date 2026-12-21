@@ -879,7 +879,11 @@ function chargerPhotoEleve(matricule, imgElement, fallback) {
   const m = String(matricule).trim().toUpperCase().replace(/\s+/g, '');
   imgElement.referrerPolicy = 'no-referrer';
   imgElement.onload = function () { if (this.naturalWidth && this.naturalWidth < 20) this.onerror(); };
-  imgElement.onerror = function () { this.onload = null; this.onerror = null; chargerPhotoDrive(m, imgElement, fallback); };
+  // 21/12/2026 — si pas de photo MENA (SIGFNE) : photo ERSYS (enseignement technique / professionnel), puis Drive, puis initiales
+  imgElement.onerror = function () {
+    if (!this.dataset.ersys) { this.dataset.ersys = '1'; this.src = 'https://backendapi.ersys-ci.net/uri/uri.image/registration/' + encodeURIComponent(m) + '.jpg'; return; }
+    this.onload = null; this.onerror = null; chargerPhotoDrive(m, imgElement, fallback);
+  };
   imgElement.src = 'https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m);
 }
 async function chargerPhotoDrive(matricule, imgElement, fallback) {
