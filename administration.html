@@ -22305,7 +22305,7 @@ function _tb1Html() {
   h += '<h4 style="color:#4A148C;margin:14px 0 6px">🏆 ' + (top.length >= 15 ? 'Les 15 meilleures moyennes de l\'école' : top.length ? 'Les ' + top.length + ' élève(s) au tableau d\'honneur (moins de 15 remplissent les critères)' : 'Tableau d\'honneur : aucun élève ne remplit les critères ce trimestre') + '</h4><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>#</th><th ' + th + '>Photo</th><th ' + th + '>Élève</th><th ' + th + '>Classe</th><th ' + th + '>Moyenne</th><th ' + th + '>Rang classe</th></tr>';
   var photo = function (m) {   // 10/12/2026 — photo MENA (SIGFNE) par matricule ; sans photo : cadre « PHOTO »
     var ini = '<div style="width:46px;height:58px;margin:auto;border-radius:6px;background:#EDE7F6;color:#4A148C;font-weight:800;align-items:center;justify-content:center;font-size:10px;display:' + (m ? 'none' : 'flex') + '">PHOTO</div>';
-    return (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(String(m).trim().toUpperCase().replace(/\s+/g, '')) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" style="width:46px;height:58px;object-fit:cover;border-radius:6px;display:block;margin:auto">' : '') + ini; };
+    return (m ? '<img src="' + pssPhotoSrc(encodeURIComponent(String(m).trim().toUpperCase().replace(/\s+/g, ''))) + '" data-m="' + pssPhotoM(encodeURIComponent(String(m).trim().toUpperCase().replace(/\s+/g, ''))) + '" referrerpolicy="no-referrer" onerror="if(pssPhotoAutre(this))return;this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" style="width:46px;height:58px;object-fit:cover;border-radius:6px;display:block;margin:auto">' : '') + ini; };
   top.forEach(function (x, i) { var rg = x.rangEcole; h += '<tr><td ' + td + '>' + (rg <= 3 ? ['🥇', '🥈', '🥉'][rg - 1] : rg) + '</td><td ' + td + '>' + photo(x.e.matricule) + '</td><td ' + td.replace('center', 'left') + '><b>' + _ebEsc(x.e.nom) + '</b><br><span style="font-size:10px;color:#777">' + _ebEsc(x.e.matricule) + '</span></td><td ' + td + '>' + _ebEsc(x.classe) + '</td><td ' + td.replace('center', 'center;font-weight:700;color:#2E7D32') + '>' + f2(x.mg) + '</td><td ' + td + '>' + (x.rang || '') + '</td></tr>'; });
   h += '</table>';
   // 3 meilleurs de chaque niveau (mêmes critères)
@@ -22351,7 +22351,7 @@ function tb1Affiche() {
     var bord = r === 1 ? '#C9A227' : r === 2 ? '#9E9E9E' : r === 3 ? '#B87333' : '#7B1FA2';
     var fond = r === 1 ? '#FFF3C4' : r === 2 ? '#EEEEEE' : r === 3 ? '#F6E0CF' : ['#E3F2FD', '#E8F5E9', '#FCE4EC', '#FFF3E0', '#E0F7FA'][k % 5];
     return '<div class="c" style="border-color:' + bord + ';background:' + fond + '"><div class="rg" style="background:' + bord + '">' + med(r) + '</div>'
-      + '<div class="ph">' + (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' : '')
+      + '<div class="ph">' + (m ? '<img src="' + pssPhotoSrc(encodeURIComponent(m)) + '" data-m="' + pssPhotoM(encodeURIComponent(m)) + '" referrerpolicy="no-referrer" onerror="if(pssPhotoAutre(this))return;this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' : '')
       + '<div class="ini" style="display:' + (m ? 'none' : 'flex') + '">' + _ebEsc(String(x.e.nom).split(' ').slice(0, 2).map(function (p) { return p.charAt(0); }).join('')) + '</div></div>'
       + '<div class="nm">' + _ebEsc(x.e.nom) + '</div><div class="cl">' + _ebEsc(x.classe) + '</div><div class="mg">' + f2(x.mg) + '<span>/20</span></div></div>';
   };
@@ -22386,7 +22386,7 @@ function tb1ImprimerSection(t) {
   var coul = function (x) { return x === null || x === undefined ? '#999' : x >= 10 ? '#2E7D32' : x >= 8.5 ? '#E65100' : '#C62828'; };
   var E = (typeof _cbEntete === 'function') ? _cbEntete(TB1.ecole, '') : { ecoleLib: TB1.ecole, signTitre: 'LE DIRECTEUR DES ETUDES', signNom: '' };
   var photo = function (m) { m = String(m || '').trim().toUpperCase().replace(/\s+/g, '');
-    return '<div class="ph">' + (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' : '') + '<div class="ini" style="display:' + (m ? 'none' : 'flex') + '">PHOTO</div></div>'; };
+    return '<div class="ph">' + (m ? '<img src="' + pssPhotoSrc(encodeURIComponent(m)) + '" data-m="' + pssPhotoM(encodeURIComponent(m)) + '" referrerpolicy="no-referrer" onerror="if(pssPhotoAutre(this))return;this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' : '') + '<div class="ini" style="display:' + (m ? 'none' : 'flex') + '">PHOTO</div></div>'; };
   var titre, sous, coulT, corps = '', n = 0;
   if (t === 'classes') {
     var cs = D.classes.slice().sort(function (a, b) { return (b.moy === null ? -99 : b.moy) - (a.moy === null ? -99 : a.moy); });
@@ -22478,7 +22478,7 @@ function tb1Diplomes() {
       + '<div class="hc">MINISTÈRE DE L\'ÉDUCATION NATIONALE, DE L\'ALPHABÉTISATION<br>ET DE L\'ENSEIGNEMENT TECHNIQUE<div class="ec">' + _ebEsc(E.ecoleLib) + '</div></div>'
       + '<div class="hr">' + (typeof CB_EMBLEME !== 'undefined' ? '<img src="' + CB_EMBLEME + '" style="height:46px"><br>' : '') + 'RÉPUBLIQUE DE CÔTE D\'IVOIRE<br><i>Union – Discipline – Travail</i></div></div>'
       + '<div class="ti">Diplôme d\'Honneur</div><div class="me">✦ ' + M.titre + ' ✦</div>'
-      + '<div class="bd"><div class="ph"><div class="pv">PHOTO<br>de l\'élève</div>' + (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '') + '</div>'
+      + '<div class="bd"><div class="ph"><div class="pv">PHOTO<br>de l\'élève</div>' + (m ? '<img src="' + pssPhotoSrc(encodeURIComponent(m)) + '" data-m="' + pssPhotoM(encodeURIComponent(m)) + '" referrerpolicy="no-referrer" onerror="if(pssPhotoAutre(this))return;this.style.display=\'none\'">' : '') + '</div>'
       + '<div class="tx">La Direction de l\'établissement décerne le présent diplôme à<div class="nm" style="font-size:' + (x.e.nom.length > 30 ? 28 : x.e.nom.length > 22 ? 32 : 36) + 'px">' + _ebEsc(x.e.nom) + '</div>'
       + 'élève en classe de <b>' + _ebEsc(x.classe) + '</b>, en reconnaissance de son travail, de sa rigueur et de son excellence<br>'
       + 'au <b>premier trimestre</b> de l\'année scolaire <b>2026-2027</b>.'
@@ -22576,7 +22576,7 @@ function _tb1MajorsOuvrir(L, titre, sans) {   // 10/12/2026 — v2 : parchemin i
       + '<div class="ti">Prix d\'Excellence</div>'
       + '<svg class="fl" viewBox="0 0 400 20"><path d="M0 10 H160 M240 10 H400" stroke="#C9A227" stroke-width="1.5"/><path d="M170 10 L200 2 L230 10 L200 18Z" fill="#1F3864"/><circle cx="200" cy="10" r="4" fill="#C9A227"/></svg>'
       + '<div class="rb"><span>' + M.t + '</span></div>'
-      + '<div class="bd"><div class="pw">' + couronne() + '<div class="ph"><div class="pv">PHOTO</div>' + (m ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m) + '" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '') + '</div></div>'
+      + '<div class="bd"><div class="pw">' + couronne() + '<div class="ph"><div class="pv">PHOTO</div>' + (m ? '<img src="' + pssPhotoSrc(encodeURIComponent(m)) + '" data-m="' + pssPhotoM(encodeURIComponent(m)) + '" referrerpolicy="no-referrer" onerror="if(pssPhotoAutre(this))return;this.style.display=\'none\'">' : '') + '</div></div>'
       + '<div class="tx">Le présent prix est décerné à<div class="nm" style="font-size:' + (n.length > 30 ? 27 : n.length > 22 ? 31 : 35) + 'px">' + _ebEsc(n) + '</div>'
       + 'élève en classe de <b>' + _ebEsc(x.classe) + '</b>, qui a obtenu ' + M.s + ' au <b>premier trimestre</b> de l\'année scolaire <b>2026-2027</b>, parmi <b>' + o.eff + '</b> élèves classés.'
       + '<div class="mo"><span>Moyenne générale</span>' + f2(x.mg) + '<small> / 20</small></div></div>'
@@ -26361,6 +26361,15 @@ function bulmConseil(mg) {
 function bulmRang(r, premier) { return r ? r + (r === 1 ? (premier ? 'er' : 'er.') : (premier ? 'è.' : 'e.')) : ''; }
 
 /** b = données de l'élève (ligne BULLETINS_T1 + identité) ; c = configuration de l'école */
+// 21/12/2026 — photos : MENA (SIGFNE) pour le général, ERSYS pour le technique/professionnel ; si l'une manque, l'autre est essayée
+var PSS_PHOTO_SIGFNE = 'https://agfne.sigfne.net/vas/picture-noprod/', PSS_PHOTO_ERSYS = 'https://backendapi.ersys-ci.net/uri/uri.image/registration/';
+function pssPhotoM(m) { return encodeURIComponent(String(m || '').trim().toUpperCase().replace(/\s+/g, '')); }
+function pssPhotoSrc(m, tech) { var k = pssPhotoM(m); return tech ? PSS_PHOTO_ERSYS + k + '.jpg' : PSS_PHOTO_SIGFNE + k; }
+function pssPhotoAutre(img) {   // 1re erreur : essaie l'autre plateforme ; 2e erreur : cadre « PHOTO »
+  if (img.dataset.e) return false; img.dataset.e = '1'; var k = img.dataset.m || '';
+  img.src = String(img.src).indexOf('ersys') >= 0 ? PSS_PHOTO_SIGFNE + k : PSS_PHOTO_ERSYS + k + '.jpg'; return true;
+}
+function bulmTech_(c) { c = c || {}; return /^(780202|790219|782410)$/.test(String(c.code || '')) || /TECHNIQUE|PROFESSIONNEL|KOUIBLY/i.test(String(c.ecoleLib || '')); }
 function bulmHtml(b, c) {
   var bleu = '#1F3A5F', clair = '#DCE9F5', bd = '1px solid #9BB0C8';
   var td = 'border:' + bd + ';padding:2px 4px;font-size:8.5pt;';
@@ -26424,7 +26433,7 @@ function bulmHtml(b, c) {
     + '<tr><td style="' + lab + '">Nat. :</td><td style="' + val + '">' + bulmEsc(b.nat || '') + '</td><td style="' + lab + '">Sexe :</td><td style="' + val + '">' + bulmEsc(b.sexe || '') + '</td><td style="' + lab + '">Statut :</td><td style="' + val + '">' + bulmEsc(b.statut || '') + '</td></tr>'
     + '</table></td>'
     + '<td style="width:115px;height:155px;border:' + bd + ';background:#EEF3F9;text-align:center;vertical-align:middle;font-size:7.5pt;font-weight:bold;color:' + bleu + ';padding:2px">'   // 09/12/2026 — photo MENA (SIGFNE) par matricule, entière
-    +   (b.mat ? '<img src="https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(String(b.mat).trim().toUpperCase().replace(/\s+/g, '')) + '" referrerpolicy="no-referrer" onerror="this.outerHTML=\'PHOTO<br>ELEVE\'" style="display:block;width:111px;height:151px;object-fit:contain;margin:auto">' : 'PHOTO<br>ELEVE')
+    +   (b.mat ? '<img src="' + pssPhotoSrc(encodeURIComponent(String(b.mat).trim().toUpperCase().replace(/\s+/g, '')), bulmTech_(c)) + '" data-m="' + pssPhotoM(encodeURIComponent(String(b.mat).trim().toUpperCase().replace(/\s+/g, ''))) + '" referrerpolicy="no-referrer" onerror="if(pssPhotoAutre(this))return;this.outerHTML=\'PHOTO<br>ELEVE\'" style="display:block;width:111px;height:151px;object-fit:contain;margin:auto">' : 'PHOTO<br>ELEVE')
     + '</td></tr></table>'
     // ── notes
     + '<table style="width:100%;border-collapse:collapse;margin-top:8px">'
@@ -27634,10 +27643,14 @@ function _pssTelecharger(blob, nom) {
 function _pssPhoto(m, ms) {   // photo de l'élève si le serveur l'autorise, sinon cadre « PHOTO » vide
   if (!m) return Promise.resolve(null);
   var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 4000);
-  return fetch('https://agfne.sigfne.net/vas/picture-noprod/' + encodeURIComponent(m), { signal: ctl.signal, referrerPolicy: 'no-referrer' })
-    .then(function (r) { clearTimeout(t); if (!r.ok) return null; var ty = r.headers.get('content-type') || ''; if (ty.indexOf('jpeg') < 0 && ty.indexOf('jpg') < 0) return null;
-      return r.arrayBuffer().then(function (b) { return new Uint8Array(b); }); })
-    .catch(function () { clearTimeout(t); return null; });
+  var un = function (url) {
+    return fetch(url, { signal: ctl.signal, referrerPolicy: 'no-referrer' })
+      .then(function (r) { if (!r.ok) return null; var ty = r.headers.get('content-type') || ''; if (ty.indexOf('jpeg') < 0 && ty.indexOf('jpg') < 0) return null;
+        return r.arrayBuffer().then(function (b) { return new Uint8Array(b); }); })
+      .catch(function () { return null; });
+  };
+  return un(PSS_PHOTO_SIGFNE + pssPhotoM(m)).then(function (x) { return x || un(PSS_PHOTO_ERSYS + pssPhotoM(m) + '.jpg'); })   // 21/12/2026 — sinon photo ERSYS (technique/pro)
+    .then(function (x) { clearTimeout(t); return x; });
 }
 // ═══ 13/12/2026 — WORD « FIDÈLE AU PDF » : même dessin que la version PDF (fond = rendu exact du PDF),
 //     textes variables (nom, classe, moyenne, rang, signataires, date) posés par-dessus et MODIFIABLES dans Word ═══
