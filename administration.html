@@ -23590,13 +23590,17 @@ function mxpRendre(z) {
   var notes_ = D.eleves.filter(function (e) { return !e.nouveau; }), nbNouv = D.eleves.length - notes_.length;
   var publie = notes_.length && notes_.every(function (e) { return e.statut === 'PUBLIE'; });
   var incomplets = L.filter(function (l) { return !l.e.nouveau && D.matieres.some(function (m) { return l.notes[m.code] === ''; }); }).length;
+  var videsM = {}; D.matieres.forEach(function (m) { videsM[m.code] = L.filter(function (l) { return !l.e.nouveau && l.notes[m.code] === ''; }).length; });   // 22/12/2026
+  var resumeVides = D.matieres.filter(function (m) { return videsM[m.code]; }).map(function (m) { return '<b>' + _ibEsc(m.nom) + '</b> : ' + videsM[m.code] + ' élève(s)' + (videsM[m.code] === notes_.length ? ' (aucune note dans la classe)' : ''); });
   var th = 'style="background:#1B5E20;color:#fff;padding:5px 4px;font-size:0.72em;border:1px solid #A5D6A7;white-space:nowrap;position:sticky;top:0"';
   var h = '<div style="font-size:0.8em;margin-bottom:8px;line-height:1.6">'
     + '<b>' + _ibEsc(D.classe) + ' · ' + _ibEsc(IMPBUL_MOIS[D.mois] || D.mois) + '</b> — ' + D.eleves.length + ' élève(s) — moyenne sur ' + D.sur + ' — '
     + (!notes_.length ? '<span style="color:#1565C0;font-weight:700">aucune note saisie ce mois</span>' : publie ? '<span style="color:#2E7D32;font-weight:700">✅ bulletins publiés</span> (une correction les republie aussitôt)' : '<span style="color:#E65100;font-weight:700">⏳ en attente de validation</span>')
     + (nbNouv ? ' · <span style="background:#E3F2FD;padding:1px 5px;border-radius:4px;color:#0D47A1">➕ ' + nbNouv + ' élève(s) inscrit(s) sans notes' + (edit ? ' : tapez leurs notes' : '') + '</span>' : '')
-    + (incomplets ? ' · <span style="background:#FFF59D;padding:1px 5px;border-radius:4px">🟡 ' + incomplets + ' élève(s) avec une matière vide</span>' : '')
-    + (edit ? '' : ' · <i>lecture seule</i>') + '</div>';
+    + (incomplets ? ' · <span onclick="MXP[\'' + z + '\'].seulInc=!MXP[\'' + z + '\'].seulInc;mxpRendre(\'' + z + '\')" title="Cliquer pour n\'afficher que ces élèves" style="background:#FFF59D;padding:1px 5px;border-radius:4px;cursor:pointer;text-decoration:underline">🟡 ' + incomplets + ' élève(s) avec une matière vide' + (S.seulInc ? ' — tout afficher' : ' — les voir') + '</span>' : '')
+    + (edit ? '' : ' · <i>lecture seule</i>') + '</div>'
+    + (resumeVides.length ? '<div style="background:#FFFDE7;border-left:4px solid #F9A825;border-radius:6px;padding:7px 10px;font-size:0.78em;margin-bottom:8px;line-height:1.6">🟡 <b>Matières sans note</b> — ' + resumeVides.join(' · ')
+      + '<br><span style="color:#6D4C41">La moyenne est calculée sur les seules matières notées. Demandez les notes manquantes au maître, ou saisissez-les ici.</span></div>' : '');
   if (edit) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
     + '<button onclick="mxpValider(\'' + z + '\')" ' + (nbM ? '' : 'disabled') + ' style="padding:9px 14px;background:' + (nbM ? '#2E7D32' : '#A5D6A7') + ';color:#fff;border:none;border-radius:8px;font-weight:700;cursor:' + (nbM ? 'pointer' : 'default') + '">✅ Valider les corrections (' + nbM + ')</button>'
     + '<button onclick="mxpAnnuler(\'' + z + '\')" ' + (nbM ? '' : 'disabled') + ' style="padding:9px 14px;background:#fff;color:#E65100;border:1.5px solid #E65100;border-radius:8px;font-weight:700;cursor:pointer">↩ Annuler les modifications</button>'
@@ -23605,9 +23609,9 @@ function mxpRendre(z) {
   else h += '<div style="margin-bottom:8px"><button onclick="mxpImprimer(\'' + z + '\')" style="padding:9px 14px;background:#fff;color:#1B5E20;border:1.5px solid #1B5E20;border-radius:8px;font-weight:700;cursor:pointer">🖨️ Imprimer la matrice</button></div>';
   h += '<div style="overflow:auto;max-height:70vh;border:1px solid #C8E6C9;border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:0.8em">'
     + '<tr><th ' + th + '>N°</th><th ' + th.replace('position:sticky;top:0', 'position:sticky;top:0;left:0;z-index:2') + '>Nom et prénoms</th>'
-    + D.matieres.map(function (m) { return '<th ' + th + '>' + _ibEsc(m.nom) + '<br>/' + m.bareme + '</th>'; }).join('')
+    + D.matieres.map(function (m) { return '<th ' + (videsM[m.code] ? th.replace('background:#1B5E20', 'background:#F9A825;color:#3E2723') : th) + '>' + _ibEsc(m.nom) + '<br>/' + m.bareme + (videsM[m.code] ? '<br>🟡 ' + videsM[m.code] + ' vide(s)' : '') + '</th>'; }).join('')
     + '<th ' + th + '>Conduite<br>/' + D.conduiteMax + '</th><th ' + th + '>Total</th><th ' + th + '>Moy.<br>/' + D.sur + '</th><th ' + th + '>Rang</th></tr>';
-  L.forEach(function (l, n) {
+  (S.seulInc ? L.filter(function (l) { return l.e.nouveau || D.matieres.some(function (m) { return l.notes[m.code] === ''; }); }) : L).forEach(function (l, n) {
     var e = l.e, bg = e.nouveau ? '#E3F2FD' : n % 2 ? '#F9FBF9' : '#fff';
     var cell = function (code, val, max) {
       var k = e.matricule + '|' + code, mod = k in S.brouillon, bad = mod && (val !== '' && (isNaN(val) || val < 0 || val > max));
