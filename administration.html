@@ -23461,15 +23461,26 @@ function mxpOuvrir(z) {
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       + '<select id="mxpSel' + z + '" onchange="mxpCharger(\'' + z + '\')" style="flex:1;min-width:220px;padding:10px;border:1.5px solid #CFD8DC;border-radius:8px;font-size:0.9em">' + opts + '</select>'
       + '<button onclick="mxpCharger(\'' + z + '\',1)" style="padding:10px 14px;border:1.5px solid #2E7D32;background:#fff;color:#2E7D32;border-radius:8px;font-weight:700;cursor:pointer">🔄 Actualiser</button></div>'
+      + (d.peutCorriger && d.classesBase && d.classesBase.length ? '<details style="margin-top:8px;font-size:0.84em"><summary style="cursor:pointer;color:#1565C0;font-weight:700">➕ Classe ou mois sans aucune note (ex. MSA, PSA)</summary>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select id="mxpLibCl' + z + '" style="padding:8px;border:1.5px solid #CFD8DC;border-radius:8px">' + d.classesBase.map(function (c) { return '<option>' + _ibEsc(c.classe) + '</option>'; }).join('') + '</select>'
+        + '<select id="mxpLibMo' + z + '" style="padding:8px;border:1.5px solid #CFD8DC;border-radius:8px">' + ['OCT', 'NOV', 'DEC', 'JAN', 'FEV', 'MAR', 'AVR', 'MAI', 'EB1', 'EB2', 'EB3', 'EB4'].map(function (m) { return '<option value="' + m + '">' + _ibEsc(IMPBUL_MOIS[m] || m) + (/^EB/.test(m) ? ' (CM2)' : '') + '</option>'; }).join('') + '</select>'
+        + '<button onclick="mxpLibre(\'' + z + '\')" style="padding:8px 12px;background:#1565C0;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Ouvrir</button></div></details>' : '')
       + '<div id="mxpZone' + z + '" style="margin-top:10px"></div></div>';
     var sel = document.getElementById('mxpSel' + z); sel.value = String(d.liste.length - 1);
     mxpCharger(z);
   });
 }
-function mxpCharger(z, force) {
+function mxpLibre(z) {   // 22/12/2026 — classe / mois choisis librement (aucune note encore saisie)
+  var S = MXP[z]; if (!S) return;
+  var cl = (document.getElementById('mxpLibCl' + z) || {}).value, mo = (document.getElementById('mxpLibMo' + z) || {}).value; if (!cl || !mo) return;
+  if (/^EB/.test(mo) && !/CM2/i.test(cl)) { showToast('Les examens blancs ne concernent que le CM2', 'error'); return; }
+  mxpCharger(z, 1, { classe: cl, mois: mo });
+}
+function mxpCharger(z, force, libre) {
   var S = MXP[z], sel = document.getElementById('mxpSel' + z), zone = document.getElementById('mxpZone' + z); if (!S || !sel || !zone) return;
   if (S.nbModifs && S.nbModifs() && !confirm(S.nbModifs() + ' correction(s) non validée(s) seront perdues. Continuer ?')) { if (S.idx != null) sel.value = String(S.idx); return; }
-  var x = S.liste[parseInt(sel.value, 10)]; if (!x) return;
+  if (libre) S.libre = libre; else if (!force) S.libre = null;
+  var x = S.libre || S.liste[parseInt(sel.value, 10)]; if (!x) return;
   var c = _pssCompte(); if (!c) { zone.innerHTML = '<p style="color:var(--rouge);font-size:0.82em">Session expirée : reconnectez-vous.</p>'; return; }
   S.idx = parseInt(sel.value, 10); S.brouillon = {}; S.data = null;
   var cle = x.classe + '|' + x.mois; S.cle = cle;
@@ -23477,6 +23488,10 @@ function mxpCharger(z, force) {
   appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LIRE_MATRICE_PRIMAIRE', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole || '', annee: '2026-2027', classe: x.classe, mois: x.mois }, 45000).then(function (d) {
     if (S.cle !== cle) return;
     if (!d || !d.ok) { zone.innerHTML = '<p style="color:var(--rouge);font-size:0.82em">' + _ibEsc((d && d.error) || 'Erreur réseau, réessayez') + '</p>'; return; }
+    (d.sansNotes || []).forEach(function (x) {   // 22/12/2026 — inscrits dans la classe, aucune note ce mois
+      var n = {}; d.matieres.forEach(function (m) { n[m.code] = ''; });
+      d.eleves.push({ matricule: x.matricule, nom: x.nom, prenoms: '', notes: n, conduite: '', total: '', moyenne: '', statut: '', nouveau: true });
+    });
     S.data = d; S.nbModifs = function () { return Object.keys(S.brouillon).length; };
     mxpRendre(z);
   });
@@ -23503,12 +23518,14 @@ function _mxpCalculer(z) {
 function mxpRendre(z) {
   var S = MXP[z], D = S.data, zone = document.getElementById('mxpZone' + z); if (!zone || !D) return;
   var edit = !!D.peutCorriger, L = _mxpCalculer(z), nbM = S.nbModifs();
-  var publie = D.eleves.length && D.eleves.every(function (e) { return e.statut === 'PUBLIE'; });
-  var incomplets = L.filter(function (l) { return D.matieres.some(function (m) { return l.notes[m.code] === ''; }); }).length;
+  var notes_ = D.eleves.filter(function (e) { return !e.nouveau; }), nbNouv = D.eleves.length - notes_.length;
+  var publie = notes_.length && notes_.every(function (e) { return e.statut === 'PUBLIE'; });
+  var incomplets = L.filter(function (l) { return !l.e.nouveau && D.matieres.some(function (m) { return l.notes[m.code] === ''; }); }).length;
   var th = 'style="background:#1B5E20;color:#fff;padding:5px 4px;font-size:0.72em;border:1px solid #A5D6A7;white-space:nowrap;position:sticky;top:0"';
   var h = '<div style="font-size:0.8em;margin-bottom:8px;line-height:1.6">'
     + '<b>' + _ibEsc(D.classe) + ' · ' + _ibEsc(IMPBUL_MOIS[D.mois] || D.mois) + '</b> — ' + D.eleves.length + ' élève(s) — moyenne sur ' + D.sur + ' — '
-    + (publie ? '<span style="color:#2E7D32;font-weight:700">✅ bulletins publiés</span> (une correction les republie aussitôt)' : '<span style="color:#E65100;font-weight:700">⏳ en attente de validation</span>')
+    + (!notes_.length ? '<span style="color:#1565C0;font-weight:700">aucune note saisie ce mois</span>' : publie ? '<span style="color:#2E7D32;font-weight:700">✅ bulletins publiés</span> (une correction les republie aussitôt)' : '<span style="color:#E65100;font-weight:700">⏳ en attente de validation</span>')
+    + (nbNouv ? ' · <span style="background:#E3F2FD;padding:1px 5px;border-radius:4px;color:#0D47A1">➕ ' + nbNouv + ' élève(s) inscrit(s) sans notes' + (edit ? ' : tapez leurs notes' : '') + '</span>' : '')
     + (incomplets ? ' · <span style="background:#FFF59D;padding:1px 5px;border-radius:4px">🟡 ' + incomplets + ' élève(s) avec une matière vide</span>' : '')
     + (edit ? '' : ' · <i>lecture seule</i>') + '</div>';
   if (edit) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">'
@@ -23522,17 +23539,17 @@ function mxpRendre(z) {
     + D.matieres.map(function (m) { return '<th ' + th + '>' + _ibEsc(m.nom) + '<br>/' + m.bareme + '</th>'; }).join('')
     + '<th ' + th + '>Conduite<br>/' + D.conduiteMax + '</th><th ' + th + '>Total</th><th ' + th + '>Moy.<br>/' + D.sur + '</th><th ' + th + '>Rang</th></tr>';
   L.forEach(function (l, n) {
-    var e = l.e, bg = n % 2 ? '#F9FBF9' : '#fff';
+    var e = l.e, bg = e.nouveau ? '#E3F2FD' : n % 2 ? '#F9FBF9' : '#fff';
     var cell = function (code, val, max) {
       var k = e.matricule + '|' + code, mod = k in S.brouillon, bad = mod && (val !== '' && (isNaN(val) || val < 0 || val > max));
-      var fond = bad ? '#FFCDD2' : mod ? '#FFE0B2' : val === '' && code !== 'CONDUITE' ? '#FFF9C4' : 'transparent';
+      var fond = bad ? '#FFCDD2' : mod ? '#FFE0B2' : val === '' && code !== 'CONDUITE' && !e.nouveau ? '#FFF9C4' : 'transparent';
       if (!edit) return '<td style="text-align:center;border:1px solid #E0E0E0;background:' + fond + '">' + _mxpF(val) + '</td>';
       return '<td style="padding:1px;border:1px solid #E0E0E0;background:' + fond + '"><input value="' + _mxpF(val) + '" data-k="' + _ibEsc(k) + '" inputmode="decimal" '
         + 'onchange="mxpSaisie(\'' + z + '\',' + l.i + ',\'' + code + '\',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}" '
         + 'style="width:46px;text-align:center;border:none;background:transparent;font-size:1em;padding:4px 2px;font-weight:' + (mod ? '700' : '400') + '"></td>';
     };
     h += '<tr style="background:' + bg + '"><td style="text-align:center;border:1px solid #E0E0E0">' + (n + 1) + '</td>'
-      + '<td style="border:1px solid #E0E0E0;padding:3px 6px;white-space:nowrap;position:sticky;left:0;background:' + bg + '">' + _ibEsc((e.nom + ' ' + e.prenoms).trim()) + '<br><span style="font-size:0.8em;color:#888">' + _ibEsc(e.matricule) + '</span></td>'
+      + '<td style="border:1px solid #E0E0E0;padding:3px 6px;white-space:nowrap;position:sticky;left:0;background:' + bg + '">' + _ibEsc((e.nom + ' ' + e.prenoms).trim()) + '<br><span style="font-size:0.8em;color:#888">' + _ibEsc(e.matricule) + '</span>' + (e.nouveau ? ' <span style="font-size:0.75em;color:#0D47A1;font-weight:700">➕ sans notes</span>' : '') + '</td>'
       + D.matieres.map(function (m) { return cell(m.code, l.notes[m.code], m.bareme); }).join('')
       + cell('CONDUITE', l.cond, D.conduiteMax)
       + '<td style="text-align:center;border:1px solid #E0E0E0' + (l.change ? ';color:#E65100;font-weight:700' : '') + '">' + _mxpF(l.total) + '</td>'
@@ -23559,9 +23576,11 @@ async function mxpValider(z) {
   var maxi = function (code) { return code === 'CONDUITE' ? D.conduiteMax : (D.matieres.filter(function (m) { return m.code === code; })[0] || {}).bareme; };
   var mauvais = keys.filter(function (k) { var v = S.brouillon[k], c = k.split('|')[1]; return v !== '' && (isNaN(v) || v < 0 || v > maxi(c)); });
   if (mauvais.length) { showToast(mauvais.length + ' note(s) hors barème (en rouge) : corrigez-les avant de valider', 'error'); return; }
-  var publie = D.eleves.every(function (e) { return e.statut === 'PUBLIE'; });
-  if (!confirm('Valider ' + keys.length + ' correction(s) pour ' + D.classe + ' · ' + (IMPBUL_MOIS[D.mois] || D.mois) + ' ?\n\n'
-    + (publie ? '✅ Les bulletins de cette classe sont déjà publiés : ils seront REPUBLIÉS aussitôt (moyennes et rangs recalculés, espace Parents mis à jour).' : '⏳ Ce mois n\'est pas encore validé : les corrections seront prises en compte à la validation.')
+  var notes_ = D.eleves.filter(function (e) { return !e.nouveau; }), publie = notes_.length && notes_.every(function (e) { return e.statut === 'PUBLIE'; });
+  var aj = {}; keys.forEach(function (k) { var m = k.split('|')[0]; if (D.eleves.some(function (e) { return e.nouveau && e.matricule === m; })) aj[m] = 1; });
+  var nbAj = Object.keys(aj).length;
+  if (!confirm((nbAj ? '➕ ' + nbAj + ' élève(s) sans notes vont être ajoutés au mois (au moins une note par élève).\n\n' : '') + 'Valider ' + keys.length + ' correction(s) pour ' + D.classe + ' · ' + (IMPBUL_MOIS[D.mois] || D.mois) + ' ?\n\n'
+    + (publie ? '✅ Les bulletins de cette classe sont déjà publiés : ils seront REPUBLIÉS aussitôt (moyennes et rangs recalculés, espace Parents mis à jour).' : '⏳ Ce mois n\'est pas encore validé : validez-le ensuite dans « Bulletins primaire — en attente ».')
     + '\n\nChaque correction est tracée (ancienne note, nouvelle note, auteur).')) return;
   var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
   var lot = keys.map(function (k) { var p = k.split('|'); return { m: p[0], c: p[1], v: S.brouillon[k] === '' ? '' : S.brouillon[k] }; });
@@ -23575,7 +23594,8 @@ async function mxpValider(z) {
     faits += r.nb || 0; msg = r.message || '';
   }
   showToast('✅ ' + (faits ? msg : 'Aucun changement'), 'success');
-  S.brouillon = {}; mxpCharger(z, 1);
+  S.brouillon = {};
+  if (S.libre) { MXP[z].nbModifs = null; mxpOuvrir(z); } else mxpCharger(z, 1);
 }
 function mxpImprimer(z) {
   var S = MXP[z], D = S && S.data; if (!D) return;
