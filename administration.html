@@ -7463,7 +7463,7 @@ function chargerBulletinsPrimaire(){
   body.innerHTML='<div style="text-align:center;padding:20px"><div class="spinner-sm" style="margin:0 auto 10px"></div></div>';
   const sec=document.getElementById('dirSecBulletins');if(sec){sec.style.display='block';const b=sec.querySelector('.sec-body');if(b)b.classList.add('open');const h=sec.querySelector('.sec-head');if(h)h.classList.add('open');}
   const cbName='bul_dir_'+Date.now();const script=document.createElement('script');
-  window[cbName]=data=>{delete window[cbName];try{document.body.removeChild(script);}catch(e){}if(!data||!data.ok){body.innerHTML='<p style="padding:14px;color:var(--rouge);font-size:0.82em">Erreur</p>';return;}const bulletins=data.bulletins||data.enAttente||[];const bc=document.getElementById('bulletinCompteur');if(bc)bc.textContent=bulletins.length;const bs=document.getElementById('statBulletins');if(bs)bs.textContent=bulletins.length;if(!bulletins.length){body.innerHTML='<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Aucun bulletin en attente</p>';return;}let html='';bulletins.forEach((b,idx)=>{html+='<div class="bul-card"><div class="bul-info"><div class="bul-classe">'+b.classe+' — '+_libMoisPrim(b.mois)+'</div><div class="bul-meta">'+(b.nb||0)+' eleve(s)</div></div><span class="bul-nb">'+(b.nb||0)+'</span><button class="btn-val-bul" onclick="ouvrirModalBulletin('+idx+')">Valider</button></div>';});body.innerHTML=html;window._bulletinsEnAttente=bulletins;};
+  window[cbName]=data=>{delete window[cbName];try{document.body.removeChild(script);}catch(e){}if(!data||!data.ok){body.innerHTML='<p style="padding:14px;color:var(--rouge);font-size:0.82em">Erreur</p>';return;}const bulletins=data.bulletins||data.enAttente||[];const bc=document.getElementById('bulletinCompteur');if(bc)bc.textContent=bulletins.length;const bs=document.getElementById('statBulletins');if(bs)bs.textContent=bulletins.length;if(!bulletins.length){body.innerHTML='<p style="padding:14px;text-align:center;color:var(--gris);font-size:0.82em">Aucun bulletin en attente</p>';return;}bulletins.sort(_primTri);window._bulletinsEnAttente=bulletins;let html='',mc=null;bulletins.forEach((b,idx)=>{if(b.mois!==mc){mc=b.mois;html+='<div style="font-weight:800;color:#1B5E20;font-size:0.85em;margin:12px 4px 4px;border-bottom:2px solid #C8E6C9;padding-bottom:3px">📅 '+_libMoisPrim(b.mois)+'</div>';}html+='<div class="bul-card"><div class="bul-info"><div class="bul-classe">'+b.classe+' — '+_libMoisPrim(b.mois)+'</div><div class="bul-meta">'+(b.nb||0)+' eleve(s)<span id="bulSans_'+idx+'"></span></div></div><span class="bul-nb">'+(b.nb||0)+'</span><button class="btn-val-bul" style="background:#fff;color:#1565C0;border:1.5px solid #1565C0;margin-right:4px" onclick="mxpAllerA(window._bulletinsEnAttente['+idx+'].classe,window._bulletinsEnAttente['+idx+'].mois)">✏️ Notes</button><button class="btn-val-bul" onclick="ouvrirModalBulletin('+idx+')">Valider</button></div>';});body.innerHTML=html;Promise.resolve(_primInscrits()).then(ins=>{bulletins.forEach((b,idx)=>{const n=_primSans(ins,b.classe,b.nb||0),el=document.getElementById('bulSans_'+idx);if(n&&el)el.innerHTML=' · <b style="color:#1565C0">➕ '+n+' inscrit(s) sans notes</b> — à saisir avant de valider (✏️ Notes)';});});};
   script.onerror=()=>{delete window[cbName];body.innerHTML='<p style="padding:14px;color:var(--rouge);font-size:0.82em">Erreur reseau</p>';};
   setTimeout(()=>{if(window[cbName]){delete window[cbName];body.innerHTML='<p style="padding:14px;color:var(--rouge);font-size:0.82em">Delai depasse</p>';}},30000);
   script.src=APPS_SCRIPT_POINTAGE+'?callback='+cbName+'&type=GET_ATTENTE_PRIMAIRE&ecole='+encodeURIComponent(currentStaff.ecole||'');document.body.appendChild(script);
@@ -23437,6 +23437,70 @@ function _ibApprGenerale(p) {
        : p >= 0.5 ? 'Travail moyen. Doit fournir plus d\'efforts.' : 'Résultats insuffisants. Un sérieux effort est attendu.';
 }
 
+// 22/12/2026 — primaire : classes rangées par mois (le plus récent d'abord), élèves inscrits sans notes signalés partout
+
+var PRIM_ORDRE_MOIS = { OCT: 1, EB1: 1.5, NOV: 2, DEC: 3, EB2: 3.5, JAN: 4, FEV: 5, EB3: 5.5, MAR: 6, EB4: 6.5, AVR: 7, MAI: 8 };
+
+function _primRangClasse(c) {
+
+  var x = String(c || '').toUpperCase().replace(/\s+/g, ''), L = [/^PS|PETITE/, /^MS|MOYENNE/, /^GS|GRANDE/, /^MAT/, /CP1/, /CP2/, /CE1/, /CE2/, /CM1/, /CM2/];
+
+  for (var i = 0; i < L.length; i++) if (L[i].test(x)) return i; return 99;
+
+}
+
+function _primTri(a, b) {   // mois le plus récent d'abord, puis PS → CM2
+
+  return (PRIM_ORDRE_MOIS[String(b.mois).toUpperCase()] || 0) - (PRIM_ORDRE_MOIS[String(a.mois).toUpperCase()] || 0)
+
+    || _primRangClasse(a.classe) - _primRangClasse(b.classe) || String(a.classe).localeCompare(String(b.classe));
+
+}
+
+function _primCleCl(c) { return String(c || '').toUpperCase().replace(/\s+/g, ''); }
+
+var _primBase = null;   // { 'CP1': 60, ... } élèves inscrits par classe (SYNTHESE), une fois par ouverture de page
+
+function _primInscrits() {
+
+  if (_primBase) return _primBase;
+
+  var c = _pssCompte(); if (!c) return Promise.resolve({});
+
+  _primBase = appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LIRE_MATRICE_PRIMAIRE', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole || '', annee: '2026-2027' }, 45000).then(function (d) {
+
+    var m = {}; ((d && d.classesBase) || []).forEach(function (x) { m[_primCleCl(x.classe)] = x.nb; }); if (!d || !d.ok) _primBase = null; return m;
+
+  });
+
+  return _primBase;
+
+}
+
+function _primSans(ins, classe, nb) { var t = ins ? ins[_primCleCl(classe)] : 0; return t && t > nb ? t - nb : 0; }
+
+// ouvre la matrice (espace Directeur) sur une classe et un mois, pour saisir ou corriger les notes
+
+var MXP_ALLER = null;
+
+function mxpAllerA(classe, mois) {
+
+  var sec = document.getElementById('dirSecMatPrim'); if (!sec) return;
+
+  sec.style.display = 'block';
+
+  var h = sec.querySelector('.sec-head'), b = sec.querySelector('.sec-body');
+
+  if (h && !h.classList.contains('open')) { h.classList.add('open'); if (b) b.classList.add('open'); }
+
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  if (MXP.Dir && MXP.Dir.liste) mxpCharger('Dir', 1, { classe: classe, mois: mois });
+
+  else { MXP_ALLER = { classe: classe, mois: mois }; mxpOuvrir('Dir'); }
+
+}
+
 // ═══ 21/12/2026 — MATRICE DES NOTES DU PRIMAIRE (MATRICE_PRIMAIRE.gs) ═══
 // Directeur : corrige les notes par matière (et la conduite) ; total, moyenne et rang se recalculent ;
 // un mois déjà publié est republié aussitôt (bulletin imprimé + espace Parents). Comptable : lecture seule.
@@ -23452,11 +23516,16 @@ function mxpOuvrir(z) {
   appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LIRE_MATRICE_PRIMAIRE', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole || '', annee: '2026-2027' }, 45000).then(function (d) {
     if (!d || !d.ok) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">' + _ibEsc((d && d.error) || 'Erreur réseau, réessayez') + (d && /inconnu|Type/i.test(d.error || '') ? ' — redéployez ENSEIGNANT ET POINTAGE (Nouvelle version).' : '') + '</p>'; return; }
     if (!d.liste || !d.liste.length) { body.innerHTML = '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Aucune note du primaire saisie pour l\'instant.</p>'; return; }
+    d.liste.sort(_primTri);
+    var ins = {}; (d.classesBase || []).forEach(function (x) { ins[_primCleCl(x.classe)] = x.nb; }); _primBase = Promise.resolve(ins);
     MXP[z] = { liste: d.liste, data: null, brouillon: {} };
-    var opts = d.liste.map(function (x, i) {
-      var st = x.publies === x.nb ? '✅ publié' : x.attente ? '⏳ en attente' : '';
-      return '<option value="' + i + '">' + _ibEsc(x.classe) + ' — ' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + ' (' + x.nb + ' élèves' + (st ? ', ' + st : '') + ')</option>';
-    }).join('');
+    var opts = '', moisCour = null;
+    d.liste.forEach(function (x, i) {
+      if (x.mois !== moisCour) { opts += (moisCour ? '</optgroup>' : '') + '<optgroup label="' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + '">'; moisCour = x.mois; }
+      var st = x.publies === x.nb ? '✅ publié' : x.attente ? '⏳ en attente' : '', sn = _primSans(ins, x.classe, x.nb);
+      opts += '<option value="' + i + '">' + _ibEsc(x.classe) + ' — ' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + ' (' + x.nb + ' élèves' + (st ? ', ' + st : '') + (sn ? ' · ➕ ' + sn + ' sans notes' : '') + ')</option>';
+    });
+    opts += moisCour ? '</optgroup>' : '';
     body.innerHTML = '<div style="padding:12px">'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       + '<select id="mxpSel' + z + '" onchange="mxpCharger(\'' + z + '\')" style="flex:1;min-width:220px;padding:10px;border:1.5px solid #CFD8DC;border-radius:8px;font-size:0.9em">' + opts + '</select>'
@@ -23466,8 +23535,8 @@ function mxpOuvrir(z) {
         + '<select id="mxpLibMo' + z + '" style="padding:8px;border:1.5px solid #CFD8DC;border-radius:8px">' + ['OCT', 'NOV', 'DEC', 'JAN', 'FEV', 'MAR', 'AVR', 'MAI', 'EB1', 'EB2', 'EB3', 'EB4'].map(function (m) { return '<option value="' + m + '">' + _ibEsc(IMPBUL_MOIS[m] || m) + (/^EB/.test(m) ? ' (CM2)' : '') + '</option>'; }).join('') + '</select>'
         + '<button onclick="mxpLibre(\'' + z + '\')" style="padding:8px 12px;background:#1565C0;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">Ouvrir</button></div></details>' : '')
       + '<div id="mxpZone' + z + '" style="margin-top:10px"></div></div>';
-    var sel = document.getElementById('mxpSel' + z); sel.value = String(d.liste.length - 1);
-    mxpCharger(z);
+    var sel = document.getElementById('mxpSel' + z); sel.value = '0';
+    if (z === 'Dir' && MXP_ALLER) { var a = MXP_ALLER; MXP_ALLER = null; mxpCharger(z, 1, a); } else mxpCharger(z);
   });
 }
 function mxpLibre(z) {   // 22/12/2026 — classe / mois choisis librement (aucune note encore saisie)
@@ -23622,11 +23691,18 @@ function impBulOuvrir(z) {
     if (!d || !d.ok) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">' + _ibEsc((d && d.error) || 'Erreur réseau, réessayez') + '</p>'; return; }
     if (!d.liste) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">Le serveur ne connaît pas encore l\'impression des bulletins : ajoutez LIRE_BULLETINS_CLASSE dans ENSEIGNANT ET POINTAGE.gs puis redéployez (Nouvelle version).</p>'; return; }   // 06/11/2026
     if (!d.liste.length) { body.innerHTML = '<p style="padding:14px;font-size:0.82em;color:var(--gris)">Aucun bulletin publié pour l\'instant. Les bulletins apparaissent ici dès que la Direction les a validés.</p>'; return; }
+    d.liste.sort(_primTri);   // 22/12/2026 — par mois, le plus récent d'abord
     window['_impBulListe' + z] = d.liste;
-    var opts = d.liste.map(function (x, i) { return '<option value="' + i + '">' + _ibEsc(x.classe) + ' — ' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + ' (' + x.nb + ' élèves)</option>'; }).join('');
+    var opts = '', moisCour = null;
+    d.liste.forEach(function (x, i) {
+      if (x.mois !== moisCour) { opts += (moisCour ? '</optgroup>' : '') + '<optgroup label="' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + '">'; moisCour = x.mois; }
+      opts += '<option value="' + i + '">' + _ibEsc(x.classe) + ' — ' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + ' (' + x.nb + ' élèves)</option>';
+    });
+    opts += moisCour ? '</optgroup>' : '';
     body.innerHTML = '<div style="padding:12px">'
       + '<label style="font-size:0.78em;font-weight:700;color:var(--gris)">1. Classe et mois</label>'
       + '<select id="impBulSel' + z + '" onchange="impBulChargerEleves(\'' + z + '\')" style="width:100%;padding:10px;border:1.5px solid #CFD8DC;border-radius:8px;font-size:0.9em;margin:4px 0 10px">' + opts + '</select>'
+      + '<div id="impBulSans' + z + '"></div>'
       + '<label style="font-size:0.78em;font-weight:700;color:var(--gris)">2. Élève</label>'
       + '<select id="impBulEleve' + z + '" style="width:100%;padding:10px;border:1.5px solid #CFD8DC;border-radius:8px;font-size:0.9em;margin:4px 0 10px"><option value="">⏳ Chargement des élèves…</option></select>'
       + '<button onclick="impBulImprimer(\'' + z + '\')" id="impBulBtn' + z + '" style="width:100%;padding:12px;background:var(--vert,#2E7D32);color:#fff;border:none;border-radius:8px;font-weight:700;font-size:0.9em;cursor:pointer">🖨️ Imprimer</button>'
@@ -23640,6 +23716,7 @@ function impBulChargerEleves(z) {
   var sel = document.getElementById('impBulSel' + z), selE = document.getElementById('impBulEleve' + z), liste = window['_impBulListe' + z] || [];
   var x = sel ? liste[parseInt(sel.value, 10)] : null; if (!x || !selE) return;
   var c = _pssCompte(); if (!c) { selE.innerHTML = '<option value="">Session expirée : reconnectez-vous</option>'; return; }
+  _impBulSans(z, x);
   var cle = x.classe + '|' + x.mois; window['_impBulCle' + z] = cle; window['_impBulData' + z] = null;
   selE.innerHTML = '<option value="">⏳ Chargement des élèves…</option>';
   appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LIRE_BULLETINS_CLASSE', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole || '', annee: '2026-2027', classe: x.classe, mois: x.mois }, 45000).then(function (d) {
@@ -23651,6 +23728,17 @@ function impBulChargerEleves(z) {
   });
 }
 
+// 22/12/2026 — élèves inscrits dans la classe sans bulletin ce mois (aucune note) : le Directeur les saisit dans la matrice
+function _impBulSans(z, x) {
+  var zone = document.getElementById('impBulSans' + z); if (!zone) return; zone.innerHTML = '';
+  Promise.resolve(_primInscrits()).then(function (ins) {
+    var n = _primSans(ins, x.classe, x.nb); if (!n || !document.getElementById('impBulSans' + z)) return;
+    zone.innerHTML = '<div style="background:#E3F2FD;border-left:4px solid #1565C0;border-radius:6px;padding:8px 10px;font-size:0.8em;margin:-4px 0 10px;line-height:1.5">'
+      + '➕ <b>' + n + ' élève(s)</b> inscrit(s) en ' + _ibEsc(x.classe) + ' n\'ont <b>pas de bulletin</b> en ' + _ibEsc(IMPBUL_MOIS[x.mois] || x.mois) + ' (aucune note). '
+      + (z === 'Dir' ? '<button onclick="mxpAllerA(\'' + _ibEsc(x.classe).replace(/'/g, "\\'") + '\',\'' + x.mois + '\')" style="margin-left:4px;padding:5px 10px;background:#1565C0;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer">✏️ Saisir leurs notes</button>' : 'Le Directeur peut saisir leurs notes dans la matrice.')
+      + '</div>';
+  });
+}
 function impBulImprimer(z) {
   var data = window['_impBulData' + z], selE = document.getElementById('impBulEleve' + z);
   if (!data || !data.length) { showToast('Attendez la fin du chargement des élèves', 'error'); return; }
