@@ -1516,6 +1516,7 @@ async function _bulT1Acces(eleve, sid) {
   return cyc0 ? (secours() || { ok: false, verif: true, introuvable: true }) : { ok: true };   // 22/12/2026 — élève du secondaire absent de la SYNTHESE : fermé
 }
 function _bulT1MsgVerif(a) {   // 22/12/2026
+  if (a && a.msg) return a.msg;
   return a && a.introuvable
     ? 'Nous ne retrouvons pas la situation de paiement de votre enfant pour 2026-2027. Merci de contacter la comptabilité de l\'école.'
     : 'La vérification de votre situation de paiement est impossible pour le moment. Réessayez dans quelques minutes.';
@@ -1587,9 +1588,42 @@ function _bulT1Refus(a) {
   box.onclick = function (e) { if (e.target === box) box.remove(); };
   document.body.appendChild(box);
 }
+// 22/12/2026 — SÉCURITÉ : le bulletin T1 est demandé au SERVEUR, qui vérifie le reste à payer et renvoie le PDF lui-même.
+// Plus aucun lien Drive n'est lu ni ouvert dans le navigateur.
+async function _bulT1Serveur(btn, orig, origBg) {
+  var remettre = function (txt, ms) {
+    if (!txt) { btn.innerHTML = orig; btn.style.background = origBg; btn.disabled = false; return; }
+    btn.innerHTML = txt; setTimeout(function () { btn.innerHTML = orig; btn.style.background = origBg; btn.disabled = false; }, ms || 2500);
+  };
+  var jeton = _pssJeton();
+  if (!jeton) { _bulT1Refus({ verif: true, msg: 'Votre session a expiré. Déconnectez-vous puis reconnectez-vous avec le matricule et le téléphone du parent pour ouvrir le bulletin.' }); remettre(); return; }
+  btn.innerHTML = '&#9203; Bulletin...';
+  var rep = await _pssServeur('PARENT_BULLETIN_T1', { jeton: jeton }, 45000);
+  if (!rep) { _bulT1Refus({ verif: true }); remettre(); return; }
+  if (rep.ok && rep.pdf) {
+    try {
+      var bin = atob(rep.pdf), oct = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([oct], { type: 'application/pdf' }));
+      var w = window.open(url, '_blank');
+      if (!w) { var a = document.createElement('a'); a.href = url; a.download = rep.nom || 'bulletin_T1.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+      setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+      remettre();
+    } catch (e) { remettre('&#10060;<br>Erreur', 3000); }
+    return;
+  }
+  var r = rep.raison;
+  if (r === 'SOLDE') _bulT1Refus({ ok: false, reste: rep.reste, seuil: rep.seuil, naff: rep.naff, cycle: rep.cycle });
+  else if (r === 'INTROUVABLE') _bulT1Refus({ verif: true, introuvable: true });
+  else if (r === 'SESSION') _bulT1Refus({ verif: true, msg: 'Votre session a expiré. Déconnectez-vous puis reconnectez-vous pour ouvrir le bulletin.' });
+  else if (r === 'TROP') _bulT1Refus({ verif: true, msg: 'Trop de demandes en peu de temps. Réessayez dans une heure.' });
+  else if (r === 'PAS_PUBLIE') { remettre('&#9203;<br>Bientot dispo', 3000); return; }
+  else _bulT1Refus({ verif: true });
+  remettre();
+}
 async function dlBulletin(onglet,btn){var eleve=window._eleveActuel;if(!eleve)return;var orig=btn.innerHTML;var origBg=btn.style.background;btn.innerHTML="&#9203; Recherche...";btn.disabled=true;btn.style.background="#9E9E9E";try{var matClean=eleve.matricule.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");var sid=_baseAnneeActive(eleve);
 if(onglet==="BULLETINS_T1"&&_pubT1Ferme(eleve)){var acc0=null;try{acc0=await _bulT1Acces(eleve,sid);}catch(e){}var bx=document.createElement('div');bx.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';bx.innerHTML='<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:12px">'+_pubT1Html(acc0,true)+'<div style="text-align:center"><button style="margin-top:8px;padding:10px 22px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:14px">J\'ai compris</button></div></div>';bx.querySelector('button').onclick=function(){bx.remove();};bx.onclick=function(e){if(e.target===bx)bx.remove();};document.body.appendChild(bx);btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;return;}
-if(onglet==="BULLETINS_T1"){var acc=await _bulT1Acces(eleve,sid);if(!acc.ok){_bulT1Refus(acc);btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;return;}onglet="BULLETINS_T1_PDF";}var url="https://sheets.googleapis.com/v4/spreadsheets/"+sid+"/values/"+encodeURIComponent(onglet+"!A1:F5000")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(res.status===400||res.status===404){btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},2000);return;}if(!res.ok)throw new Error("HTTP "+res.status);var data=await res.json();if(!data.values||data.values.length===0)throw new Error("Vide");var lien=null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var m=String(row[0]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==matClean)continue;for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.indexOf("https://drive.google.com")===0||v.indexOf("http")===0){lien=v;break;}}if(!lien){for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.length>=25&&v.indexOf("http")<0&&v.indexOf(" ")<0&&v.indexOf("@")<0){lien="https://drive.google.com/file/d/"+v+"/view";break;}}}break;}if(lien){window.open(lien,"_blank");btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;}else{btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}catch(e){btn.innerHTML="&#10060;<br>Erreur";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}
+if(onglet==="BULLETINS_T1"){await _bulT1Serveur(btn,orig,origBg);return;}var url="https://sheets.googleapis.com/v4/spreadsheets/"+sid+"/values/"+encodeURIComponent(onglet+"!A1:F5000")+"?key="+CONFIG.API_KEY+"&valueRenderOption=UNFORMATTED_VALUE";var res=await pssFetch(url);if(res.status===400||res.status===404){btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},2000);return;}if(!res.ok)throw new Error("HTTP "+res.status);var data=await res.json();if(!data.values||data.values.length===0)throw new Error("Vide");var lien=null;for(var i=0;i<data.values.length;i++){var row=data.values[i];var m=String(row[0]||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(m!==matClean)continue;for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.indexOf("https://drive.google.com")===0||v.indexOf("http")===0){lien=v;break;}}if(!lien){for(var c=0;c<row.length;c++){var v=String(row[c]||"").trim();if(v.length>=25&&v.indexOf("http")<0&&v.indexOf(" ")<0&&v.indexOf("@")<0){lien="https://drive.google.com/file/d/"+v+"/view";break;}}}break;}if(lien){window.open(lien,"_blank");btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;}else{btn.innerHTML="&#9203;<br>Bientot dispo";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}catch(e){btn.innerHTML="&#10060;<br>Erreur";setTimeout(function(){btn.innerHTML=orig;btn.style.background=origBg;btn.disabled=false;},3000);}}
 
 var EDT_HORAIRES=[{type:"cours",h:"07h45 - 08h55"},{type:"cours",h:"08h55 - 09h50"},{type:"pause",h:"&#9208; Recreation  09h50 - 10h10"},{type:"cours",h:"10h10 - 11h05"},{type:"cours",h:"11h05 - 12h00"},{type:"pause",h:"&#127860; Dejeuner  12h00 - 13h05"},{type:"cours",h:"13h05 - 14h00"},{type:"cours",h:"14h00 - 14h55"},{type:"cours",h:"14h55 - 15h50"},{type:"cours",h:"15h50 - 16h45"},{type:"cours",h:"16h45 - 17h40"}];
 
