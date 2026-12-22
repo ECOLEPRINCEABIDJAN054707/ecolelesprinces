@@ -23551,7 +23551,7 @@ function mxpCharger(z, force, libre) {
   if (libre) S.libre = libre; else if (!force) S.libre = null;
   var x = S.libre || S.liste[parseInt(sel.value, 10)]; if (!x) return;
   var c = _pssCompte(); if (!c) { zone.innerHTML = '<p style="color:var(--rouge);font-size:0.82em">Session expirée : reconnectez-vous.</p>'; return; }
-  S.idx = parseInt(sel.value, 10); S.brouillon = {}; S.data = null;
+  S.idx = parseInt(sel.value, 10); S.brouillon = {}; S.data = null; S.seulInc = false;   // 22/12/2026 : le filtre « élèves incomplets » ne suit pas d'une classe à l'autre
   var cle = x.classe + '|' + x.mois; S.cle = cle;
   zone.innerHTML = '<div style="text-align:center;padding:20px"><div class="spinner-sm" style="margin:0 auto 10px"></div></div>';
   appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LIRE_MATRICE_PRIMAIRE', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole || '', annee: '2026-2027', classe: x.classe, mois: x.mois }, 45000).then(function (d) {
@@ -23611,6 +23611,7 @@ function mxpRendre(z) {
     + '<tr><th ' + th + '>N°</th><th ' + th.replace('position:sticky;top:0', 'position:sticky;top:0;left:0;z-index:2') + '>Nom et prénoms</th>'
     + D.matieres.map(function (m) { return '<th ' + (videsM[m.code] ? th.replace('background:#1B5E20', 'background:#F9A825;color:#3E2723') : th) + '>' + _ibEsc(m.nom) + '<br>/' + m.bareme + (videsM[m.code] ? '<br>🟡 ' + videsM[m.code] + ' vide(s)' : '') + '</th>'; }).join('')
     + '<th ' + th + '>Conduite<br>/' + D.conduiteMax + '</th><th ' + th + '>Total</th><th ' + th + '>Moy.<br>/' + D.sur + '</th><th ' + th + '>Rang</th></tr>';
+  if (!incomplets && !nbNouv) S.seulInc = false;
   (S.seulInc ? L.filter(function (l) { return l.e.nouveau || D.matieres.some(function (m) { return l.notes[m.code] === ''; }); }) : L).forEach(function (l, n) {
     var e = l.e, bg = e.nouveau ? '#E3F2FD' : n % 2 ? '#F9FBF9' : '#fff';
     var cell = function (code, val, max) {
