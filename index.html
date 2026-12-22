@@ -1491,7 +1491,15 @@ async function _bulT1Acces(eleve, sid) {
   var cyc0 = _bulT1Niv(window._classe2026 || eleve.classe);
   var res = await pssFetch(url);
   if (!res.ok) { await new Promise(function (r) { setTimeout(r, 1500); }); res = await pssFetch(url); }
-  if (!res.ok) return cyc0 ? { ok: false, verif: true } : { ok: true };
+  // 22/12/2026 — situation de paiement de secours : celle lue à la connexion (SYNTHESE 2026-2027, window._inscrit2026)
+  var secours = function (extra) {
+    var i = window._inscrit2026; if (!i || i.solde == null || i.solde === '') return null;
+    var cy = _bulT1Niv(i.classe || window._classe2026 || eleve.classe) || cyc0; if (!cy) return { ok: true };
+    var re = parseFloat(String(i.solde).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0;
+    var se = cy === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2;   // statut inconnu → règle des affectés
+    return Object.assign({ ok: re <= se, reste: re, seuil: se, naff: false, cycle: cy }, extra || {});
+  };
+  if (!res.ok) return cyc0 ? (secours() || { ok: false, verif: true }) : { ok: true };
   var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   // 14/12/2026 — la colonne du statut AFF/NAFF est cherchée par son EN-TÊTE (elle n'est pas au même endroit dans toutes les bases)
   var ent = (rows[0] || []).map(function (h) { return String(h || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z]/g, ''); });
@@ -1505,7 +1513,7 @@ async function _bulT1Acces(eleve, sid) {
     var seuil = naff ? BULT1_SEUILS.NAFF : (cycle === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2);
     return { ok: reste <= seuil, reste: reste, seuil: seuil, naff: naff, cycle: cycle };
   }
-  return cyc0 ? { ok: false, verif: true, introuvable: true } : { ok: true };   // 22/12/2026 — élève du secondaire absent de la SYNTHESE : fermé
+  return cyc0 ? (secours() || { ok: false, verif: true, introuvable: true }) : { ok: true };   // 22/12/2026 — élève du secondaire absent de la SYNTHESE : fermé
 }
 function _bulT1MsgVerif(a) {   // 22/12/2026
   return a && a.introuvable
@@ -1553,7 +1561,19 @@ async function _pubT1Garde(eleve, zone) {
 }
 function _bulT1Refus(a) {
   var f = function (x) { return Math.round(x).toLocaleString('fr-FR'); };
-  if (a && a.verif) { alert(_bulT1MsgVerif(a)); return; }   // 22/12/2026
+  if (a && a.verif) {   // 22/12/2026 — fenêtre explicative (conditions) au lieu d'une simple alerte
+    var bv = document.createElement('div');
+    bv.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+    bv.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:400px;width:100%;padding:18px;text-align:center;font-family:Arial">'
+      + '<div style="font-size:38px">&#128274;</div><div style="font-weight:800;color:#C62828;font-size:16px;margin:6px 0">Bulletin du 1er trimestre</div>'
+      + '<p style="font-size:14px;color:#37474F;line-height:1.5">' + _bulT1MsgVerif(a) + '</p>'
+      + '<p style="font-size:13px;color:#37474F;text-align:left;margin:8px 0 4px"><b>Le bulletin s\'ouvre quand le reste à payer de la scolarité 2026-2027 ne dépasse pas :</b></p>'
+      + '<ul style="font-size:13px;color:#37474F;text-align:left;margin:0 0 8px 18px;padding:0;line-height:1.6"><li><b>12 000 F</b> : élève affecté, 6ème à 3ème</li><li><b>17 000 F</b> : élève affecté, 2nde à Terminale</li><li><b>50 000 F</b> : élève non affecté</li></ul>'
+      + '<button style="margin-top:6px;padding:10px 22px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:14px">J\'ai compris</button></div>';
+    bv.querySelector('button').onclick = function () { bv.remove(); };
+    bv.onclick = function (e) { if (e.target === bv) bv.remove(); };
+    document.body.appendChild(bv); return;
+  }
   var box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
   box.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px;text-align:center;font-family:Arial">'
