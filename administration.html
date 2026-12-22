@@ -26806,7 +26806,7 @@ function _cbFam(nom, niv) {
   if (/^HISTOIRE|^HG$|^HISTGEO/.test(k)) return { f: 'HG', k: 'HG' };
   if (/^SVT$|^SCIENCESDELAVIE/.test(k)) return { f: 'SVT', k: 'SVT' };
   if (/^PHYS|^PC$|^SCIENCESPHYSIQUES/.test(k)) return { f: 'PC', k: 'PC' };   // 09/12/2026
-  if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return { f: 'EDHC', k: 'EDHC' };
+  if (/^EDHC|^EDUCATIONAUXDROITS/.test(k)) return /^(2NDE|2ND|SECONDE|1ERE|1RE|PREMIERE|TLE|TERM)/.test(String(niv || '').toUpperCase().replace(/\s+/g, '')) ? null : { f: 'EDHC', k: 'EDHC' };   // 22/12/2026 : pas d'EDHC au 2nd cycle (2nde, 1ère, Tle) — notes ignorées sur le bulletin
   if (/^ESPAGNOL|^LV2ESP/.test(k)) return { f: 'LV2', k: 'ESPAGNOL' };
   if (/^ALLEMAND|^LV2ALL/.test(k)) return { f: 'LV2', k: 'ALLEMAND' };
   if (/^ARABE/.test(k)) return { f: 'LV2', k: 'ARABE' };
@@ -27017,6 +27017,9 @@ function _cbCalculer(ec, cl, et) {
     edtTrouve = true;
     var f = _cbFam(r[eM], niv); if (!f || !f.f || f.f === 'LV2' || f.k === 'CONDUITE') return;
     var fams = (collegeCl && f.k === 'CF') ? [{ f: 'CF', k: 'CF' }, { f: 'OG', k: 'OG' }, { f: 'EO', k: 'EO' }] : [f];
+    // 22/12/2026 — séries A du 2nd cycle (2nde A, 1ère A, Tle A) : PC et SVT seulement si la classe a des notes dans la matière
+    // (ex. 2NDE A2 de GS Rita Rosane : ni PC ni SVT, même si l'emploi du temps les cite) — jamais de « NC » pour une matière non suivie
+    if (/^(2NDE|1ERE|TLE)A/.test(_nE(cl)) && (f.k === 'PC' || f.k === 'SVT') && !mats[f.k]) return;
     fams.forEach(function (g) {
       if (!mats[g.k]) mats[g.k] = g;
       if (!prof[g.k] && eP >= 0 && r[eP]) prof[g.k] = String(r[eP]).trim();
