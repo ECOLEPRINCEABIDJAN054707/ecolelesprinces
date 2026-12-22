@@ -1487,7 +1487,11 @@ function _bulT1Niv(c) { var t = String(c || '').toUpperCase().normalize('NFD').r
 async function _bulT1Acces(eleve, sid) {
   // reste à payer et statut AFF/NAFF lus en direct dans la SYNTHESE de l'année en cours
   var url = "https://sheets.googleapis.com/v4/spreadsheets/" + sid + "/values/" + encodeURIComponent("SYNTHESE!A1:AH6000") + "?key=" + CONFIG.API_KEY + "&valueRenderOption=UNFORMATTED_VALUE";
-  var res = await pssFetch(url); if (!res.ok) return { ok: true };   // lecture impossible : on ne bloque pas
+  // 22/12/2026 — SÉCURITÉ : si la situation de paiement ne peut pas être lue, le bulletin reste FERMÉ (avant : il s'ouvrait)
+  var cyc0 = _bulT1Niv(window._classe2026 || eleve.classe);
+  var res = await pssFetch(url);
+  if (!res.ok) { await new Promise(function (r) { setTimeout(r, 1500); }); res = await pssFetch(url); }
+  if (!res.ok) return cyc0 ? { ok: false, verif: true } : { ok: true };
   var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   // 14/12/2026 — la colonne du statut AFF/NAFF est cherchée par son EN-TÊTE (elle n'est pas au même endroit dans toutes les bases)
   var ent = (rows[0] || []).map(function (h) { return String(h || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z]/g, ''); });
@@ -1501,7 +1505,12 @@ async function _bulT1Acces(eleve, sid) {
     var seuil = naff ? BULT1_SEUILS.NAFF : (cycle === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2);
     return { ok: reste <= seuil, reste: reste, seuil: seuil, naff: naff, cycle: cycle };
   }
-  return { ok: true };
+  return cyc0 ? { ok: false, verif: true, introuvable: true } : { ok: true };   // 22/12/2026 — élève du secondaire absent de la SYNTHESE : fermé
+}
+function _bulT1MsgVerif(a) {   // 22/12/2026
+  return a && a.introuvable
+    ? 'Nous ne retrouvons pas la situation de paiement de votre enfant pour 2026-2027. Merci de contacter la comptabilité de l\'école.'
+    : 'La vérification de votre situation de paiement est impossible pour le moment. Réessayez dans quelques minutes.';
 }
 // 04/12/2026 — PUBLICATION DES NOTES ET BULLETINS DU 1er TRIMESTRE (collège et lycée) :
 // fermés jusqu'au lundi 14/12/2026 (après les conseils de classe), puis ouverts aux MÊMES CONDITIONS que le bulletin
@@ -1515,6 +1524,7 @@ function _pubT1Html(acc, ferme) {
   //  • PAS EN RÈGLE → « les bulletins sont disponibles » + conditions + montant à régler.
   //    Dès que son paiement atteint le plafond, il reçoit à son tour le message « en règle » avec la date.
   var f = function (x) { return Math.round(x).toLocaleString('fr-FR'); };
+  if (acc && acc.verif) return cadre('#ECEFF1', '#B0BEC5', '&#9203; Bulletin du 1er trimestre', '#37474F', '<p style="font-size:13.5px;color:#263238;line-height:1.55;margin:0">' + _bulT1MsgVerif(acc) + '</p>');   // 22/12/2026
   var enRegle = !acc || acc.seuil == null || acc.ok;
   var cadre = function (fond, bord, titre, coul, corps) {
     return '<div style="background:' + fond + ';border:1px solid ' + bord + ';border-radius:12px;padding:14px 16px;margin:6px 0;text-align:left;font-family:Arial">'
@@ -1536,13 +1546,14 @@ function _pubT1Html(acc, ferme) {
 async function _pubT1Garde(eleve, zone) {
   if (!_pubT1Cycle(eleve)) return true;   // primaire : non concerné
   var ferme = new Date() < PUB_T1_DATE, acc = null;
-  try { acc = await _bulT1Acces(eleve, _baseAnneeActive(eleve)); } catch (e) { acc = null; }
-  if (!ferme && (!acc || acc.ok)) return true;
+  try { acc = await _bulT1Acces(eleve, _baseAnneeActive(eleve)); } catch (e) { acc = { ok: false, verif: true }; }   // 22/12/2026 : erreur = fermé
+  if (!ferme && acc && acc.ok) return true;
   if (zone) zone.innerHTML = _pubT1Html(acc, ferme);
   return false;
 }
 function _bulT1Refus(a) {
   var f = function (x) { return Math.round(x).toLocaleString('fr-FR'); };
+  if (a && a.verif) { alert(_bulT1MsgVerif(a)); return; }   // 22/12/2026
   var box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
   box.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:18px;text-align:center;font-family:Arial">'
@@ -4112,8 +4123,8 @@ async function chargerObjectifParent(eleve) {
     if (!_pubT1Cycle(eleve)) return;                          // primaire : non concerné
     if (new Date() < PUB_T1_DATE) return;                     // bulletins pas encore publiés
     var sid = _baseAnneeActive(eleve);
-    var acc = null; try { acc = await _bulT1Acces(eleve, sid); } catch (e) { acc = null; }
-    if (acc && acc.ok === false) return;                      // même condition que le bulletin
+    var acc = null; try { acc = await _bulT1Acces(eleve, sid); } catch (e) { acc = { ok: false }; }
+    if (!acc || acc.ok === false) return;                     // même condition que le bulletin (22/12/2026 : erreur = fermé)
     var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + sid + '/values/' + encodeURIComponent('OBJECTIFS_PARENTS!A2:L') + '?key=' + CONFIG.API_KEY + '&valueRenderOption=UNFORMATTED_VALUE';
     var res = await pssFetch(url); if (!res.ok) return;       // onglet absent : rien à afficher
     var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), r = null;
