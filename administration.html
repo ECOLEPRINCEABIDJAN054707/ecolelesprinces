@@ -341,6 +341,13 @@ table tr:nth-child(even){background:#F8FAFD}
     </div>
     <div class="sec-body" id="mxpBodyDir"><p style="padding:14px;font-size:0.82em;color:var(--gris)">Ouverture…</p></div>
   </div>
+  <!-- 23/12/2026 — rapport trimestriel à déposer à la DREN (canevas officiel) -->
+  <div class="section" id="dirSecDren" style="display:none">
+    <div class="sec-head sec-violet" onclick="toggleSec(this);if(this.classList.contains('open'))drenOuvrir()">
+      <h3>&#128203; Rapport DREN &mdash; 1er trimestre</h3><span class="arr">&#9660;</span>
+    </div>
+    <div class="sec-body" id="drenBody"><p style="padding:14px;font-size:0.82em;color:var(--gris)">Ouverture…</p></div>
+  </div>
   <!-- 06/11/2026 — règle des notes du secondaire -->
   <div class="section" id="dirSecPeriodesNotes" style="display:none">
     <div class="sec-head sec-violet" onclick="toggleSec(this);if(this.classList.contains('open'))pnOuvrir('Dir')">
@@ -7153,6 +7160,7 @@ function afficherDir(s){
   if(!isPRIM)remplirMois();
   document.getElementById('dirSecBulletins').style.display=!isSEC?'block':'none';
   var _ibD=document.getElementById('dirSecImpBul');if(_ibD)_ibD.style.display=!isSEC?'block':'none';var _mxD=document.getElementById('dirSecMatPrim');if(_mxD)_mxD.style.display=!isSEC?'block':'none';   // 06/11/2026
+  var _drD=document.getElementById('dirSecDren');if(_drD)_drD.style.display=(!isPRIM&&!/^(CPP TECH|CPP PRO|ETL|KOUIBLY)/.test(String(s.ecole||'').toUpperCase().trim()))?'block':'none';   // 23/12/2026 — rapport DREN (secondaire général)
   var _sbr=document.getElementById('sataBtnReseauDir');if(_sbr)_sbr.style.display=String(s.ecole||'').toUpperCase().trim()==='CPP LES PRINCES'?'inline-block':'none';
   var _tbr=document.getElementById('dirSecTB1R');if(_tbr)_tbr.style.display=String(s.ecole||'').toUpperCase().trim()==='CPP LES PRINCES'?'block':'none';   // 10/12/2026 — résultats T1 de toutes les écoles
   var _pnD=document.getElementById('dirSecPeriodesNotes');if(_pnD)_pnD.style.display=String(s.ecole||'').toUpperCase().trim()==='CPP LES PRINCES'?'block':'none';   // 06/11/2026
@@ -26972,6 +26980,258 @@ async function cbOuvrir(pfx, force) {
   } catch (e) { zone.innerHTML = '<p style="padding:14px;text-align:center;color:var(--rouge);font-size:0.82em">❌ ' + _ebEsc(e.message) + '</p>'; }
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+// 23/12/2026 — RAPPORT DREN DU 1er TRIMESTRE (canevas officiel de la DREN) — espace Directeur
+// Tableau 1 : calculé ici à partir des MOYENNES DES BULLETINS (mêmes calculs que « Conseils de classe & bulletins »).
+//   Tranches : ≥ 10 · de 8,50 à moins de 10 · < 8,50. Un élève sans moyenne complète est compté dans l'effectif,
+//   dans aucune tranche, et signalé par son nom.
+// Tableaux 2, 3, 4 + zone : saisis par le Directeur (serveur ENSEIGNANT ET POINTAGE, onglet RAPPORT_DREN).
+// Sortie : le fichier Excel OFFICIEL de la DREN, rempli (le modèle est inclus dans la page : DREN_MODELE_T1).
+// ════════════════════════════════════════════════════════════════════════════
+var DREN_NIV = [['6EME', '6ème'], ['5EME', '5ème'], ['4EME', '4ème'], ['3EME', '3ème'], ['2NDE A', '2nde A'], ['2NDE C', '2nde C'],
+  ['1ERE A', '1ère A'], ['1ERE C', '1ère C'], ['1ERE D', '1ère D'], ['TLE A', 'Tle A'], ['TLE C', 'Tle C'], ['TLE D', 'Tle D']];
+var DREN_DISC = [['FR', 'Français'], ['ANG', 'Anglais'], ['MATH', 'Mathématiques'], ['ALL', 'Allemand'], ['ESP', 'Espagnol'], ['HG', 'Histoire-Géo'],
+  ['PC', 'Physique-Chimie'], ['SVT', 'SVT'], ['EDHC', 'EDHC'], ['PHILO', 'Philosophie'], ['ARTS', 'Arts plastiques'], ['EPS', 'EPS']];
+var DREN_CS = [['AB', 'Abandons', 'FG'], ['GR', 'Grossesses', 'F'], ['MA', 'Maladie', 'FG'], ['DC', 'Décès', 'FG'], ['HA', 'Handicap psychomoteur', 'FG']];
+var DREN_MO = [['VBG', 'Violences basées sur le genre (VBG)'], ['FIN', 'Manque de moyens financiers'], ['DIS', 'Difficultés liées à la distance'], ['AUT', 'Autres motifs']];
+var DREN = { champs: {}, modif: {}, calc: null, et: '', minuterie: null };
+
+function _drenEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function _drenCol(n) { var r = ''; while (n) { var m = (n - 1) % 26; r = String.fromCharCode(65 + m) + r; n = Math.floor((n - 1) / 26); } return r; }
+function _drenN(k) { var v = DREN.champs[k]; return v === '' || v == null || isNaN(+v) ? 0 : +v; }
+// Niveau DREN d'une classe PSS : 6EME…3EME, puis niveau + série (A, C ou D) au lycée ; null si non concerné
+function _drenNiv(cl) {
+  var n = _mxNiv(cl); if (!n) return null;
+  if (/^[3-6]EME$/.test(n)) return n;
+  if (['2NDE', '1ERE', 'TLE'].indexOf(n) < 0) return null;
+  var t = String(cl || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  var reste = t.replace(/^(2NDE|2ND|SECONDE|1ERE|1RE|PREMIERE|TLE|TERMINALE|TERM)\s*/, ''), s = (reste.match(/^([ACD])/) || [])[1];
+  if (!s || (n === '2NDE' && s === 'D')) return null;
+  return n + ' ' + s;
+}
+function _drenEtabsEcole() { return currentStaff && String(currentStaff.ecole || '').toUpperCase().trim() === 'CPP LES PRINCES' ? [['PRINCES', '054707'], ['PRINCES 2', '240127']] : null; }
+function _drenCodeEt() { var E = _drenEtabsEcole(); if (!E) return ''; var x = E.filter(function (e) { return e[0] === DREN.et; })[0]; return x ? x[1] : E[0][1]; }
+
+async function drenOuvrir(force) {
+  var body = document.getElementById('drenBody'); if (!body) return;
+  var c = _pssCompte(); if (!c) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">Session expirée : reconnectez-vous.</p>'; return; }
+  if (Object.keys(DREN.modif).length && !force) { _drenRendre(); return; }
+  var E = _drenEtabsEcole(); if (E && !DREN.et) DREN.et = E[0][0];
+  body.innerHTML = '<div style="text-align:center;padding:20px"><div class="spinner-sm" style="margin:0 auto 10px"></div><div style="font-size:0.8em;color:var(--gris)">Calcul des moyennes du trimestre…</div></div>';
+  try {
+    var ec = currentStaff.ecole;
+    var rep = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LIRE_RAPPORT_DREN', matricule: c.matricule, code: c.code, ecole: ec, trimestre: 'T1', etab: _drenCodeEt() }, 45000);
+    if (!rep || !rep.ok) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">' + _drenEsc((rep && rep.error) || 'Erreur réseau, réessayez') + (rep && /inconnu|Type/i.test(rep.error || '') ? ' — redéployez ENSEIGNANT ET POINTAGE (Nouvelle version).' : '') + '</p>'; return; }
+    DREN.champs = rep.champs || {}; DREN.modif = {}; DREN.maj = rep.maj;
+    if (!DREN.champs.NOM_ETAB) DREN.champs.NOM_ETAB = (_cbEntete(ec, DREN.et) || {}).ecoleLib || ec;
+    DREN.calc = await _drenCalcul(ec, E ? DREN.et : '');
+    _drenRendre();
+  } catch (e) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">❌ ' + _drenEsc(e.message) + '</p>'; }
+}
+function drenEtab(v) {
+  if (Object.keys(DREN.modif).length && !confirm('Des saisies ne sont pas encore enregistrées. Changer d\'établissement quand même ?')) { _drenRendre(); return; }
+  DREN.et = v; DREN.modif = {}; drenOuvrir(true);
+}
+
+async function _drenCalcul(ec, et) {
+  var d = await _cbDonnees(ec), classes = {}, horsSerie = {};
+  d.syn.forEach(function (r) {
+    var cl = String(r[0] || '').trim(); if (!cl) return;
+    if (_drenNiv(cl)) classes[cl] = 1;
+    else if (['2NDE', '1ERE', 'TLE'].indexOf(_mxNiv(cl)) >= 0) horsSerie[cl] = (horsSerie[cl] || 0) + 1;   // lycée sans série A / C / D lisible
+  });
+  var S = {}; DREN_NIV.forEach(function (n) { S[n[0]] = { sup: { F: 0, M: 0 }, mid: { F: 0, M: 0 }, inf: { F: 0, M: 0 }, eff: { F: 0, M: 0 }, sans: 0 }; });
+  var sansMoy = [], sansSexe = [];
+  Object.keys(classes).sort(function (a, b) { return a.localeCompare(b, 'fr', { numeric: true }); }).forEach(function (cl) {
+    var n = _drenNiv(cl), C = _cbCalculer(ec, cl, et);
+    C.eleves.forEach(function (e) {
+      var sx = e.id && e.id.sexe;
+      if (sx !== 'F' && sx !== 'M') { sansSexe.push({ mat: e.mat, nom: e.nom, cl: cl }); return; }
+      S[n].eff[sx]++;
+      var m = e.man && e.man.length ? null : e.mg;
+      if (m === null || m === undefined) { S[n].sans++; sansMoy.push({ mat: e.mat, nom: e.nom, cl: cl, man: (e.man || []).slice(0, 4), prov: e.mgProv }); return; }
+      S[n][m >= 10 ? 'sup' : m >= 8.5 ? 'mid' : 'inf'][sx]++;
+    });
+  });
+  return { S: S, sansMoy: sansMoy, sansSexe: sansSexe, horsSerie: horsSerie };
+}
+
+function _drenInput(k, larg, texte) {
+  var v = DREN.champs[k] == null ? '' : DREN.champs[k];
+  return '<input data-k="' + k + '" value="' + _drenEsc(v) + '" ' + (texte ? '' : 'inputmode="numeric" ') + 'oninput="drenSaisie(this' + (texte ? ',1' : '') + ')" '
+    + 'style="width:' + (larg || 46) + 'px;padding:4px;border:1.5px solid ' + (DREN.modif[k] !== undefined ? '#F9A825' : '#CFD8DC') + ';border-radius:6px;text-align:' + (texte ? 'left' : 'center') + ';font-size:0.9em">';
+}
+function _drenTot(id, v) { return '<span id="' + id + '" style="display:inline-block;min-width:34px;font-weight:800;color:#0D47A1">' + v + '</span>'; }
+
+function _drenRendre() {
+  var body = document.getElementById('drenBody'); if (!body || !DREN.calc) return;
+  var S = DREN.calc.S, E = _drenEtabsEcole(), th = 'padding:5px 4px;background:#1F4E79;color:#fff;font-size:10.5px;font-weight:700;text-align:center;border:1px solid #fff';
+  var td = 'padding:4px;border:1px solid #E0E0E0;font-size:11.5px;text-align:center', tdg = td + ';text-align:left;font-weight:700;white-space:nowrap';
+  var h = '<div style="padding:12px">';
+  // en-tête : établissement, zone
+  h += '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;font-size:0.82em">'
+    + (E ? '<label>Établissement<br><select onchange="drenEtab(this.value)" style="padding:6px;border:1.5px solid #1F4E79;border-radius:6px;font-weight:700">' + E.map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === DREN.et ? ' selected' : '') + '>' + (e[0] === 'PRINCES' ? 'CPP Les Princes' : 'CPP Les Princes 2') + ' (' + e[1] + ')</option>'; }).join('') + '</select></label>' : '')
+    + '<label>Nom de l\'établissement (sur le canevas)<br>' + _drenInput('NOM_ETAB', 260, 1) + '</label>'
+    + '<label>Zone<br>' + _drenInput('ZONE', 150, 1) + '</label>'
+    + '<div style="flex:1;text-align:right;color:#607D8B">' + (DREN.maj ? 'Dernière saisie : ' + _drenEsc(DREN.maj.date) : 'Aucune saisie encore') + '</div></div>';
+
+  // ── Tableau 1
+  var T = { sF: 0, sM: 0 };
+  h += '<div style="font-weight:800;color:#1F4E79;margin:6px 0 4px">1. Élèves par tranche de moyenne <span style="font-weight:400;color:#607D8B;font-size:0.85em">— automatique (moyennes des bulletins)</span></div>'
+    + '<div style="overflow:auto"><table style="border-collapse:collapse;width:100%;background:#fff"><thead><tr><th style="' + th + '" rowspan="2">Niveau</th><th style="' + th + '" colspan="2">Moy. ≥ 10</th><th style="' + th + '" colspan="2">8,50 à < 10</th><th style="' + th + '" colspan="2">Moy. < 8,50</th><th style="' + th + '" colspan="3">Effectif niveau</th><th style="' + th + ';background:#B71C1C" rowspan="2">Sans moy.</th></tr><tr>'
+    + ['F', 'G', 'F', 'G', 'F', 'G', 'F', 'G', 'Total'].map(function (x) { return '<th style="' + th + '">' + x + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + DREN_NIV.map(function (n) {
+      var s = S[n[0]], eff = s.eff.F + s.eff.M; T.sF += s.eff.F; T.sM += s.eff.M;
+      return '<tr' + (eff ? '' : ' style="color:#B0BEC5"') + '><td style="' + tdg + '">' + n[1] + '</td>'
+        + [s.sup.F, s.sup.M, s.mid.F, s.mid.M, s.inf.F, s.inf.M, s.eff.F, s.eff.M].map(function (v) { return '<td style="' + td + '">' + v + '</td>'; }).join('')
+        + '<td style="' + td + ';font-weight:800">' + eff + '</td><td style="' + td + ';color:' + (s.sans ? '#C62828;font-weight:800' : '#B0BEC5') + '">' + s.sans + '</td></tr>';
+    }).join('')
+    + '<tr style="background:#E3F2FD;font-weight:800"><td style="' + tdg + '">TOTAL</td><td style="' + td + '" colspan="6"></td><td style="' + td + '">' + T.sF + '</td><td style="' + td + '">' + T.sM + '</td><td style="' + td + '">' + (T.sF + T.sM) + '</td><td style="' + td + '">' + DREN.calc.sansMoy.length + '</td></tr>'
+    + '</tbody></table></div>';
+  if (DREN.calc.sansMoy.length) h += '<details style="margin:6px 0;font-size:0.8em;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;padding:6px 10px"><summary style="cursor:pointer;font-weight:700;color:#E65100">⚠️ ' + DREN.calc.sansMoy.length + ' élève(s) sans moyenne complète : comptés dans l\'effectif, dans aucune tranche — à compléter avant l\'envoi</summary><div style="max-height:220px;overflow:auto;margin-top:4px">'
+    + DREN.calc.sansMoy.map(function (x) { return _drenEsc(x.cl) + ' — ' + _drenEsc(x.nom) + ' (' + _drenEsc(x.mat) + ')' + (x.man.length ? ' : manque ' + _drenEsc(x.man.join(', ')) : ' : aucune moyenne'); }).join('<br>') + '</div></details>';
+  var hs = Object.keys(DREN.calc.horsSerie || {});
+  if (hs.length) h += '<div style="margin:6px 0;font-size:0.8em;background:#FFEBEE;border:1px solid #EF9A9A;border-radius:8px;padding:6px 10px;color:#C62828;font-weight:700">⛔ Classe(s) du lycée sans série A, C ou D dans leur nom, NON comptées : ' + hs.map(function (c) { return _drenEsc(c) + ' (' + DREN.calc.horsSerie[c] + ')'; }).join(', ') + ' — dites-le au Fondateur.</div>';
+  if (DREN.calc.sansSexe.length) h += '<details style="margin:6px 0;font-size:0.8em;background:#FFEBEE;border:1px solid #EF9A9A;border-radius:8px;padding:6px 10px"><summary style="cursor:pointer;font-weight:700;color:#C62828">⛔ ' + DREN.calc.sansSexe.length + ' élève(s) sans sexe renseigné : comptés NULLE PART — compléter leur fiche (✏️ Compléter les fiches élèves)</summary><div style="max-height:220px;overflow:auto;margin-top:4px">'
+    + DREN.calc.sansSexe.map(function (x) { return _drenEsc(x.cl) + ' — ' + _drenEsc(x.nom) + ' (' + _drenEsc(x.mat) + ')'; }).join('<br>') + '</div></details>';
+
+  // ── Tableau 2
+  h += '<div style="font-weight:800;color:#1F4E79;margin:14px 0 4px">2. Cas sociaux du trimestre <span style="font-weight:400;color:#607D8B;font-size:0.85em">— à saisir (nombres entiers, 0 si aucun)</span></div>'
+    + '<div style="overflow:auto"><table style="border-collapse:collapse;background:#fff"><tr><th style="' + th + '">Cas</th><th style="' + th + '">Filles</th><th style="' + th + '">Garçons</th><th style="' + th + '">Total</th></tr>'
+    + DREN_CS.map(function (c) {
+      return '<tr><td style="' + tdg + '">' + c[1] + '</td><td style="' + td + '">' + _drenInput('CS_' + c[0] + '_F') + '</td><td style="' + td + '">' + (c[2] === 'FG' ? _drenInput('CS_' + c[0] + '_G') : '—') + '</td><td style="' + td + '">' + _drenTot('drenT_CS_' + c[0], _drenN('CS_' + c[0] + '_F') + (c[2] === 'FG' ? _drenN('CS_' + c[0] + '_G') : 0)) + '</td></tr>';
+    }).join('') + '</table></div>';
+
+  // ── Tableau 3
+  h += '<div style="font-weight:800;color:#1F4E79;margin:14px 0 4px">3. Abandons par motif <span style="font-weight:400;color:#607D8B;font-size:0.85em">— la somme doit être égale au total des abandons du tableau 2</span></div>'
+    + '<div style="overflow:auto"><table style="border-collapse:collapse;background:#fff"><tr><th style="' + th + '">Motif</th><th style="' + th + '">Filles</th><th style="' + th + '">Garçons</th><th style="' + th + '">Total</th></tr>'
+    + DREN_MO.map(function (m) { return '<tr><td style="' + tdg + '">' + m[1] + '</td><td style="' + td + '">' + _drenInput('MO_' + m[0] + '_F') + '</td><td style="' + td + '">' + _drenInput('MO_' + m[0] + '_G') + '</td><td style="' + td + '">' + _drenTot('drenT_MO_' + m[0], _drenN('MO_' + m[0] + '_F') + _drenN('MO_' + m[0] + '_G')) + '</td></tr>'; }).join('')
+    + '<tr><td style="' + tdg + '">Précision des « autres motifs »</td><td style="' + td + '" colspan="3">' + _drenInput('AUTRES_PRECISION', 260, 1) + '</td></tr></table></div>'
+    + '<div id="drenControle" style="margin:4px 0;font-size:0.82em"></div>';
+
+  // ── Tableau 4
+  h += '<div style="font-weight:800;color:#1F4E79;margin:14px 0 4px">4. Visites de classe effectuées <span style="font-weight:400;color:#607D8B;font-size:0.85em">— nombre de visites par discipline et par visiteur</span></div>'
+    + '<div style="overflow:auto"><table style="border-collapse:collapse;background:#fff"><tr><th style="' + th + '">Discipline</th><th style="' + th + '">Dir. Études</th><th style="' + th + '">APFC</th><th style="' + th + '">IGEN</th><th style="' + th + '">Total</th></tr>'
+    + DREN_DISC.map(function (x) {
+      return '<tr><td style="' + tdg + '">' + x[1] + '</td>' + ['DIR', 'APFC', 'IGEN'].map(function (v) { return '<td style="' + td + '">' + _drenInput('VI_' + x[0] + '_' + v) + '</td>'; }).join('')
+        + '<td style="' + td + '">' + _drenTot('drenT_VI_' + x[0], ['DIR', 'APFC', 'IGEN'].reduce(function (s, v) { return s + _drenN('VI_' + x[0] + '_' + v); }, 0)) + '</td></tr>';
+    }).join('') + '<tr style="background:#E3F2FD"><td style="' + tdg + '">TOTAL</td>' + ['DIR', 'APFC', 'IGEN', 'TOUT'].map(function (v) { return '<td style="' + td + '">' + _drenTot('drenT_VIT_' + v, 0) + '</td>'; }).join('') + '</tr></table></div>';
+
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'
+    + '<button onclick="drenEnregistrer()" style="padding:10px 16px;background:#2E7D32;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">💾 Enregistrer <span id="drenNbModif"></span></button>'
+    + '<button onclick="drenTelecharger()" style="padding:10px 16px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">⬇️ Télécharger le canevas rempli (Excel DREN)</button>'
+    + '<button onclick="drenOuvrir(true)" style="padding:10px 14px;background:#fff;color:#1F4E79;border:1.5px solid #1F4E79;border-radius:8px;font-weight:700;cursor:pointer">🔄 Actualiser</button></div>'
+    + '<div id="drenEtat" style="margin-top:6px;font-size:0.8em;color:#607D8B"></div>'
+    + '<div style="margin-top:8px;font-size:0.75em;color:#78909C">Les saisies sont enregistrées automatiquement quelques secondes après la frappe. Le fichier téléchargé est le canevas officiel de la DREN, prêt à envoyer (e-mail ou WhatsApp indiqués sur le canevas).</div></div>';
+  body.innerHTML = h;
+  _drenMajTotaux();
+}
+
+function drenSaisie(inp, texte) {
+  var k = inp.getAttribute('data-k'), v = inp.value;
+  if (!texte) { v = v.replace(/[^0-9]/g, '').slice(0, 6); if (v !== inp.value) inp.value = v; }
+  DREN.champs[k] = v; DREN.modif[k] = v; inp.style.borderColor = '#F9A825';
+  _drenMajTotaux();
+  clearTimeout(DREN.minuterie); DREN.minuterie = setTimeout(function () { drenEnregistrer(true); }, 2500);
+}
+function _drenControle() {
+  var ab = _drenN('CS_AB_F') + _drenN('CS_AB_G'), mo = DREN_MO.reduce(function (s, m) { return s + _drenN('MO_' + m[0] + '_F') + _drenN('MO_' + m[0] + '_G'); }, 0);
+  return { ab: ab, mo: mo, ok: ab === mo };
+}
+function _drenMajTotaux() {
+  var pose = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+  DREN_CS.forEach(function (c) { pose('drenT_CS_' + c[0], _drenN('CS_' + c[0] + '_F') + (c[2] === 'FG' ? _drenN('CS_' + c[0] + '_G') : 0)); });
+  DREN_MO.forEach(function (m) { pose('drenT_MO_' + m[0], _drenN('MO_' + m[0] + '_F') + _drenN('MO_' + m[0] + '_G')); });
+  var tv = { DIR: 0, APFC: 0, IGEN: 0 };
+  DREN_DISC.forEach(function (x) { var s = 0; ['DIR', 'APFC', 'IGEN'].forEach(function (v) { var n = _drenN('VI_' + x[0] + '_' + v); s += n; tv[v] += n; }); pose('drenT_VI_' + x[0], s); });
+  pose('drenT_VIT_DIR', tv.DIR); pose('drenT_VIT_APFC', tv.APFC); pose('drenT_VIT_IGEN', tv.IGEN); pose('drenT_VIT_TOUT', tv.DIR + tv.APFC + tv.IGEN);
+  var c = _drenControle(), z = document.getElementById('drenControle');
+  if (z) z.innerHTML = c.ok ? '<span style="color:#2E7D32;font-weight:700">✅ Contrôle : motifs ' + c.mo + ' = abandons ' + c.ab + '</span>'
+    : '<span style="color:#C62828;font-weight:700">⛔ Contrôle : motifs ' + c.mo + ' ≠ abandons ' + c.ab + ' (tableau 2) — à corriger avant de télécharger</span>';
+  var nb = Object.keys(DREN.modif).length; pose('drenNbModif', nb ? '(' + nb + ')' : '');
+}
+
+async function drenEnregistrer(auto) {
+  var cles = Object.keys(DREN.modif); if (!cles.length) { if (!auto) showToast('Rien à enregistrer', 'info'); return true; }
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return false; }
+  var lot = {}; cles.forEach(function (k) { lot[k] = DREN.modif[k]; });
+  var etat = document.getElementById('drenEtat'); if (etat) etat.textContent = '⏳ Enregistrement…';
+  var rep = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'SAUVER_RAPPORT_DREN', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole, trimestre: 'T1', etab: _drenCodeEt(), champs: JSON.stringify(lot) }, 45000);
+  if (!rep || !rep.ok) { if (etat) etat.innerHTML = '<span style="color:#C62828">❌ ' + _drenEsc((rep && rep.error) || 'Erreur réseau : saisies gardées, réessayez') + '</span>'; return false; }
+  cles.forEach(function (k) { if (DREN.modif[k] === lot[k]) delete DREN.modif[k]; });
+  document.querySelectorAll('#drenBody input[data-k]').forEach(function (i) { if (DREN.modif[i.getAttribute('data-k')] === undefined) i.style.borderColor = '#A5D6A7'; });
+  DREN.maj = { date: rep.date }; if (etat) etat.innerHTML = '<span style="color:#2E7D32">✅ Enregistré (' + _drenEsc(rep.date) + ')</span>';
+  _drenMajTotaux(); return true;
+}
+
+// ── Fichier Excel officiel : le modèle (DREN_MODELE_T1, base64) est rempli cellule par cellule, sa mise en forme est gardée
+async function _drenJSZip() {
+  if (window.JSZip) return window.JSZip;
+  await new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = ok; s.onerror = function () { ko(new Error('Chargement de JSZip impossible')); }; document.head.appendChild(s); });
+  return window.JSZip;
+}
+function _drenPose(xml, ref, val) {
+  var re = new RegExp('<c r="' + ref + '"([^>]*?)(/>|>[\\s\\S]*?</c>)'), m = re.exec(xml);
+  if (!m) throw new Error('Case ' + ref + ' absente du modèle');
+  var attrs = m[1].replace(/\s*t="[^"]*"/, '');
+  var cell = typeof val === 'number' ? '<c r="' + ref + '"' + attrs + ' t="n"><v>' + val + '</v></c>'
+    : '<c r="' + ref + '"' + attrs + ' t="inlineStr"><is><t xml:space="preserve">' + String(val).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</t></is></c>';
+  return xml.replace(m[0], cell);
+}
+// Valeurs du canevas : { 'D16': 3, … }
+function _drenValeurs() {
+  var V = {}, S = DREN.calc.S, tF = 0, tM = 0;
+  V.B16 = V.B23 = V.B33 = V.B41 = String(DREN.champs.NOM_ETAB || currentStaff.ecole);
+  V.C16 = V.C23 = V.C33 = V.C41 = String(DREN.champs.ZONE || '');
+  DREN_NIV.forEach(function (n, i) {
+    var s = S[n[0]], c0 = 4 + 9 * i, l = [s.sup.F, s.sup.M, s.mid.F, s.mid.M, s.inf.F, s.inf.M, s.eff.F, s.eff.M, s.eff.F + s.eff.M];
+    l.forEach(function (v, k) { V[_drenCol(c0 + k) + '16'] = v; }); tF += s.eff.F; tM += s.eff.M;
+  });
+  V.DH16 = tF; V.DI16 = tM; V.DJ16 = tF + tM;
+  var fg = function (pre, col, avecG) { var f = _drenN(pre + '_F'), g = avecG ? _drenN(pre + '_G') : 0; return [f, g]; };
+  // tableau 2 (ligne 23) : D-F abandons, G grossesses (filles), H-J maladie, K-M décès, N-P handicap
+  [['AB', 4], ['MA', 8], ['DC', 11], ['HA', 14]].forEach(function (x) { var p = fg('CS_' + x[0], 0, true); V[_drenCol(x[1]) + '23'] = p[0]; V[_drenCol(x[1] + 1) + '23'] = p[1]; V[_drenCol(x[1] + 2) + '23'] = p[0] + p[1]; });
+  V.G23 = _drenN('CS_GR_F');
+  // tableau 3 (ligne 33) : D-F VBG, G-I moyens, J-L distance, M-O autres, P précision, Q total (formule), R contrôle
+  DREN_MO.forEach(function (m, i) { var c0 = 4 + 3 * i, f = _drenN('MO_' + m[0] + '_F'), g = _drenN('MO_' + m[0] + '_G'); V[_drenCol(c0) + '33'] = f; V[_drenCol(c0 + 1) + '33'] = g; V[_drenCol(c0 + 2) + '33'] = f + g; });
+  V.P33 = String(DREN.champs.AUTRES_PRECISION || '');
+  var ctl = _drenControle(); V.R33 = ctl.ok ? 'CONFORME' : 'NON CONFORME';
+  // tableau 4 (ligne 41) : 12 disciplines × (Dir. Études, APFC, IGEN, Total) à partir de D, puis AZ-BC total
+  var tv = [0, 0, 0];
+  DREN_DISC.forEach(function (x, i) {
+    var c0 = 4 + 4 * i, l = ['DIR', 'APFC', 'IGEN'].map(function (v) { return _drenN('VI_' + x[0] + '_' + v); });
+    l.forEach(function (v, k) { V[_drenCol(c0 + k) + '41'] = v; tv[k] += v; }); V[_drenCol(c0 + 3) + '41'] = l[0] + l[1] + l[2];
+  });
+  V.AZ41 = tv[0]; V.BA41 = tv[1]; V.BB41 = tv[2]; V.BC41 = tv[0] + tv[1] + tv[2];
+  return { V: V, totalMotifs: ctl.mo };
+}
+async function drenTelecharger() {
+  if (!DREN.calc) return;
+  var ctl = _drenControle();
+  if (!ctl.ok) { showToast('⛔ Abandons par motif (' + ctl.mo + ') ≠ abandons (' + ctl.ab + ') : corrigez le tableau 3', 'error'); return; }
+  if (!String(DREN.champs.ZONE || '').trim()) { showToast('Renseignez la zone avant de télécharger', 'warn'); return; }
+  if (Object.keys(DREN.modif).length && !(await drenEnregistrer(true))) { if (!confirm('L\'enregistrement a échoué. Télécharger quand même avec les valeurs à l\'écran ?')) return; }
+  if (DREN.calc.sansMoy.length || DREN.calc.sansSexe.length) {
+    if (!confirm('Attention : ' + DREN.calc.sansMoy.length + ' élève(s) sans moyenne complète et ' + DREN.calc.sansSexe.length + ' sans sexe renseigné.\nLe tableau 1 sera incomplet. Télécharger quand même ?')) return;
+  }
+  try {
+    var JSZip = await _drenJSZip(), zip = await JSZip.loadAsync(DREN_MODELE_T1, { base64: true });
+    var chemin = 'xl/worksheets/sheet1.xml', xml = await zip.file(chemin).async('string'), R = _drenValeurs();
+    Object.keys(R.V).forEach(function (ref) { xml = _drenPose(xml, ref, R.V[ref]); });
+    xml = xml.replace(/(<c r="Q33"[^>]*>\s*<f[^>]*>[^<]*<\/f>\s*<v>)[^<]*(<\/v>)/, '$1' + R.totalMotifs + '$2');   // total des motifs : formule gardée, valeur à jour
+    zip.file(chemin, xml);
+    var wb = await zip.file('xl/workbook.xml').async('string');
+    zip.file('xl/workbook.xml', wb.replace(/<calcPr(?![^>]*fullCalcOnLoad)/, '<calcPr fullCalcOnLoad="1"'));
+    var blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
+    var nom = 'RAPPORT_DREN_T1_2026-2027_' + String(DREN.champs.NOM_ETAB || currentStaff.ecole).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.xlsx';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    showToast('✅ Canevas téléchargé : ' + nom, 'success');
+  } catch (e) { showToast('❌ ' + e.message, 'error'); }
+}
+
+// Modèle officiel « CANEVAS DU RAPPORT 1er TRIMESTRE 2026-2027 » (fichier de la DREN, 13 Ko, encodé en base64)
+var DREN_MODELE_T1 = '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';
 function _cbCalculer(ec, cl, et) {
   var d = CB.cache[ec], niv = _mxNiv(cl), vus = {}, eleves = [];
   d.syn.forEach(function (r) {
