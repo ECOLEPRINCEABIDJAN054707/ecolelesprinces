@@ -331,6 +331,7 @@ canvas#sigCanvas{display:block;width:100%;height:120px;touch-action:none;cursor:
     <button class="quick-btn" onclick="goTo('moyennes')"><div class="quick-icon">📈</div><div class="quick-label">Moyennes</div><div class="quick-sub" id="moyennesSubLabel">—</div></button>
     <button class="quick-btn" style="grid-column:1 / -1;flex-direction:row;align-items:center;gap:12px" onclick="goTo('edt')"><div class="quick-icon">📅</div><div><div class="quick-label">Mon emploi du temps</div><div class="quick-sub">Tous mes cours de la semaine</div></div></button>
   </div>
+  <div id="msgZoneEns" style="padding:0 16px 6px"></div>   <!-- 24/12/2026 — messages de la Direction -->
   <div id="calTrimZoneEns" style="padding:0 16px 6px"></div>   <!-- 19/12/2026 — calendrier du trimestre (date limite, vérification, conseils) -->
   <div id="doublonsZoneEns" style="padding:0 16px 6px"></div>   <!-- 06/12/2026 — notes en double à trancher (T1) -->
   <div id="examBlancZoneEns" style="padding:0 16px 6px"></div>
@@ -1011,6 +1012,50 @@ function deconnecter() {
 // ══════════════════════════════════════════════
 // SESSION
 // ══════════════════════════════════════════════
+
+// ══════════════════════════════════════════════
+// 24/12/2026 — MESSAGES DE LA DIRECTION (envoyés depuis l'espace Directeur) avec accusé de lecture « J'ai lu »
+// Serveur : MES_MESSAGES (lecture) et MESSAGE_LU (écriture) — le serveur vérifie le nom et le code du professeur.
+// ══════════════════════════════════════════════
+let MSG_ENS = [];
+function _msgComptes() {
+  return (user && user.comptes && user.comptes.length) ? user.comptes.map(c => ({ ecole: c.ecole, nom: c.nom })) : [{ ecole: user.ecole, nom: user.nom }];
+}
+async function chargerMessagesEns() {
+  const z = document.getElementById('msgZoneEns'); if (!z || !user) return;
+  const tous = [];
+  for (const c of _msgComptes()) {
+    const r = await _jsonpApp({ type: 'MES_MESSAGES', ecole: c.ecole, nom: c.nom, code: user.code }, 20000);
+    if (r && r.ok) (r.messages || []).forEach(m => tous.push(Object.assign({ ecole: c.ecole, nomCompte: c.nom }, m)));
+  }
+  MSG_ENS = tous;
+  rendreMessagesEns();
+}
+function rendreMessagesEns() {
+  const z = document.getElementById('msgZoneEns'); if (!z) return;
+  const nonLus = MSG_ENS.filter(m => !m.lu);
+  if (!nonLus.length) { z.innerHTML = ''; return; }
+  const carte = (m, i) => '<div style="background:#fff;border:1.5px solid ' + (m.lu ? '#E0E0E0' : '#8E24AA') + ';border-radius:12px;padding:12px;margin-bottom:8px">'
+    + '<div style="font-size:11px;color:#78909C">' + esc(m.date) + ' · ' + esc(ECOLE_NOMS[m.ecole] || m.ecole) + ' · ' + esc(m.cible) + '</div>'
+    + '<div style="font-weight:800;color:#4A148C;margin:4px 0">' + esc(m.objet) + '</div>'
+    + '<div style="white-space:pre-wrap;font-size:13px;line-height:1.45">' + esc(m.texte) + '</div>'
+    + (m.lu ? '<div style="margin-top:8px;font-size:11px;color:#2E7D32">✅ Lu le ' + esc(m.lu) + '</div>'
+            : '<button onclick="messageLuEns(' + i + ',this)" style="margin-top:10px;width:100%;padding:10px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-weight:700">✅ J\'ai lu</button>')
+    + '</div>';
+  let h = '';
+  if (nonLus.length) h += '<div style="background:#F3E5F5;border-radius:14px;padding:10px 12px;margin-bottom:6px">'
+    + '<div style="font-weight:800;color:#4A148C;margin-bottom:8px">📨 ' + nonLus.length + ' message' + (nonLus.length > 1 ? 's' : '') + ' de la Direction à lire</div>'
+    + nonLus.map(m => carte(m, MSG_ENS.indexOf(m))).join('') + '</div>';
+  // 24/12/2026 — un message lu disparaît de l'accueil (la date de lecture reste visible côté Directeur)
+  z.innerHTML = h;
+}
+async function messageLuEns(i, btn) {
+  const m = MSG_ENS[i]; if (!m) return;
+  btn.disabled = true; btn.textContent = '⏳ Enregistrement…';
+  const r = await _jsonpApp({ type: 'MESSAGE_LU', ecole: m.ecole, nom: m.nomCompte, code: user.code, id: m.id }, 20000);
+  if (r && r.ok) { m.lu = r.lu; rendreMessagesEns(); showToast('Merci, la Direction est informée de votre lecture', 'success'); }
+  else { btn.disabled = false; btn.textContent = '✅ J\'ai lu'; showToast('Erreur réseau, réessayez', 'error'); }
+}
 function demarrerSession() {
   const now = new Date();
   const jours = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
@@ -1021,6 +1066,7 @@ function demarrerSession() {
   document.getElementById('heroEcole').textContent = ECOLE_NOMS[user.ecole] || user.ecole;
   _majSelecteurEcole();   // 21/10/2026 — espace unique plusieurs écoles
   if (typeof afficherCompositions === 'function') afficherCompositions();
+  if (typeof chargerMessagesEns === 'function') setTimeout(chargerMessagesEns, 500);   // 24/12/2026 — messages de la Direction
   if (typeof chargerDoublonsEns === 'function') setTimeout(chargerDoublonsEns, 700);   // 06/12/2026 — notes en double à trancher
   if (typeof chargerDevoirsExamenEns === 'function') setTimeout(chargerDevoirsExamenEns, 900);   // 08/11/2026
   if (typeof chargerPpSansNotes === 'function') setTimeout(chargerPpSansNotes, 1300);   // 03/12/2026 — PP : élèves sans notes
