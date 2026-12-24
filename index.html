@@ -1483,6 +1483,30 @@ function _baseAnneeActive(eleve){var info=(window.SHEETS_IDS_COMPLET||{})[eleve.
 // le bulletin PDF publié par la Direction (onglet BULLETINS_T1_PDF) n'est ouvert que si le RESTE À PAYER 2026-2027
 // ne dépasse pas : affecté 1er cycle 12 000 F · affecté 2nd cycle 17 000 F · non affecté (tous niveaux) 50 000 F.
 var BULT1_SEUILS = { AFF1: 12000, AFF2: 17000, NAFF: 50000 };
+// 24/12/2026 — décision du Fondateur : quand le statut AFF/NAFF n'est pas rempli, il est déduit du MONTANT DÛ (col D de SYNTHESE).
+// Montant ≥ seuil → tarif NON AFFECTÉ (plafond 50 000 F) ; sinon tarif affecté (12 000 / 17 000 F).
+// Seuils = entre le tarif AFF et le tarif NAFF relevés dans chaque école (DIAG_TARIFS_STATUT du 24/12/2026).
+// Ordre : [6e à 4e, 3e, 2nde, 1ère, Tle] — null = tarif non tranché → règle des affectés (la plus stricte).
+var BULT1_SEUIL_NAFF_TARIF = {
+  "CPP Les Princes d'Abidjan":          [80000, 95000, 90000, 90000, 110000],
+  "CPP Les Princes de Guinglo Ville":   [45000, 60000, 60000, 60000, 60000],
+  "CPP Gnontinrou Therese de Guinglo":  [46000, 60000, 55000, 55000, 70000],
+  "CPP Les Princes de Koutouan":        [60000, 75000, 70000, 70000, 90000],
+  "CPP Les Princes de Soakpe-Douedy":   [46000, 60000, 55000, 55000, 70000],
+  "Groupe Scolaire Rita Rosane Abobo":  [60000, 80000, 80000, 80000, 110000],
+  "Les Princes d'Anyama-Adjame":        [60000, 62000, 61000, 61000, 70000],
+  "College Les Princes de Dabou":       [30000, 30000, 30000, 30000, 30000],
+  "CP Technique Les Princes d'Abidjan": [null, null, null, 95000, 95000]
+};
+function _bulT1NaffParTarif(sid, classe, montant) {
+  if (!montant) return false;
+  var nom = '', c = window.SHEETS_IDS_COMPLET || {};
+  Object.keys(c).forEach(function (k) { if (c[k] && (c[k].base2026 === sid || k === sid)) nom = c[k].nom; });
+  var g = BULT1_SEUIL_NAFF_TARIF[nom]; if (!g) return false;
+  var t = String(classe || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+  var i = /^[4-6]EME/.test(t) ? 0 : /^3EME/.test(t) ? 1 : /^(2NDE|2ND|SECONDE)/.test(t) ? 2 : /^(1ERE|1RE|PREMIERE)/.test(t) ? 3 : /^(TLE|TERM)/.test(t) ? 4 : -1;
+  return i >= 0 && g[i] != null && montant >= g[i];
+}
 function _bulT1Niv(c) { var t = String(c || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ''); if (/^[3-6]EME/.test(t)) return 1; if (/^(2NDE|2ND|SECONDE|1ERE|1RE|PREMIERE|TLE|TERM)/.test(t)) return 2; return 0; }
 async function _bulT1Acces(eleve, sid) {
   // reste à payer et statut AFF/NAFF lus en direct dans la SYNTHESE de l'année en cours
@@ -1503,13 +1527,14 @@ async function _bulT1Acces(eleve, sid) {
   var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   // 14/12/2026 — la colonne du statut AFF/NAFF est cherchée par son EN-TÊTE (elle n'est pas au même endroit dans toutes les bases)
   var ent = (rows[0] || []).map(function (h) { return String(h || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z]/g, ''); });
-  var cSt = ent.indexOf('STATUTAFFNAFF'); if (cSt < 0) cSt = ent.findIndex(function (h) { return /NAFF/.test(h) || /^STATUTAFF/.test(h); }); if (cSt < 0) cSt = 27;
+  var cSt = ent.indexOf('STATUTAFFNAFF'); if (cSt < 0) cSt = ent.findIndex(function (h) { return /NAFF/.test(h) || /^STATUTAFF/.test(h); });   // 24/12/2026 : plus de colonne 28 par défaut (lisait INSCRIPTION_LIGNE_FAIT / STATUT_ELEVE)
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i]; if (String(r[1] || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') !== mat) continue;
     var cycle = _bulT1Niv(r[0] || window._classe2026 || eleve.classe); if (!cycle) return { ok: true };   // primaire / autres : règle non concernée
     var reste = parseFloat(String(r[5] == null ? '0' : r[5]).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0;
-    var st = String(r[cSt] || '').trim().toUpperCase();
-    var naff = st === 'NAFF' || /NON\s*AFF/.test(st);   // statut inconnu → règle des affectés (la plus stricte)
+    var st = cSt < 0 ? '' : String(r[cSt] || '').trim().toUpperCase();
+    var naff = st ? (st === 'NAFF' || /NON\s*AFF/.test(st))
+                  : _bulT1NaffParTarif(sid, r[0], parseFloat(String(r[3] == null ? '0' : r[3]).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0);   // 24/12/2026 : statut vide → déduit de la scolarité
     var seuil = naff ? BULT1_SEUILS.NAFF : (cycle === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2);
     return { ok: reste <= seuil, reste: reste, seuil: seuil, naff: naff, cycle: cycle };
   }
