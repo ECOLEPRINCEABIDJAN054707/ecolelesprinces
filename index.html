@@ -1533,12 +1533,13 @@ function _pubT1Html(acc, ferme) {
   //  • PAS EN RÈGLE → « les bulletins sont disponibles » + conditions + montant à régler.
   //    Dès que son paiement atteint le plafond, il reçoit à son tour le message « en règle » avec la date.
   var f = function (x) { return Math.round(x).toLocaleString('fr-FR'); };
-  if (acc && acc.verif) return cadre('#ECEFF1', '#B0BEC5', '&#9203; Bulletin du 1er trimestre', '#37474F', '<p style="font-size:13.5px;color:#263238;line-height:1.55;margin:0">' + _bulT1MsgVerif(acc) + '</p>');   // 22/12/2026
   var enRegle = !acc || acc.seuil == null || acc.ok;
   var cadre = function (fond, bord, titre, coul, corps) {
     return '<div style="background:' + fond + ';border:1px solid ' + bord + ';border-radius:12px;padding:14px 16px;margin:6px 0;text-align:left;font-family:Arial">'
       + '<div style="font-weight:800;color:' + coul + ';font-size:15px;margin-bottom:6px">' + titre + '</div>' + corps + '</div>';
   };
+  // 24/12/2026 — placé APRÈS la définition de cadre (avant : « cadre is not a function », le message ne s'affichait pas)
+  if (acc && acc.verif) return cadre('#ECEFF1', '#B0BEC5', '&#9203; Bulletin du 1er trimestre', '#37474F', '<p style="font-size:13.5px;color:#263238;line-height:1.55;margin:0">' + _bulT1MsgVerif(acc) + '</p>');   // 22/12/2026
   if (enRegle) {
     return cadre('#E8F5E9', '#A5D6A7', '&#9989; Vous êtes en règle — merci !', '#1B5E20',
       '<p style="font-size:13.5px;color:#263238;line-height:1.55;margin:0 0 6px">Les notes et le bulletin du 1er trimestre de votre enfant seront disponibles ici le <b>' + PUB_T1_TXT + '</b>, après les conseils de classe.</p>'
