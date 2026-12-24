@@ -335,6 +335,13 @@ table tr:nth-child(even){background:#F8FAFD}
     <div class="sec-body" id="impBulBodyDir"><p style="padding:14px;font-size:0.82em;color:var(--gris)">Ouverture…</p></div>
   </div>
   <!-- 21/12/2026 — matrice des notes du primaire (Directeur : correction ; Comptable : lecture) -->
+  <!-- 24/12/2026 — messages aux enseignants (accusé de lecture) -->
+  <div class="section" id="dirSecMsgEns">
+    <div class="sec-head sec-violet" onclick="toggleSec(this);if(this.classList.contains('open'))msgeOuvrir()">
+      <h3>&#128232; Messages aux enseignants</h3><span class="arr">&#9660;</span>
+    </div>
+    <div class="sec-body" id="msgeBody"><p style="padding:14px;font-size:0.82em;color:var(--gris)">Ouverture…</p></div>
+  </div>
   <!-- 23/12/2026 — badges des élèves du primaire -->
   <div class="section" id="dirSecBadges" style="display:none">
     <div class="sec-head sec-emeraude" onclick="toggleSec(this);if(this.classList.contains('open'))bdgOuvrir()">
@@ -23794,6 +23801,71 @@ function bdgImprimer() {
     + '.l{font-size:3.6mm;margin-bottom:2mm}.vide{color:#999}.f{font-size:2.2mm;color:#555;text-align:center;padding:1mm;border-top:0.2mm solid #DCE9F5}'
     + '</style><script>var PS=' + JSON.stringify(PSS_PHOTO_SIGFNE) + ',PE=' + JSON.stringify(PSS_PHOTO_ERSYS) + ';function pssPhotoAutre(i){if(i.dataset.e)return false;i.dataset.e=1;var k=i.dataset.m||"";i.src=String(i.src).indexOf("ersys")>=0?PS+k:PE+k+".jpg";return true;}<\/script></head><body>' + pages.map(function (p) { return '<div class="pg">' + p.map(badge).join('') + '</div>'; }).join('') + '</body></html>');
   w.document.close(); setTimeout(function () { w.focus(); w.print(); }, 1500);
+}
+// ════════════════════════════════════════════════════════════════════════════
+// 24/12/2026 — MESSAGES AUX ENSEIGNANTS (espace Directeur) : envoi à un enseignant, à une classe ou à toute l'école,
+// avec accusé de lecture (« J'ai lu » dans l'espace Enseignant). Serveur : MESSAGES_ENSEIGNANTS.gs (ENSEIGNANT ET POINTAGE).
+// ════════════════════════════════════════════════════════════════════════════
+var MSGE = { profs: [], classes: [] };
+function _msgeEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+async function msgeOuvrir() {
+  var body = document.getElementById('msgeBody'); if (!body) return;
+  var c = _pssCompte(); if (!c) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">Session expirée : reconnectez-vous.</p>'; return; }
+  body.innerHTML = '<div style="text-align:center;padding:20px"><div class="spinner-sm" style="margin:0 auto"></div></div>';
+  var D = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'DESTINATAIRES_MSG_ENS', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole }, 45000);
+  if (!D || !D.ok) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">' + _msgeEsc((D && D.error) || 'Erreur réseau, réessayez') + '</p>'; return; }
+  MSGE.profs = D.enseignants || []; MSGE.classes = D.classes || [];
+  body.innerHTML = '<div style="padding:12px;font-size:0.85em">'
+    + '<div style="font-weight:800;color:#4A148C;margin-bottom:6px">✉️ Nouveau message</div>'
+    + '<label style="font-weight:700;color:var(--gris)">Envoyer à</label>'
+    + '<select id="msgeCible" onchange="msgeCible()" style="width:100%;padding:9px;border:1.5px solid #CFD8DC;border-radius:8px;margin:4px 0 6px">'
+    + '<option value="PROF">Un enseignant</option><option value="CLASSE">Tous les enseignants d\'une classe</option><option value="ECOLE">Tous les enseignants de l\'école (note de service)</option></select>'
+    + '<select id="msgeValeur" style="width:100%;padding:9px;border:1.5px solid #CFD8DC;border-radius:8px;margin-bottom:6px"></select>'
+    + '<label style="font-weight:700;color:var(--gris)">Objet</label><input id="msgeObjet" maxlength="120" placeholder="Ex. Rappel : 3 devoirs et 3 interrogations par trimestre" style="width:100%;padding:9px;border:1.5px solid #CFD8DC;border-radius:8px;margin:4px 0 6px">'
+    + '<label style="font-weight:700;color:var(--gris)">Message</label><textarea id="msgeTexte" maxlength="4000" rows="7" style="width:100%;padding:9px;border:1.5px solid #CFD8DC;border-radius:8px;margin-top:4px;font-family:inherit"></textarea>'
+    + '<button onclick="msgeEnvoyer()" style="width:100%;margin-top:8px;padding:11px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">📨 Envoyer</button>'
+    + '<div style="font-weight:800;color:#4A148C;margin:16px 0 6px">📬 Messages envoyés <a href="javascript:void(0)" onclick="msgeListe()" style="font-weight:400;font-size:0.85em">🔄 actualiser</a></div><div id="msgeListe"></div></div>';
+  msgeCible(); msgeListe();
+}
+function msgeCible() {
+  var t = document.getElementById('msgeCible').value, s = document.getElementById('msgeValeur');
+  if (t === 'ECOLE') { s.style.display = 'none'; s.innerHTML = ''; return; }
+  s.style.display = '';
+  s.innerHTML = t === 'PROF'
+    ? '<option value="">— Choisir l\'enseignant —</option>' + MSGE.profs.map(function (p) { return '<option value="' + _msgeEsc(p.nom) + '">' + _msgeEsc(p.nom) + (p.matiere ? ' — ' + _msgeEsc(p.matiere) : '') + '</option>'; }).join('')
+    : '<option value="">— Choisir la classe —</option>' + MSGE.classes.map(function (c) { return '<option value="' + _msgeEsc(c) + '">' + _msgeEsc(c) + '</option>'; }).join('');
+}
+async function msgeEnvoyer() {
+  var c = _pssCompte(); if (!c) { showToast('Session expirée : reconnectez-vous', 'error'); return; }
+  var cible = document.getElementById('msgeCible').value, valeur = (document.getElementById('msgeValeur') || {}).value || '';
+  var objet = document.getElementById('msgeObjet').value.trim(), texte = document.getElementById('msgeTexte').value.trim();
+  if (cible !== 'ECOLE' && !valeur) { showToast('Choisissez le destinataire', 'warn'); return; }
+  if (!objet || !texte) { showToast('Objet et message obligatoires', 'warn'); return; }
+  var p = { matricule: c.matricule, code: c.code, ecole: currentStaff.ecole, cible: cible, valeur: valeur, objet: objet, texte: texte };
+  var S = await appelJSONP(APPS_SCRIPT_POINTAGE, Object.assign({ type: 'ENVOYER_MSG_ENS', simulation: '1' }, p), 45000);
+  if (!S || !S.ok) { showToast('❌ ' + ((S && S.error) || 'Erreur réseau'), 'error'); return; }
+  if (!confirm('Envoyer « ' + objet + ' » à ' + S.nb + ' enseignant(s) ?\n\n' + S.noms.join(', '))) return;
+  var R = await appelJSONP(APPS_SCRIPT_POINTAGE, Object.assign({ type: 'ENVOYER_MSG_ENS' }, p), 45000);
+  if (!R || !R.ok) { showToast('❌ ' + ((R && R.error) || 'Erreur réseau : message non envoyé'), 'error'); return; }
+  showToast('✅ Message envoyé à ' + R.nb + ' enseignant(s)', 'success');
+  document.getElementById('msgeObjet').value = ''; document.getElementById('msgeTexte').value = '';
+  msgeListe();
+}
+async function msgeListe() {
+  var z = document.getElementById('msgeListe'), c = _pssCompte(); if (!z || !c) return;
+  z.innerHTML = '<div style="color:var(--gris)">Chargement…</div>';
+  var L = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'LISTE_MSG_ENS', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole }, 45000);
+  if (!L || !L.ok) { z.innerHTML = '<div style="color:var(--rouge)">' + _msgeEsc((L && L.error) || 'Erreur réseau') + '</div>'; return; }
+  if (!L.messages.length) { z.innerHTML = '<div style="color:var(--gris)">Aucun message envoyé pour l\'instant.</div>'; return; }
+  z.innerHTML = L.messages.map(function (m) {
+    var lus = m.dest.filter(function (d) { return d.lu; }).length, tous = lus === m.dest.length;
+    return '<details style="border:1px solid #E1BEE7;border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#fff">'
+      + '<summary style="cursor:pointer"><b>' + _msgeEsc(m.objet) + '</b> <span style="color:#78909C">— ' + _msgeEsc(m.date) + ' · ' + _msgeEsc(m.cible) + '</span> '
+      + '<span style="float:right;font-weight:700;color:' + (tous ? '#2E7D32' : '#E65100') + '">' + (tous ? '✅' : '👁') + ' lu ' + lus + '/' + m.dest.length + '</span></summary>'
+      + '<div style="white-space:pre-wrap;margin:8px 0;padding:8px;background:#F3E5F5;border-radius:6px">' + _msgeEsc(m.texte) + '</div>'
+      + m.dest.map(function (d) { return '<div style="padding:2px 0">' + (d.lu ? '✅ ' : '⏳ ') + _msgeEsc(d.nom) + ' <span style="color:#78909C">' + (d.lu ? '— lu le ' + _msgeEsc(d.lu) : '— pas encore lu') + '</span></div>'; }).join('')
+      + '</details>';
+  }).join('');
 }
 function impBulOuvrir(z) {
   var body = document.getElementById('impBulBody' + z); if (!body) return;
