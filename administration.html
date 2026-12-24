@@ -16491,7 +16491,9 @@ function salResRendre(){
     const actif = i === _salResOnglet;
     h += '<button type="button" onclick="salResOnglet(' + i + ')" style="border:1px solid #1a3a6b;border-radius:16px;padding:5px 12px;font-size:0.8em;cursor:pointer;background:' + (actif ? '#1a3a6b;color:#fff' : '#fff;color:#1a3a6b') + '">' + _salResEsc(e.ecole) + '</button>';
   });
+  h += '<button type="button" onclick="salResOnglet(-1)" style="border:2px solid #b8860b;border-radius:16px;padding:5px 12px;font-size:0.8em;font-weight:700;cursor:pointer;background:' + (_salResOnglet === -1 ? '#b8860b;color:#fff' : '#fff;color:#b8860b') + '">&#129518; Point total Princes + TECH + PRO</button>';
   h += '</div>';
+  if (_salResOnglet === -1) h += _salResTotalHtml();
   const e = d.ecoles[_salResOnglet];
   if (e) {
     if (e.erreur) h += '<p style="color:var(--rouge);font-size:0.82em">Erreur : ' + _salResEsc(e.erreur) + '</p>';
@@ -16508,8 +16510,64 @@ function salResRendre(){
     + '<button type="button" onclick="salResReset()" style="background:#eee;color:#333;border:none;border-radius:8px;padding:8px 12px;cursor:pointer">&#128274; Fermer</button></span></div>';
   body.innerHTML = h;
 }
+// 24/12/2026 — Point total : un enseignant = une ligne, ses montants à CPP LES PRINCES, CPP TECH et CPP PRO additionnés
+const SAL_RES_GROUPE = ['ADMINISTRATION PRINCE', 'CPP TECH', 'CPP PRO'];
+function _salResCle(n){ return String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function _salResCombine(){
+  const d = _salResData, m = {}, tot = [0, 0, 0];
+  let fixe = 0, nbFixe = 0;
+  SAL_RES_GROUPE.forEach((nomE, j) => {
+    const e = d.ecoles.find(x => x.ecole === nomE); if (!e) return;
+    fixe += Number(e.totalPerm) || 0; nbFixe += Number(e.nbPerm) || 0;
+    (e.vacataires || []).forEach(p => {
+      const k = _salResCle(p.nom), v = Number(p.net) || 0;
+      if (!m[k]) m[k] = { nom: p.nom, poste: p.poste, m: [0, 0, 0], tot: 0 };
+      m[k].m[j] += v; m[k].tot += v; tot[j] += v;
+      if (String(p.nom).length > String(m[k].nom).length) m[k].nom = p.nom;
+    });
+  });
+  const lignes = Object.values(m).sort((a, b) => b.tot - a.tot);
+  const totVac = tot[0] + tot[1] + tot[2];
+  return { lignes, tot, totVac, fixe, nbFixe, general: totVac + fixe };
+}
+function _salResTotalTable(c, imp){
+  const f = v => v ? _salResF(v) : (imp ? '-' : '&mdash;');
+  let h = '<table' + (imp ? '' : ' style="width:100%"') + '><thead><tr><th>N&deg;</th><th>Nom et pr&eacute;noms</th><th>CPP LES PRINCES</th><th>CPP TECH</th><th>CPP PRO</th><th>Total &agrave; payer</th></tr></thead><tbody>';
+  c.lignes.forEach((p, k) => {
+    h += '<tr><td style="text-align:center">' + (k + 1) + '</td><td>' + _salResEsc(p.nom) + '</td>'
+      + p.m.map(v => '<td style="text-align:right">' + f(v) + '</td>').join('')
+      + '<td style="text-align:right;font-weight:700">' + _salResF(p.tot) + '</td></tr>';
+  });
+  h += '</tbody><tfoot><tr class="total-row"><td colspan="2" style="text-align:right">TOTAL VACATAIRES (' + c.lignes.length + ')</td>'
+    + c.tot.map(v => '<td style="text-align:right">' + _salResF(v) + '</td>').join('')
+    + '<td style="text-align:right">' + _salResF(c.totVac) + '</td></tr></tfoot></table>';
+  return h;
+}
+function _salResTotalHtml(){
+  const c = _salResCombine();
+  let h = '<div style="font-weight:700;margin:10px 0 4px;color:#b8860b">&#129518; Point total des salaires &mdash; CPP LES PRINCES + CPP TECH + CPP PRO</div>';
+  h += '<p style="font-size:0.75em;color:var(--gris);margin:0 0 6px">Un enseignant = une ligne : ce qu\'il a fait dans chaque &eacute;cole est additionn&eacute;.</p>';
+  h += '<div class="tbl-wrap">' + _salResTotalTable(c, false) + '</div>';
+  h += '<div class="tbl-wrap" style="margin-top:8px"><table><tbody>'
+    + '<tr><td>Vacataires (3 &eacute;coles)</td><td style="text-align:right">' + _salResF(c.totVac) + '</td></tr>'
+    + '<tr><td>Personnel fixe (' + c.nbFixe + ')</td><td style="text-align:right">' + _salResF(c.fixe) + '</td></tr>'
+    + '<tr class="total-row"><td>TOTAL G&Eacute;N&Eacute;RAL &agrave; payer</td><td style="text-align:right">' + _salResF(c.general) + '</td></tr>'
+    + '</tbody></table></div>';
+  return h;
+}
+function _salResImprimerTotal(){
+  const d = _salResData, c = _salResCombine();
+  let h = '<html><head><meta charset="UTF-8"><title>Point total des salaires</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px}h1{font-size:15px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:8px 0}th,td{border:1px solid #999;padding:3px 5px}th{background:#1a3a6b;color:#fff}tfoot td,.total-row td{font-weight:bold;background:#eef}</style></head><body>';
+  h += '<h1>POINT TOTAL DES SALAIRES &mdash; CPP LES PRINCES + CPP TECH + CPP PRO</h1><div>&Eacute;tabli le ' + _salResEsc(d.maj) + ' &mdash; document confidentiel</div>';
+  h += _salResTotalTable(c, true);
+  h += '<table><tbody><tr><td>Vacataires (3 &eacute;coles)</td><td style="text-align:right">' + _salResF(c.totVac) + '</td></tr><tr><td>Personnel fixe (' + c.nbFixe + ')</td><td style="text-align:right">' + _salResF(c.fixe) + '</td></tr><tr class="total-row"><td>TOTAL G&Eacute;N&Eacute;RAL &agrave; payer</td><td style="text-align:right">' + _salResF(c.general) + '</td></tr></tbody></table>';
+  h += '<div style="margin-top:30px;text-align:right">La Directrice<br><br><br>Madame BOTI</div></body></html>';
+  const w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres pop-up pour imprimer.'); return; }
+  w.document.write(h); w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 400);
+}
 function salResImprimer(tout){
   const d = _salResData; if (!d) return;
+  if (!tout && _salResOnglet === -1) { _salResImprimerTotal(); return; }
   const liste = tout ? d.ecoles : [d.ecoles[_salResOnglet]];
   const tab = (titre, l, tot, cnps) => {
     if (!l || !l.length) return '';
@@ -23815,6 +23873,13 @@ async function msgeOuvrir() {
   var D = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'DESTINATAIRES_MSG_ENS', matricule: c.matricule, code: c.code, ecole: currentStaff.ecole }, 45000);
   if (!D || !D.ok) { body.innerHTML = '<p style="padding:14px;color:var(--rouge);font-size:0.82em">' + _msgeEsc((D && D.error) || 'Erreur réseau, réessayez') + '</p>'; return; }
   MSGE.profs = D.enseignants || []; MSGE.classes = D.classes || [];
+  if (!MSGE.profs.length) {   // 24/12/2026 — diagnostic : le serveur a répondu sans liste
+    body.innerHTML = '<div style="padding:14px;font-size:0.82em;color:var(--rouge)">⚠️ Le serveur n\'a renvoyé aucun enseignant.<br>'
+      + 'Vérifiez le déploiement : <b>Déployer → Gérer les déploiements → ✏️ Modifier → Nouvelle version</b>.<br>'
+      + '<span style="color:#78909C">Réponse reçue : ' + _msgeEsc(JSON.stringify(D).slice(0, 300)) + '</span><br>'
+      + '<button onclick="msgeOuvrir()" style="margin-top:8px;padding:8px 14px;background:#4A148C;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🔄 Réessayer</button></div>';
+    return;
+  }
   body.innerHTML = '<div style="padding:12px;font-size:0.85em">'
     + '<div style="font-weight:800;color:#4A148C;margin-bottom:6px">✉️ Nouveau message</div>'
     + '<label style="font-weight:700;color:var(--gris)">Envoyer à</label>'
