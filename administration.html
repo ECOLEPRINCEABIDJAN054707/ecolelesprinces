@@ -25283,6 +25283,43 @@ async function lscCharger(pfx, force) {
   }
 }
 function _lscTot(l) { return l.reduce(function (t, e) { t.n++; t.du += e.du; t.ve += e.ve; t.re += Math.max(0, e.re); if (e.re <= 0) t.soldes++; if (_lscRenvoi(e)) { t.renv++; t.reRenv += Math.max(0, e.re); } if (e.re > 0) t.doivent++; if (_lscAVerifier(e)) t.verif++; return t; }, { n: 0, du: 0, ve: 0, re: 0, soldes: 0, renv: 0, verif: 0, reRenv: 0, doivent: 0 }); }
+// 29/12/2026 — CLASSEMENT DES ÉCOLES PAR TAUX DE RECOUVREMENT (serveur ENSEIGNANT ET POINTAGE : CLASSEMENT_LIRE,
+//              recalculé chaque nuit). Directeur / Comptable : SA place et SON taux seulement ; Directeur de CPP LES PRINCES
+//              (et Fondateur) : le classement complet. Le serveur n'envoie jamais les chiffres des autres écoles aux autres.
+var LSC_CLAS = null, LSC_CLAS_EN_COURS = false;
+async function _lscClassement() {
+  if (LSC_CLAS || LSC_CLAS_EN_COURS) return;
+  var c = _pssCompte(); if (!c) return;
+  LSC_CLAS_EN_COURS = true;
+  try {
+    var r = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'CLASSEMENT_LIRE', matricule: c.matricule, code: c.code }, 60000);
+    if (r && r.ok) { LSC_CLAS = r; ['dir', 'com'].forEach(function (p) { if (LSC[p]) lscAfficher(p); }); }
+    else console.warn('PSS classement :', r && (r.error || r.raison));
+  } catch (e) { console.warn('PSS classement :', e); }
+  finally { LSC_CLAS_EN_COURS = false; }
+}
+function _lscRangTxt(n) { return n === 1 ? '1er' : n + 'e'; }
+function _lscClassementHtml(d) {
+  var C = LSC_CLAS; if (!C) return '<div style="font-size:0.72em;color:var(--gris);margin-top:8px">🏆 Classement du réseau : chargement…</div>';
+  var row = C.moi;
+  if (C.complet) {
+    var monId = SHEETS_IDS_2026_2027[d.ecole];
+    row = (C.ecoles || []).filter(function (x) { return (monId && SHEETS_IDS_2026_2027[x.ecole] === monId) || _lscN(x.ecole) === _lscN(d.ecole); })[0];
+  }
+  var h = '<div style="margin-top:8px;background:#fff;border:1px solid #FFB74D;border-radius:8px;padding:8px 10px;font-size:0.78em">';
+  h += row ? '🏆 <b>Classement du réseau (taux encaissé) : ' + _lscRangTxt(row.rang) + ' sur ' + C.total + '</b> — ' + String(row.taux).replace('.', ',') + ' %'
+           : '🏆 Classement du réseau : école non classée';
+  h += ' <span style="color:var(--gris)">(calculé le ' + _lscEsc(C.calculeLe) + ')</span>';
+  if (C.complet && (C.ecoles || []).length) {
+    var td = 'style="padding:4px 6px;border-bottom:1px solid var(--border);font-size:0.92em"', tdr = 'style="padding:4px 6px;border-bottom:1px solid var(--border);font-size:0.92em;text-align:right;white-space:nowrap"';
+    h += '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">Voir le classement des ' + C.total + ' écoles</summary>'
+      + '<table style="width:100%;border-collapse:collapse;margin-top:6px"><tr style="background:#FFF3E0"><th ' + td + '>Rang</th><th ' + td + '>École</th><th ' + tdr + '>Taux</th><th ' + tdr + '>Encaissé</th><th ' + tdr + '>Dehors</th></tr>'
+      + C.ecoles.map(function (x) { var moi = row && x.rang === row.rang;
+          return '<tr style="' + (moi ? 'background:#FFF8E1;font-weight:700' : '') + '"><td ' + td + '>' + _lscRangTxt(x.rang) + '</td><td ' + td + '>' + _lscEsc(x.ecole) + '</td><td ' + tdr + '>' + String(x.taux).replace('.', ',') + ' %</td><td ' + tdr + '>' + _lscF(x.ve) + '</td><td ' + tdr + '>' + _lscF(x.re) + '</td></tr>'; }).join('')
+      + '</table></details>';
+  }
+  return h + '</div>';
+}
 // 28/12/2026 — POINT de l'argent dehors (Directeur et Comptable de l'école ; Directeur de CPP LES PRINCES : école choisie)
 function _lscPoint(d, tous) {
   var T = _lscTot(tous), taux = T.du > 0 ? Math.round(T.ve / T.du * 100) : 0;
@@ -25294,7 +25331,7 @@ function _lscPoint(d, tous) {
     + b('Élèves qui doivent', T.doivent + ' / ' + T.n)
     + b('Dont à renvoyer', T.renv + ' élèves · ' + _lscF(T.reRenv) + ' F', '#C62828')
     + b('Encaissé', _lscF(T.ve) + ' F sur ' + _lscF(T.du) + ' F (' + taux + ' %)', '#1B5E20')
-    + '</div></div>';
+    + '</div>' + _lscClassementHtml(d) + '</div>';
 }
 function _lscFiltre(mode) { return function (e) { return mode === 'doivent' ? e.re > 0 : mode === 'renvoi' ? _lscRenvoi(e) : true; }; }
 function _lscDernTxt(e) { return e.dern ? _lscJ(e.dern) + ' (' + e.jours + ' j)' : (e.ve > 0 ? 'date inconnue' : 'aucun'); }
@@ -25307,6 +25344,7 @@ function lscAfficher(pfx) {
   //              (argent dehors, renvois) ; l'Éducateur garde la liste SANS montants (règle du 30/11 inchangée pour lui).
   var sansTot = pfx === 'edu';
   var point = sansTot ? '' : _lscPoint(d, tous);
+  if (!sansTot && !LSC_CLAS) _lscClassement();   // 29/12/2026 — place de l'école dans le classement réseau (serveur)
   document.getElementById(pfx + 'LSCCount').textContent = '(' + d.classes.length + ' classes' + (sansTot ? '' : ' · reste ' + _lscF(T.re) + ' F') + ' · ' + T.renv + ' renvois)';
   var note = '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Montants en FCFA. Renvoi = reste à payer et dernier versement il y a ' + LSC_JOURS + ' jours ou plus, date inconnue ou rien versé (dates : ' + _lscEsc(d.histo) + ').'
     + (T.verif ? ' <b style="color:#E65100">' + T.verif + ' élève(s) ont versé mais sans date connue : non renvoyés, à vérifier à la caisse.</b>' : '') + '</p>';
