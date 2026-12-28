@@ -25172,7 +25172,8 @@ function islImprimer(pfx) {
   w.document.close(); setTimeout(function () { w.print(); }, 400);
 }
 // ══════════════════════════════════════════════
-// 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (Directeur de CPP LES PRINCES : toutes les écoles, avec les totaux ; autres Directeurs, Comptable, Éducateur : sans les totaux)
+// 30/11/2026 — LISTES DE CLASSE : RESTE À PAYER et RENVOIS (Directeur de CPP LES PRINCES : toutes les écoles)
+// 28/12/2026 — Directeurs et Comptables : POINT et totaux de LEUR école ; Éducateur : sans montants
 // Lecture des onglets-classe (ligne 2 : N° | MATRICULE | NOM… | MONTANT…) et du journal des versements HISTORIQUE_MAJ par le serveur (pssFetch).
 // RENVOI = reste à payer > 0 ET aucun versement depuis 30 jours (dernier versement daté de plus de 30 jours,
 //          ou rien versé du tout). Un élève qui a versé mais dont la date est inconnue n'est PAS renvoyé : « à vérifier ».
@@ -25281,7 +25282,20 @@ async function lscCharger(pfx, force) {
       + (_lscReseau(pfx) && _lscEcole(pfx) !== currentStaff.ecole ? '<br>Lecture d\'une autre école refusée ? Le serveur (version du 30/11 : Directeur de CPP LES PRINCES = tout le réseau) doit être installé.' : '') + '</p>';
   }
 }
-function _lscTot(l) { return l.reduce(function (t, e) { t.n++; t.du += e.du; t.ve += e.ve; t.re += Math.max(0, e.re); if (e.re <= 0) t.soldes++; if (_lscRenvoi(e)) t.renv++; if (_lscAVerifier(e)) t.verif++; return t; }, { n: 0, du: 0, ve: 0, re: 0, soldes: 0, renv: 0, verif: 0 }); }
+function _lscTot(l) { return l.reduce(function (t, e) { t.n++; t.du += e.du; t.ve += e.ve; t.re += Math.max(0, e.re); if (e.re <= 0) t.soldes++; if (_lscRenvoi(e)) { t.renv++; t.reRenv += Math.max(0, e.re); } if (e.re > 0) t.doivent++; if (_lscAVerifier(e)) t.verif++; return t; }, { n: 0, du: 0, ve: 0, re: 0, soldes: 0, renv: 0, verif: 0, reRenv: 0, doivent: 0 }); }
+// 28/12/2026 — POINT de l'argent dehors (Directeur et Comptable de l'école ; Directeur de CPP LES PRINCES : école choisie)
+function _lscPoint(d, tous) {
+  var T = _lscTot(tous), taux = T.du > 0 ? Math.round(T.ve / T.du * 100) : 0;
+  var b = function (lib, val, coul) { return '<div style="flex:1;min-width:130px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px 10px"><div style="font-size:0.66em;color:var(--gris)">' + lib + '</div><div style="font-size:1.0em;font-weight:700;color:' + (coul || 'inherit') + '">' + val + '</div></div>'; };
+  return '<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:10px;padding:10px;margin-bottom:10px">'
+    + '<div style="font-size:0.8em;font-weight:700;margin-bottom:8px">💰 Point de la scolarité — ' + _lscEsc(d.ecole || '') + ' <span style="font-weight:400;color:var(--gris)">(calculé le ' + d.date.toLocaleDateString('fr-FR') + ' à ' + d.date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ')</span></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px">'
+    + b('Argent dehors (reste à payer)', _lscF(T.re) + ' F', '#C62828')
+    + b('Élèves qui doivent', T.doivent + ' / ' + T.n)
+    + b('Dont à renvoyer', T.renv + ' élèves · ' + _lscF(T.reRenv) + ' F', '#C62828')
+    + b('Encaissé', _lscF(T.ve) + ' F sur ' + _lscF(T.du) + ' F (' + taux + ' %)', '#1B5E20')
+    + '</div></div>';
+}
 function _lscFiltre(mode) { return function (e) { return mode === 'doivent' ? e.re > 0 : mode === 'renvoi' ? _lscRenvoi(e) : true; }; }
 function _lscDernTxt(e) { return e.dern ? _lscJ(e.dern) + ' (' + e.jours + ' j)' : (e.ve > 0 ? 'date inconnue' : 'aucun'); }
 function lscAfficher(pfx) {
@@ -25289,7 +25303,10 @@ function lscAfficher(pfx) {
   var cl = document.getElementById(pfx + 'LSCClasse').value, mode = document.getElementById(pfx + 'LSCMode').value;
   var th = 'style="padding:6px 8px;background:#E65100;color:#fff;font-size:0.70em;text-align:center"', td = 'style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.70em;text-align:center"', tdr = 'style="padding:5px 8px;border-bottom:1px solid var(--border);font-size:0.74em;text-align:right;white-space:nowrap"';
   var tous = [].concat.apply([], d.classes.map(function (k) { return k.eleves; })), T = _lscTot(tous);
-  var sansTot = !_lscReseau(pfx);   // 30/11/2026 — totaux de scolarité : Directeur de CPP LES PRINCES SEULEMENT
+  // 28/12/2026 — décision du Fondateur : le Directeur ET le Comptable de chaque école voient le POINT de leur école
+  //              (argent dehors, renvois) ; l'Éducateur garde la liste SANS montants (règle du 30/11 inchangée pour lui).
+  var sansTot = pfx === 'edu';
+  var point = sansTot ? '' : _lscPoint(d, tous);
   document.getElementById(pfx + 'LSCCount').textContent = '(' + d.classes.length + ' classes' + (sansTot ? '' : ' · reste ' + _lscF(T.re) + ' F') + ' · ' + T.renv + ' renvois)';
   var note = '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Montants en FCFA. Renvoi = reste à payer et dernier versement il y a ' + LSC_JOURS + ' jours ou plus, date inconnue ou rien versé (dates : ' + _lscEsc(d.histo) + ').'
     + (T.verif ? ' <b style="color:#E65100">' + T.verif + ' élève(s) ont versé mais sans date connue : non renvoyés, à vérifier à la caisse.</b>' : '') + '</p>';
@@ -25302,10 +25319,10 @@ function lscAfficher(pfx) {
     return;
   }
   if (!cl) {
-    zone.innerHTML = '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Classe</th><th ' + th + '>Élèves</th><th ' + th + '>Soldés</th><th ' + th + '>Renvois</th><th ' + th + '>Montant dû</th><th ' + th + '>Versé</th><th ' + th + '>Reste à payer</th></tr>'
+    zone.innerHTML = point + '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Classe</th><th ' + th + '>Élèves</th><th ' + th + '>Soldés</th><th ' + th + '>Renvois</th><th ' + th + '>Montant dû</th><th ' + th + '>Versé</th><th ' + th + '>Reste à payer</th><th ' + th + '>Dont renvois</th></tr>'
       + d.classes.map(function (k) { var t = _lscTot(k.eleves);
-          return '<tr style="cursor:pointer" onclick="document.getElementById(\'' + pfx + 'LSCClasse\').value=\'' + _lscEsc(k.nom).replace(/'/g, "\\'") + '\';lscAfficher(\'' + pfx + '\')"><td ' + td + '><b>' + _lscEsc(k.nom) + '</b></td><td ' + td + '>' + t.n + '</td><td ' + td + '>' + t.soldes + '</td><td ' + td + '>' + (t.renv ? '<b style="color:#C62828">' + t.renv + '</b>' : '0') + '</td><td ' + tdr + '>' + _lscF(t.du) + '</td><td ' + tdr + '>' + _lscF(t.ve) + '</td><td ' + tdr + '><b>' + _lscF(t.re) + '</b></td></tr>'; }).join('')
-      + '<tr style="background:#FFF3E0;font-weight:700"><td ' + td + '>TOTAL</td><td ' + td + '>' + T.n + '</td><td ' + td + '>' + T.soldes + '</td><td ' + td + '>' + T.renv + '</td><td ' + tdr + '>' + _lscF(T.du) + '</td><td ' + tdr + '>' + _lscF(T.ve) + '</td><td ' + tdr + '>' + _lscF(T.re) + '</td></tr></table>'
+          return '<tr style="cursor:pointer" onclick="document.getElementById(\'' + pfx + 'LSCClasse\').value=\'' + _lscEsc(k.nom).replace(/'/g, "\\'") + '\';lscAfficher(\'' + pfx + '\')"><td ' + td + '><b>' + _lscEsc(k.nom) + '</b></td><td ' + td + '>' + t.n + '</td><td ' + td + '>' + t.soldes + '</td><td ' + td + '>' + (t.renv ? '<b style="color:#C62828">' + t.renv + '</b>' : '0') + '</td><td ' + tdr + '>' + _lscF(t.du) + '</td><td ' + tdr + '>' + _lscF(t.ve) + '</td><td ' + tdr + '><b>' + _lscF(t.re) + '</b></td><td ' + tdr + '><span style="color:#C62828">' + _lscF(t.reRenv) + '</span></td></tr>'; }).join('')
+      + '<tr style="background:#FFF3E0;font-weight:700"><td ' + td + '>TOTAL</td><td ' + td + '>' + T.n + '</td><td ' + td + '>' + T.soldes + '</td><td ' + td + '>' + T.renv + '</td><td ' + tdr + '>' + _lscF(T.du) + '</td><td ' + tdr + '>' + _lscF(T.ve) + '</td><td ' + tdr + '>' + _lscF(T.re) + '</td><td ' + tdr + '>' + _lscF(T.reRenv) + '</td></tr></table>'
       + '<p style="font-size:0.75em;color:var(--gris);margin-top:6px">Touchez une classe pour voir ses élèves.</p>' + note;
     return;
   }
