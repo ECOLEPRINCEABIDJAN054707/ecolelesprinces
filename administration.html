@@ -27787,28 +27787,42 @@ function salcFicheEnseignants(pfx) {
 
 // 🖨️ Fiche par salle du jour (les 3 écoles) : une ligne par salle, une colonne par créneau
 function salcImprimer(pfx) {
+  // 29/12/2026 — demande du Fondateur : fiche par salle de CPP TECH + CPP PRO (une page) ;
+  //              pour un compte CPP LES PRINCES (ou le Fondateur), une 2e page pour le 2nd cycle de CPP LES PRINCES.
   var S = SALC[pfx]; if (!S || !S.rep) { showToast('Ouvrez d\'abord la section', 'error'); return; }
-  var R = S.rep, cr = [], vus = {};
-  R.cours.forEach(function (c) { var k = c.debut + '–' + c.fin; if (!vus[k]) { vus[k] = 1; cr.push({ d: c.debut, f: c.fin, k: k }); } });
-  cr.sort(function (a, b) { return _salcMin(a.d) - _salcMin(b.d); });
-  var salles = R.salles.filter(function (s) { return s !== 'TERRAIN' && R.cours.some(function (c) { return _salcSalle(S, c) === s; }); });
+  var R = S.rep, ec0 = String((currentStaff && currentStaff.ecole) || '').toUpperCase().trim();
+  var groupes = [{ titre: 'CPP TECH · CPP PRO', ecoles: ['CPP TECH', 'CPP PRO'] }];
+  if (ec0 === 'CPP LES PRINCES' || (currentStaff && currentStaff.profil === 'FOND')) groupes.push({ titre: 'CPP LES PRINCES — 2nd cycle', ecoles: ['CPP LES PRINCES'] });
   var td = 'border:1px solid #555;padding:4px;font-size:10px;text-align:center;vertical-align:middle';
-  var t = '<tr><th style="' + td + ';background:#eee">SALLE</th>' + cr.map(function (x) { return '<th style="' + td + ';background:#eee">' + x.d.replace(':', 'h') + '<br>' + x.f.replace(':', 'h') + '</th>'; }).join('') + '</tr>';
-  salles.forEach(function (s) {
-    t += '<tr><td style="' + td + ';font-weight:bold;text-align:left;white-space:nowrap">' + _salcEsc(s) + '</td>';
-    cr.forEach(function (x) {
-      var c = R.cours.filter(function (o) { return _salcSalle(S, o) === s && o.debut + '–' + o.fin === x.k; })[0];
-      t += c ? '<td style="' + td + ';background:#FFF2CC"><b>' + _salcEsc(c.classes.join(' + ')) + '</b><br>' + _salcEsc(c.prof) + '<br><span style="font-size:9px">Arr. …… Fin ……</span></td>' : '<td style="' + td + '"></td>';
+  var pages = '';
+  groupes.forEach(function (g, ig) {
+    var cours = R.cours.filter(function (c) { return g.ecoles.indexOf(c.ecole) >= 0 && c.matiere !== 'EPS'; });
+    if (!cours.length) return;
+    var cr = [], vus = {};
+    cours.forEach(function (c) { var k = c.debut + '–' + c.fin; if (!vus[k]) { vus[k] = 1; cr.push({ d: c.debut, f: c.fin, k: k }); } });
+    cr.sort(function (a, b) { return _salcMin(a.d) - _salcMin(b.d); });
+    var salles = R.salles.filter(function (sl) { return sl !== 'TERRAIN' && cours.some(function (c) { return _salcSalle(S, c) === sl; }); });
+    var t = '<tr><th style="' + td + ';background:#eee">SALLE</th>' + cr.map(function (x) { return '<th style="' + td + ';background:#eee">' + x.d.replace(':', 'h') + '<br>' + x.f.replace(':', 'h') + '</th>'; }).join('') + '</tr>';
+    salles.forEach(function (sl) {
+      t += '<tr><td style="' + td + ';font-weight:bold;text-align:left;white-space:nowrap">' + _salcEsc(sl) + '</td>';
+      cr.forEach(function (x) {
+        var c = cours.filter(function (o) { return _salcSalle(S, o) === sl && o.debut + '–' + o.fin === x.k; })[0];
+        t += c ? '<td style="' + td + ';background:#FFF2CC"><b>' + _salcEsc(c.classes.join(' + ')) + '</b><br>' + _salcEsc(c.prof) + '<br><span style="font-size:9px">Arr. …… Fin ……</span></td>' : '<td style="' + td + '"></td>';
+      });
+      t += '</tr>';
     });
-    t += '</tr>';
+    var sans = cours.filter(function (c) { return !_salcSalle(S, c); });
+    pages += '<div style="' + (pages ? 'page-break-before:always;' : '') + '">'
+      + '<h3 style="margin:0 0 4px">FICHE DE POINTAGE PAR SALLE — ' + g.titre + ' — ' + R.jour + '</h3>'
+      + '<div style="font-size:11px;margin-bottom:6px">Date : ……/……/20……   Éducateur : ……………………………   (EPS au terrain non listée)</div>'
+      + (salles.length ? '<table style="border-collapse:collapse;width:100%">' + t + '</table>' : '<p style="font-size:12px">Aucune salle choisie pour ces cours : utilisez 🪄 Proposer puis 💾 Enregistrer.</p>')
+      + (sans.length ? '<p style="font-size:10px;color:#C62828">Cours sans salle (' + sans.length + ') : ' + sans.map(function (c) { return _salcEsc(c.debut.replace(':', 'h') + ' ' + c.classes.join('+') + ' (' + c.prof + ')'); }).join(' · ') + '</p>' : '')
+      + '<p style="font-size:11px;margin-top:14px"><b>Signature éducateur :</b> ………………………      <b>Visa du Directeur :</b> ………………………</p></div>';
   });
-  var sans = R.cours.filter(function (c) { return !_salcSalle(S, c); });
+  if (!pages) { showToast('Aucun cours ce jour', 'error'); return; }
   var w = window.open('', '_blank'); if (!w) { showToast('Autorisez les fenêtres pour imprimer', 'error'); return; }
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fiche par salle — ' + R.jour + '</title><style>@page{size:A4 landscape;margin:8mm}</style></head><body style="font-family:Arial,sans-serif">' +
-    '<h3 style="margin:0 0 4px">FICHE DE POINTAGE PAR SALLE — CPP LES PRINCES · CPP TECH · CPP PRO — ' + R.jour + '</h3><div style="font-size:11px;margin-bottom:6px">Date : ……/……/20……   Éducateur : ……………………………   (EPS au terrain non listée)</div>' +
-    '<table style="border-collapse:collapse;width:100%">' + t + '</table>' +
-    (sans.length ? '<p style="font-size:10px;color:#C62828">Cours sans salle : ' + sans.map(function (c) { return _salcEsc(c.debut + ' ' + c.classes.join('+')); }).join(' · ') + '</p>' : '') +
-    '<p style="font-size:11px;margin-top:14px"><b>Signature éducateur :</b> ………………………      <b>Visa du Directeur :</b> ………………………</p><script>window.onload=function(){window.print();}<\/script></body></html>');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fiche par salle — ' + R.jour + '</title><style>@page{size:A4 landscape;margin:8mm}</style></head><body style="font-family:Arial,sans-serif">'
+    + pages + '<script>window.onload=function(){window.print();}<\/script></body></html>');
   w.document.close();
 }
 
