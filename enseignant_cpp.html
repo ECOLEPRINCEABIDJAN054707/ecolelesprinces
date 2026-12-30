@@ -1438,6 +1438,7 @@ async function chargerMesCoursDuJour() {
     // qui est rejouée à chaque retour à l'accueil : un cours terminé ne reste plus cliquable
     data.cours.sort((a, b) => parseMin(a.heureDebut) - parseMin(b.heureDebut));
     window._mesCoursJour = _regrouperClassesCommunes(data.cours);   // 06/11/2026 — classes communes : un seul cours
+    setTimeout(chargerSallesProf, 300);   // 30/12/2026 — salles des cours
     window._mesCoursJourDate = formatDate(new Date());
     if (user.multi && Array.isArray(data.comptes) && data.comptes.length) {   // 21/10/2026 — comptes tenus à jour
       user.comptes = data.comptes;
@@ -1474,6 +1475,60 @@ function _regrouperClassesCommunes(liste) {
     if (!deja) g.classesCommunes = (g.classesCommunes || [g.classe]).concat([c.classe]);
   });
   return res;
+}
+// ══════════════════════════════════════════════
+// 30/12/2026 — SALLE DE CHAQUE COURS — toutes les écoles
+// • CPP TECH, CPP PRO, CPP LES PRINCES 2nd cycle : salle choisie cours par cours (section « Salles des cours »).
+// • Autres écoles et 1er cycle de CPP LES PRINCES : salle de la classe (section « Salles des classes »),
+//   ou salle liée à la matière (salles spéciales, ex. EPS → TERRAIN).
+// Affichée dans « Mes cours aujourd'hui » et « Mon emploi du temps ». Lecture seule, gardée dans le téléphone.
+// ══════════════════════════════════════════════
+function _salcMesEcoles() {
+  const l = (user && Array.isArray(user.comptes) && user.comptes.length) ? user.comptes.map(c => c.ecole) : [user && user.ecole];
+  return l.map(e => String(e || '').toUpperCase().trim()).filter((e, i, a) => e && a.indexOf(e) === i);
+}
+function _salcLire() {
+  if (window._sallesProf) return window._sallesProf;
+  try { const s = JSON.parse(localStorage.getItem('pss_salles_prof2') || 'null'); if (s && Array.isArray(s.liste)) { window._sallesProf = s; return s; } } catch (e) {}
+  return null;
+}
+async function chargerSallesProf() {
+  const ecoles = _salcMesEcoles(); if (!ecoles.length) return;
+  const c = _salcLire();
+  if (c && c.ecoles === ecoles.join(',') && Date.now() - c.ts < 5 * 60 * 1000) return;   // relu au plus toutes les 5 minutes
+  if (window._salcEnCours) return; window._salcEnCours = true;
+  try {
+    const d = await _jsonpApp({ type: 'SALCOURS_PROF', ecoles: ecoles.join(',') }, 25000);
+    if (d && d.ok && Array.isArray(d.salles)) {
+      const s = { ts: Date.now(), ecoles: ecoles.join(','), liste: d.salles, classes: d.classes || {}, matieres: d.matieres || {} };
+      window._sallesProf = s;
+      try { localStorage.setItem('pss_salles_prof2', JSON.stringify(s)); } catch (e) {}
+      _dessinerMesCoursDuJour();
+      const z = document.getElementById('edtZone'), ce = _edtLireCache();
+      if (z && ce && z.innerHTML) _afficherMonEdt(ce.data, ce.date + (ce.heure ? ' à ' + ce.heure : ''));
+    }
+  } catch (e) { console.warn('chargerSallesProf:', e); }
+  window._salcEnCours = false;
+}
+// Salle d'un cours : 1) choisie pour ce cours (même école, jour, heure de début, une classe en commun)
+//                    2) salle spéciale de la matière  3) salle de la classe
+function _salleDuCours(ecole, jour, heureDebut, classes, matiere) {
+  const s = _salcLire(); if (!s) return '';
+  const ec = String(ecole || (user && user.ecole) || '').toUpperCase().trim();
+  const j = String(jour || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), m = parseMin(heureDebut);
+  const mes = (classes || []).map(_nCl);
+  const r = s.liste.find(x => x.ecole === ec && x.jour === j && parseMin(x.debut) === m &&
+    String(x.classes || '').split('+').some(k => mes.indexOf(_nCl(k)) >= 0));
+  if (r) return r.salle;
+  const mat = String(matiere || '').toUpperCase().trim(), sm = (s.matieres || {})[ec] || {};
+  if (mat && sm[mat]) return sm[mat];
+  const sc = (s.classes || {})[ec] || {}, parCl = {};
+  Object.keys(sc).forEach(k => { parCl[_nCl(k)] = sc[k]; });
+  const salles = mes.map(k => parCl[k]).filter((x, i, a) => x && a.indexOf(x) === i);
+  return salles.join(' / ');
+}
+function _badgeSalle(salle) {
+  return salle ? ' <span style="display:inline-block;font-size:11px;font-weight:800;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D;padding:1px 8px;border-radius:10px;white-space:nowrap">🚪 ' + esc(salle) + '</span>' : '';
 }
 function _libClasses(c) { return (c && Array.isArray(c.classesCommunes) && c.classesCommunes.length > 1) ? c.classesCommunes.join(' + ') : (c ? c.classe : ''); }
 function _classesDuCours() {
@@ -1536,7 +1591,8 @@ function _dessinerMesCoursDuJour() {
     let html = '<div class="card"><div class="card-title">📅 Mes cours aujourd\'hui</div><div class="card-body" style="padding:12px">';
     cours.forEach((c, i) => {
       const etat = _etatCoursDuJour(c);
-      const horaire = (c.ecole && _estMulti() ? '<b>' + esc(ECOLE_COURT[c.ecole] || c.ecole) + '</b> · ' : '') + esc(c.matiere) + ' · ' + esc(c.heureDebut) + ' → ' + esc(c.heureFin);
+      const horaire = (c.ecole && _estMulti() ? '<b>' + esc(ECOLE_COURT[c.ecole] || c.ecole) + '</b> · ' : '') + esc(c.matiere) + ' · ' + esc(c.heureDebut) + ' → ' + esc(c.heureFin)
+        + _badgeSalle(_salleDuCours(c.ecole, _edtJourActuel(), c.heureDebut, (c.classesCommunes && c.classesCommunes.length) ? c.classesCommunes : [c.classe], c.matiere));   // 30/12/2026
       if (etat === 'clos' || etat === 'termine') {
         html += '<div style="width:100%;text-align:left;padding:12px;margin-bottom:8px;background:#F0F0F0;border:1.5px solid #DDD;border-radius:10px;opacity:0.55">' +
           '<div style="font-weight:700;font-size:14px;color:#888">' + esc(_libClasses(c)) + ' <span style="font-size:11px;font-weight:400">' + (etat === 'clos' ? '(cahier publié)' : '(terminé)') + '</span></div>' +
@@ -3957,6 +4013,7 @@ function _edtMessage(texte, avecBouton) {
 }
 async function chargerMonEdt(force) {
   if (!user) return;
+  chargerSallesProf();   // 30/12/2026 — salles des cours
   const cache = _edtLireCache();
   if (cache) _afficherMonEdt(cache.data, cache.date + (cache.heure ? ' à ' + cache.heure : ''));
   else _edtMessage('<span class="loader-ring" style="display:block;width:28px;height:28px;margin:0 auto 10px"></span>Chargement de votre emploi du temps...', false);
@@ -4095,7 +4152,7 @@ function _afficherMonEdt(data, dateMaj) {
         html += '<div style="display:flex;align-items:center;gap:12px;padding:10px 0' + (i ? ';border-top:1px solid var(--border)' : '') + '">' +
           '<div style="flex:0 0 96px;font-size:12px;font-weight:700;color:var(--blue)">' + esc(g.heureDebut) + ' → ' + esc(g.heureFin) + '</div>' +
           '<div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:700;color:var(--text)">' + esc(g.classes.join(' + ')) + '</div>' +
-          '<div style="font-size:12px;color:var(--text2)">' + (g.ecole && user.multi ? '<b>' + esc(ECOLE_COURT[g.ecole] || g.ecole) + '</b> · ' : '') + esc(g.matiere) + '</div>' + mention + '</div></div>';
+          '<div style="font-size:12px;color:var(--text2)">' + (g.ecole && user.multi ? '<b>' + esc(ECOLE_COURT[g.ecole] || g.ecole) + '</b> · ' : '') + esc(g.matiere) + _badgeSalle(_salleDuCours(g.ecole, j, g.heureDebut, g.classes, g.matiere)) + '</div>' + mention + '</div></div>';   // 30/12/2026 : salle
       });
       html += '</div></div>';
     });
