@@ -27684,7 +27684,7 @@ function salcProposer(pfx) {
     var C = cls.join(' '), m = mat;
     if (m === 'EPS') return ['TERRAIN'];
     if (m === 'INFO') return ['SALLE INFO'];
-    if (/^TELEPHO/.test(m)) return ['SALLE TÉLÉPHONIE'];
+    if (/^TELEPHO/.test(m)) return ['BÂT. NEUF — 1ER ÉTAGE', 'SALLE INFO'];   // 30/12/2026 — pas de salle téléphonie : 1er étage du bâtiment neuf
     if (/(ELN|F2)/.test(C) && ['ATELIER', 'MESURE', 'RTV'].indexOf(m) >= 0) return ['SALLE 6'];
     if (/ELT BAT/.test(C) && ['TRAVAUX PRATIQUE', 'MESURE ELECT', 'AUTOMATISM ENERGIE', 'AUTOMATISME'].indexOf(m) >= 0) return ['SALLE 7'];
     if (/(BATIMENT|TOPO)/.test(C) && ['TP', 'TOPO', 'TOPO APPLIQUE', 'TOPOMETRIE'].indexOf(m) >= 0) return ['SALLE 1'];
@@ -27698,11 +27698,11 @@ function salcProposer(pfx) {
       for (i = 8; i <= 19; i++) l.push('SALLE ' + i);
       if (!tl) l = l.slice(7).concat(l.slice(0, 7));                       // 2NDE : salles 15–19 d'abord
       l = l.concat(['SALLE 20', 'SALLE 21', 'SALLE 22']);                 // 30/12/2026 — les salles vont jusqu'à 22
-      return l.concat(['BÂT. NEUF — TLE C EX', 'BÂT. NEUF — 1ERE C EX', 'BÂT. NEUF — TLE D EX', 'BÂT. NEUF — TLE A2 EX']);
+      return l.concat(['BÂT. NEUF — TLE C EX', 'BÂT. NEUF — 1ERE C EX', 'BÂT. NEUF — TLE D EX', 'BÂT. NEUF — TLE A2 EX', 'BÂT. NEUF — 1ER ÉTAGE']);
     }
     var tp = ['SALLE 3', 'SALLE 4', 'SALLE 1', 'SALLE 2', 'SALLE 5', 'SALLE 6', 'SALLE 7'];
     for (i = 8; i <= 22; i++) l.push('SALLE ' + i);                       // 30/12/2026 — jusqu'à la salle 22
-    return pref.concat(tp.filter(function (x) { return pref.indexOf(x) < 0; }), l, ['BÂT. NEUF — TLE C EX', 'BÂT. NEUF — 1ERE C EX', 'BÂT. NEUF — TLE D EX', 'BÂT. NEUF — TLE A2 EX', 'SALLE INFO', 'SALLE TÉLÉPHONIE']);
+    return pref.concat(tp.filter(function (x) { return pref.indexOf(x) < 0; }), l, ['BÂT. NEUF — TLE C EX', 'BÂT. NEUF — 1ERE C EX', 'BÂT. NEUF — TLE D EX', 'BÂT. NEUF — TLE A2 EX', 'BÂT. NEUF — 1ER ÉTAGE', 'SALLE INFO']);
   };
   var ordre = R.cours.slice().sort(function (a, b) { return _salcMin(a.debut) - _salcMin(b.debut); });
   var derniere = {};   // classe(s) → salle de l'heure précédente (garder la même salle)
