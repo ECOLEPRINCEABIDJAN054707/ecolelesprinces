@@ -27594,7 +27594,9 @@ function salAfficher(pfx) {
     var cB = edit ? '<button id="sal_' + pfx + '_' + k + '_b" onclick="salSauver(\'' + pfx + '\',\'' + genre + '\',' + i + ')" ' + (S.modif[k] ? '' : 'disabled') + ' style="padding:6px 10px;border:none;border-radius:6px;font-size:0.8em;cursor:pointer;background:' + (S.modif[k] ? '#1B5E20' : '#cfd8dc') + ';color:#fff">💾</button>' : '';
     return '<tr style="background:' + (vide && genre === 'C' ? '#FFF8E1' : '#fff') + '"><td style="' + td + ';font-weight:700">' + _salEsc(cle) + '</td><td style="' + td + '">' + cS + '</td><td style="' + td + '">' + cO + '</td><td style="' + td + '">' + trace + '</td>' + (edit ? '<td style="' + td + '">' + cB + '</td>' : '') + '</tr>';
   };
-  var lc = R.classes.map(function (x, i) { return (!reste || !x.salle) ? ligne('C', i, x.classe, x) : ''; }).join('');
+  // 30/12/2026 — CPP LES PRINCES : 2nd cycle exclu (sa salle est choisie cours par cours dans « Salles des cours ») ; on remplit le 1er cycle
+  var cpp2 = String(S.ecole || R.ecole || '').toUpperCase().indexOf('CPP LES PRINCES') >= 0;
+  var lc = R.classes.map(function (x, i) { if (cpp2 && /^(2NDE|1ERE|TLE)/i.test(String(x.classe || '').trim())) return ''; return (!reste || !x.salle) ? ligne('C', i, x.classe, x) : ''; }).join('');
   var entete = function (t1) { return '<tr><th style="' + th + '">' + t1 + '</th><th style="' + th + '">' + (t1 === 'Classe' ? 'N° de salle' : 'Salle spéciale') + '</th><th style="' + th + '">Observation</th><th style="' + th + '">Modifié par</th>' + (edit ? '<th style="' + th + '"></th>' : '') + '</tr>'; };
   zone.innerHTML =
     '<div style="font-size:0.8em;color:var(--gris);margin:4px 0 8px">' + _salEsc(R.ecole) + ' — ' +
@@ -27675,7 +27677,9 @@ setInterval(function () {
     if (typeof currentStaff === 'undefined' || !currentStaff) return;
     var ok = currentStaff.profil === 'FOND' || SALC_ECOLES.indexOf(String(currentStaff.ecole || '').toUpperCase().trim()) >= 0;
     document.querySelectorAll('.salc-sec').forEach(function (x) { var v = ok ? 'block' : 'none'; if (x.style.display !== v) x.style.display = v; });
-    ['dir', 'com', 'edu'].forEach(function (p) { var o = document.getElementById(p + 'SecSalles'); if (o && ok && o.style.display !== 'none') o.style.display = 'none'; });
+    // 30/12/2026 — « Salles des classes » reste visible pour CPP LES PRINCES (salles du 1er cycle) ; cachée seulement pour CPP TECH et CPP PRO
+    var tp = ['CPP TECH', 'CPP PRO'].indexOf(String(currentStaff.ecole || '').toUpperCase().trim()) >= 0;
+    ['dir', 'com', 'edu'].forEach(function (p) { var o = document.getElementById(p + 'SecSalles'); if (o && tp && o.style.display !== 'none') o.style.display = 'none'; });
   } catch (e) {}
 }, 1500);
 
