@@ -15018,6 +15018,78 @@ sel.innerHTML = classesFiltrees.map(c => '<option value="' + c + '">' + c + '</o
 }
   let _edtClasseCourante = null;
 const JOURS_EDT = ['lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+// ════════════════════════════════════════════════════════════════════════════
+// 30/12/2026 — SALLES DANS « Emploi du temps — Classe » et « Emploi du temps — Enseignant » (Directeur, Comptable, Éducateur)
+// Sous chaque cours : 🚪 salle (choisie cours par cours sur le site TECH · PRO · CPP 2nd cycle, salle spéciale de la matière,
+// ou salle de la classe). EDT de classe : la salle habituelle est en tête, seules les salles différentes sont marquées.
+// Lecture seule (route SALCOURS_PROF) ; n'enregistre rien et ne change pas les EDT.
+// ════════════════════════════════════════════════════════════════════════════
+var _edtSalDonnees = {};
+async function _edtSalCharger(ecole) {
+  ecole = String(ecole || '').toUpperCase().trim(); if (!ecole) return null;
+  var c = _edtSalDonnees[ecole]; if (c && Date.now() - c.ts < 5 * 60 * 1000) return c.d;
+  var d = await appelJSONP(APPS_SCRIPT_POINTAGE, { type: 'SALCOURS_PROF', ecoles: ecole }, 25000);
+  if (!d || !d.ok) return null;
+  _edtSalDonnees[ecole] = { ts: Date.now(), d: d }; return d;
+}
+function _edtSalN(x) { return String(x || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ''); }
+function _edtSalTrouver(d, ecole, jour, creneau, classe, texte) {
+  ecole = String(ecole || '').toUpperCase().trim();
+  var J = String(jour || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), m = /(\d{1,2})\s*[hH:]\s*(\d{2})/.exec(String(creneau || ''));
+  var deb = m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '', nc = _edtSalN(classe), r = { salle: '', type: '' };
+  if (deb) (d.salles || []).forEach(function (x) {
+    if (!r.salle && x.ecole === ecole && x.jour === J && x.debut === deb && String(x.classes).split('+').some(function (k) { return _edtSalN(k) === nc; })) r = { salle: x.salle, type: 'cours' };
+  });
+  if (!r.salle) {
+    var T = String(texte || '').toUpperCase(), mm = (d.matieres || {})[ecole] || {};
+    Object.keys(mm).forEach(function (k) { if (!r.salle && k && new RegExp('(^|[^A-Z])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Z]|$)').test(T)) r = { salle: mm[k], type: 'matiere' }; });
+  }
+  if (!r.salle) { var cc = (d.classes || {})[ecole] || {}; Object.keys(cc).forEach(function (k) { if (!r.salle && _edtSalN(k) === nc) r = { salle: cc[k], type: 'classe' }; }); }
+  return r;
+}
+function _edtSalBadge(s) { return '<div class="edt-salle-b" style="margin:1px 4px 3px"><span style="display:inline-block;font-size:10.5px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D;padding:0 6px;border-radius:8px;white-space:nowrap">🚪 ' + _salcEsc(s) + '</span></div>'; }
+async function _edtSalDecorer(pfx, genre) {
+  var body = document.getElementById(pfx + (genre === 'classe' ? 'EdtClasseBody' : 'EdtProfBody'));
+  if (!body || !body.querySelector('input') || !currentStaff) return;
+  var ecole = currentStaff.ecole, d = await _edtSalCharger(ecole); if (!d) return;
+  body.querySelectorAll('.edt-salle-b,.edt-salle-h').forEach(function (x) { x.remove(); });
+  if (genre === 'classe') {
+    var classe = (document.getElementById(pfx + 'EdtClasseSelect') || {}).value || ''; if (!classe) return;
+    var cc = (d.classes || {})[String(ecole).toUpperCase().trim()] || {}, hab = '';
+    Object.keys(cc).forEach(function (k) { if (_edtSalN(k) === _edtSalN(classe)) hab = cc[k]; });
+    if (hab) body.insertAdjacentHTML('afterbegin', '<div class="edt-salle-h" style="font-weight:700;margin-bottom:6px">🚪 Salle de la classe : <span style="color:#E65100">' + _salcEsc(hab) + '</span></div>');
+    body.querySelectorAll('tr').forEach(function (tr) {
+      var cr = tr.querySelector('input[data-colonne="1"]'), td0 = tr.querySelector('td');   // Directeur : horaire modifiable ; Comptable / Éducateur : texte
+      var creneau = cr ? cr.value : (td0 ? td0.textContent : ''); if (!/\d/.test(creneau)) return;
+      tr.querySelectorAll('input[data-colonne]').forEach(function (inp) {
+        var col = +inp.dataset.colonne; if (col < 2 || col > 7 || !inp.value.trim()) return;
+        var r = _edtSalTrouver(d, ecole, JOURS_EDT[col - 2], creneau, classe, inp.value);
+        if (r.salle && r.salle !== hab) inp.insertAdjacentHTML('afterend', _edtSalBadge(r.salle));
+      });
+    });
+  } else {
+    body.querySelectorAll('input[data-creneau][data-jour]').forEach(function (inp) {
+      var v = inp.value.trim(); if (!v) return;
+      var classe = v.split(' - ')[0].trim();
+      var r = _edtSalTrouver(d, ecole, inp.dataset.jour, inp.dataset.creneau, classe, v);
+      if (r.salle) inp.insertAdjacentHTML('afterend', _edtSalBadge(r.salle));
+    });
+  }
+}
+// Après chaque affichage d'un EDT (nouvelle classe / nouveau professeur), les salles sont ajoutées
+(function () {
+  var brancher = function () {
+    ['dir', 'com', 'edu'].forEach(function (p) {
+      [['classe', 'EdtClasseBody'], ['prof', 'EdtProfBody']].forEach(function (g) {
+        var b = document.getElementById(p + g[1]); if (!b || b._salObs) return;
+        b._salObs = new MutationObserver(function () { clearTimeout(b._salT); b._salT = setTimeout(function () { _edtSalDecorer(p, g[0]); }, 150); });
+        b._salObs.observe(b, { childList: true });
+      });
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', brancher); else brancher();
+})();
+
 const JOURS_LABELS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 
 async function chargerEdtClasseDir() {
