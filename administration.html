@@ -27787,13 +27787,28 @@ function salcFicheEnseignants(pfx) {
 }
 
 // 🖨️ Fiche par salle du jour (les 3 écoles) : une ligne par salle, une colonne par créneau
-function salcImprimer(pfx) {
-  // 29/12/2026 — demande du Fondateur : fiche par salle de CPP TECH + CPP PRO (une page) ;
-  //              pour un compte CPP LES PRINCES (ou le Fondateur), une 2e page pour le 2nd cycle de CPP LES PRINCES.
+// 30/12/2026 — demande du Fondateur : choix de la fiche par salle — TECH + PRO ensemble, TECH seule, PRO seule
+//              (+ 2nd cycle de CPP LES PRINCES pour un compte CPP LES PRINCES ou le Fondateur).
+function salcImprimer(pfx, choix) {
   var S = SALC[pfx]; if (!S || !S.rep) { showToast('Ouvrez d\'abord la section', 'error'); return; }
-  var R = S.rep, ec0 = String((currentStaff && currentStaff.ecole) || '').toUpperCase().trim();
-  var groupes = [{ titre: 'CPP TECH · CPP PRO', ecoles: ['CPP TECH', 'CPP PRO'] }];
-  if (ec0 === 'CPP LES PRINCES' || (currentStaff && currentStaff.profil === 'FOND')) groupes.push({ titre: 'CPP LES PRINCES — 2nd cycle', ecoles: ['CPP LES PRINCES'] });
+  var ec0 = String((currentStaff && currentStaff.ecole) || '').toUpperCase().trim();
+  var avecCpp = ec0 === 'CPP LES PRINCES' || (currentStaff && currentStaff.profil === 'FOND');
+  if (!choix) {
+    var old = document.getElementById('salcChoixFiche'); if (old) old.remove();
+    var opts = [['TP', '🏫 CPP TECH + CPP PRO ensemble'], ['TECH', '🔧 CPP TECH seule'], ['PRO', '🛠️ CPP PRO seule']];
+    if (avecCpp) opts.push(['CPP', '🎓 CPP LES PRINCES — 2nd cycle'], ['TOUT', '📚 Tout (TECH + PRO, puis CPP LES PRINCES)']);
+    var d = document.createElement('div'); d.id = 'salcChoixFiche';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99999;display:flex;align-items:center;justify-content:center';
+    d.innerHTML = '<div style="background:#fff;border-radius:12px;padding:16px;min-width:280px;max-width:90vw">'
+      + '<div style="font-weight:700;margin-bottom:10px">🖨️ Fiche par salle — ' + _salcEsc(S.rep.jour) + '</div>'
+      + opts.map(function (o) { return '<button onclick="document.getElementById(\'salcChoixFiche\').remove();salcImprimer(\'' + pfx + '\',\'' + o[0] + '\')" style="display:block;width:100%;text-align:left;margin:6px 0;padding:9px 12px;border:1.5px solid var(--bleu);border-radius:8px;background:#fff;color:var(--bleu);cursor:pointer;font-size:0.85em">' + o[1] + '</button>'; }).join('')
+      + '<button onclick="document.getElementById(\'salcChoixFiche\').remove()" style="margin-top:6px;padding:7px 12px;border:none;background:#eee;border-radius:8px;cursor:pointer;font-size:0.8em">Annuler</button></div>';
+    document.body.appendChild(d);
+    return;
+  }
+  var R = S.rep;
+  var G = { TP: { titre: 'CPP TECH · CPP PRO', ecoles: ['CPP TECH', 'CPP PRO'] }, TECH: { titre: 'CPP TECH', ecoles: ['CPP TECH'] }, PRO: { titre: 'CPP PRO', ecoles: ['CPP PRO'] }, CPP: { titre: 'CPP LES PRINCES — 2nd cycle', ecoles: ['CPP LES PRINCES'] } };
+  var groupes = choix === 'TOUT' ? [G.TP, G.CPP] : [G[choix]];
   var td = 'border:1px solid #555;padding:4px;font-size:10px;text-align:center;vertical-align:middle';
   var pages = '';
   groupes.forEach(function (g, ig) {
