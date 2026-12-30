@@ -1515,13 +1515,17 @@ async function _bulT1Acces(eleve, sid) {
   var cyc0 = _bulT1Niv(window._classe2026 || eleve.classe);
   var res = await pssFetch(url);
   if (!res.ok) { await new Promise(function (r) { setTimeout(r, 1500); }); res = await pssFetch(url); }
+  if (!res.ok) { await new Promise(function (r) { setTimeout(r, 3000); }); res = await pssFetch(url); }   // 30/12/2026 — 3e essai avant le secours
   // 22/12/2026 — situation de paiement de secours : celle lue à la connexion (SYNTHESE 2026-2027, window._inscrit2026)
   var secours = function (extra) {
     var i = window._inscrit2026; if (!i || i.solde == null || i.solde === '') return null;
     var cy = _bulT1Niv(i.classe || window._classe2026 || eleve.classe) || cyc0; if (!cy) return { ok: true };
     var re = parseFloat(String(i.solde).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0;
-    var se = cy === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2;   // statut inconnu → règle des affectés
-    return Object.assign({ ok: re <= se, reste: re, seuil: se, naff: false, cycle: cy }, extra || {});
+    // 30/12/2026 — le secours applique AUSSI la règle « statut déduit de la scolarité » (avant : toujours affecté → non affectés bloqués à 12 000 / 17 000 F)
+    var st0 = String(i.statut || '').trim().toUpperCase(), du0 = parseFloat(String(i.du == null ? '0' : i.du).replace(/\s/g, '').replace(/,(\d{3})/g, '$1').replace(',', '.')) || 0;
+    var nf = (st0 === 'NAFF' || /NON\s*AFF/.test(st0)) ? true : (st0 === 'AFF' ? false : _bulT1NaffParTarif(sid, i.classe || window._classe2026 || eleve.classe, du0));
+    var se = nf ? BULT1_SEUILS.NAFF : (cy === 1 ? BULT1_SEUILS.AFF1 : BULT1_SEUILS.AFF2);
+    return Object.assign({ ok: re <= se, reste: re, seuil: se, naff: nf, cycle: cy }, extra || {});
   };
   if (!res.ok) return cyc0 ? (secours() || { ok: false, verif: true }) : { ok: true };
   var rows = (await res.json()).values || [], mat = String(eleve.matricule || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
