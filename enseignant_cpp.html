@@ -6235,5 +6235,38 @@ async function _dblValider(i) {
   }
 }
 </script>
+
+<!-- 01/01/2027 — MESSAGE DE BONNE ANNÉE : affiché une seule fois par personne (et par appareil), se ferme seul après 20 s, ne revient plus. Jusqu'au 31/01/2027. -->
+<script>
+(function () {
+  var FIN = new Date(2027, 0, 31, 23, 59), CLE = 'pss_voeux2027_';
+  function qui() { try { return ((typeof user !== 'undefined' && user && user.nom) ? String(user.nom) + '|' + String(user.ecole || '') : '') || ''; } catch (e) { return ''; } }
+  function montrer(id) {
+    if (document.getElementById('pssVoeux2027')) return;
+    var d = document.createElement('div'); d.id = 'pssVoeux2027';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,40,0.6);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.35);font-family:inherit">'
+      + '<div style="background:linear-gradient(135deg,#1F4E79,#2E75B6);color:#fff;padding:18px 20px;text-align:center">'
+      + '<div style="font-size:2.2em;line-height:1">🎉✨</div><div style="font-size:1.35em;font-weight:800;margin-top:6px">Bonne et heureuse année 2027 !</div></div>'
+      + '<div style="padding:18px 20px;font-size:0.95em;line-height:1.55;color:#222">Chers enseignants,<br><br>En ce début d\'année, nous vous adressons nos vœux les plus sincères de santé, de paix, de bonheur et de réussite, pour vous et pour vos familles.<br><br>Merci pour votre dévouement auprès de nos élèves tout au long de 2026. Votre travail est au cœur de la réussite de nos écoles.<br><br>Que 2027 soit une année de beaux résultats, avec des classes d\'examen qui brillent. Bonne rentrée le lundi 4 janvier !'
+      + '<div style="margin-top:14px;font-weight:700;color:#1F4E79;text-align:right">La Direction</div></div>'
+      + '<div style="padding:0 20px 18px;text-align:center"><button id="pssVoeux2027Ok" style="background:#D4AF37;color:#1F2A44;border:none;border-radius:10px;padding:11px 22px;font-weight:800;font-size:0.95em;cursor:pointer">Merci, bonne année à vous aussi !</button></div></div>';
+    document.body.appendChild(d);
+    // 01/01/2027 — considéré comme LU dès qu'il s'affiche : il ne revient plus, même sans clic.
+    //              Il se ferme tout seul après 20 secondes, ou par le bouton, ou en touchant à côté.
+    try { localStorage.setItem(CLE + id, '1'); } catch (e) {}
+    var fermer = function () { var x = document.getElementById('pssVoeux2027'); if (x) x.remove(); };
+    document.getElementById('pssVoeux2027Ok').onclick = fermer;
+    d.addEventListener('click', function (ev) { if (ev.target === d) fermer(); });
+    setTimeout(fermer, 20000);
+  }
+  var n = 0, t = setInterval(function () {
+    if (new Date() > FIN || ++n > 400) { clearInterval(t); return; }   // cherche la connexion pendant ~10 min au plus
+    var id = qui(); if (!id) return;
+    var vu = false; try { vu = localStorage.getItem(CLE + id) === '1'; } catch (e) {}
+    clearInterval(t); if (!vu) setTimeout(function () { montrer(id); }, 1200);
+  }, 1500);
+})();
+</script>
 </body>
 </html>
