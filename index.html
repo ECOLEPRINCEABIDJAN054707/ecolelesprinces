@@ -4295,12 +4295,15 @@ async function chargerObjectifParent(eleve) {
     d.addEventListener('click', function (ev) { if (ev.target === d) fermer(); });
     setTimeout(fermer, 20000);
   }
-  var n = 0, t = setInterval(function () {
-    if (new Date() > FIN || ++n > 400) { clearInterval(t); return; }   // cherche la connexion pendant ~10 min au plus
-    var id = qui(); if (!id) return;
+  // 02/01/2027 — surveille la connexion en continu (plus de limite de 10 min) et vérifie CHAQUE personne :
+  //              un parent qui passe d'un enfant à l'autre, ou qui se connecte tard, voit bien le message.
+  var dernier = '', t = setInterval(function () {
+    if (new Date() > FIN) { clearInterval(t); return; }
+    var id = qui(); if (!id || id === dernier) return;
+    dernier = id;
     var vu = false; try { vu = localStorage.getItem(CLE + id) === '1'; } catch (e) {}
-    clearInterval(t); if (!vu) setTimeout(function () { montrer(id); }, 1200);
-  }, 1500);
+    if (!vu) setTimeout(function () { if (qui() === id) montrer(id); }, 1200);
+  }, 2000);
 })();
 </script>
 </body>
